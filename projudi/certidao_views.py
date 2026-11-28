@@ -762,6 +762,13 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
                 acoes_fluxo=acoes_fluxo,
             ))
 
+        # Se o texto principal não foi informado, usa o texto da observação
+        # como corpo da certidão. Assim a RAG pode ser criada com base nas
+        # observações, sem duplicar o mesmo conteúdo em dois campos.
+        if modo_saida == 'certidao' and not texto_certidao:
+            texto_certidao = (
+                observacao_intempestiva or observacao_tempestiva)
+
         if (modo_saida == 'certidao' and not texto_certidao):
             messages.error(request, 'Informe o texto da certidão.')
             return render(request, self.template_name, self._contexto(

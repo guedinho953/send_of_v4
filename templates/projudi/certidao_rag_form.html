@@ -212,6 +212,10 @@
 
         <div class="campo">
             <label for="texto_certidao">Texto da certidão que será gerada</label>
+            <div class="ajuda" style="margin-bottom:6px;">
+                Se ficar vazio, será usado o texto da observação
+                (intempestiva, se preenchida; senão a tempestiva).
+            </div>
             <textarea id="texto_certidao" name="texto_certidao" class="grande"
                       placeholder="Ex.: Certifico, para os devidos fins, a TEMPESTIVIDADE...">{{ texto_certidao }}</textarea>
             <div class="ajuda">Obrigatório para salvar a RAG; pode calcular a
