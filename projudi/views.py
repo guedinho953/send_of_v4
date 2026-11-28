@@ -114,6 +114,7 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             'pagamento_impugnacao_penhora',
             'decurso_pagamento',
             'decurso_manifestacao_adjudicacao',
+            'decurso_cumprimento_liminar',
             'impugnacao_embargos_execucao',
         }
         context['tipos_certidao'] = [

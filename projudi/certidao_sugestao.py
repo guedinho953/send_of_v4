@@ -13,6 +13,8 @@ from urllib.parse import urlencode, urljoin
 from bs4 import BeautifulSoup
 
 BASE = 'https://projudi.tjba.jus.br/projudi/'
+SIMILARIDADE_MINIMA = 0.40
+
 CONCLUSAO_LABELS = {
     '1': 'Despacho',
     '2': 'Decisão',
@@ -173,6 +175,8 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         'origem_sugestao': '',
         'rag_id': None,
         'rag_ato': '',
+        'similaridade': 0,
+        'similaridade_pct': 0,
         'tipo_localizador': '',
         'localizador': '',
         'evento_despacho': '',
@@ -216,8 +220,11 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
     tipo = ''
     rag = None
     origem = ''
+    match = None
     candidatas = []
     for similar in similares:
+        if similar.get('jaccard', 0) < SIMILARIDADE_MINIMA:
+            continue
         candidata = RAGExample.objects.filter(id=similar['id']).first()
         if not candidata:
             continue
@@ -251,6 +258,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
             ),
             reverse=True,
         )
+        match = candidatas[0][0]
         rag = candidatas[0][1]
         tipo = rag.tipo_certidao
         origem = 'rag'
@@ -281,6 +289,9 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         'origem_sugestao': origem,
         'rag_id': rag.id if rag else None,
         'rag_ato': (rag.despacho_ato[:160] if rag else ''),
+        'similaridade': round(match['jaccard'], 3) if match else 0,
+        'similaridade_pct': (
+            round(match['jaccard'] * 100) if match else 0),
         'tipo_localizador': tipo_localizador,
         'localizador': localizador,
         'evento_despacho': (

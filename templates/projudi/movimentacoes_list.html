@@ -396,7 +396,8 @@ document.querySelectorAll('form.fila-mov-form').forEach(function (form) {
         const ehImpugnacao = valor === 'impugnacao_embargos_execucao';
         const ehDecurso = (
             valor === 'decurso_pagamento'
-            || valor === 'decurso_manifestacao_adjudicacao');
+            || valor === 'decurso_manifestacao_adjudicacao'
+            || valor === 'decurso_cumprimento_liminar');
         if (impugnacao) {
             impugnacao.style.display = ehImpugnacao ? 'flex' : 'none';
         }
@@ -552,6 +553,14 @@ document.querySelectorAll('.sugestao-certidao').forEach(async function (el) {
             rag.style.color = '#6b7280';
             rag.textContent = 'RAG #' + dados.rag_id;
             el.appendChild(rag);
+        }
+        if (dados.similaridade_pct) {
+            const similaridade = document.createElement('small');
+            similaridade.style.display = 'block';
+            similaridade.style.color = '#0f766e';
+            similaridade.textContent =
+                'Similaridade: ' + dados.similaridade_pct + '%';
+            el.appendChild(similaridade);
         }
         const extras = [];
         if (dados.tipo_localizador || dados.localizador) {
