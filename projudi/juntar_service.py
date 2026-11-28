@@ -191,7 +191,14 @@ def _observacao_decurso(registro) -> str:
         f'ÚLTIMO DIA - {data(registro.ultimo_dia)}',
         f'DECURSO - {data(registro.data_decurso)}',
     ]
-    return texto + '\n' + '\n'.join(linhas)
+    # Uma única linha, com hífen ASCII e caracteres compatíveis com Latin-1.
+    texto = texto + ' ' + ', '.join(linhas)
+    return (
+        texto.replace('—', '-').replace('–', '-')
+        .replace('\xa0', ' ')
+        .encode('latin-1', errors='replace')
+        .decode('latin-1')
+    )
 
 
 def _observacao_juntada(registro, template_nome) -> str:
