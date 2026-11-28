@@ -24,6 +24,7 @@ from projudi.decurso_pagamento_service import DecursoPagamentoService
 from projudi.intimacao_service import localizar_intimacao_do_processo
 from projudi.models import PrazoDjenRecord
 from projudi.peticoes_inominado import TIPOS_CERTIDAO, carregar_fila
+from projudi.prazo_service import PrazoService, TIPOS_PRAZO
 
 PREPAROS = [
     ('', 'Selecione o preparo...'),
@@ -183,6 +184,8 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 tipo_prazo=tipo_prazo,
                 evento=evento_despacho or evento_origem,
                 evento_intimacao=evento_intimacao,
+                data_intimacao_txt=(
+                    data_intimacao or data_intimacao_manual),
                 data_protocolo_txt=data_envio,
                 parte=parte,
                 modo_saida=modo_saida,
@@ -367,14 +370,15 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
 
     def _gerar_observacao(
             self, request, *, processo, processo_url, tipo_prazo, evento,
-            evento_intimacao, data_protocolo_txt, parte, modo_saida,
-            observacao_tempestiva, observacao_intempestiva, prazo_dias,
-            rag_id):
+            evento_intimacao, data_intimacao_txt, data_protocolo_txt, parte,
+            modo_saida, observacao_tempestiva, observacao_intempestiva,
+            prazo_dias, rag_id):
         """Cria a prévia da observação/intimação, sem executar no Projudi.
 
         A execução fica pendente na Fila de Movimentações. Na 581, o botão
         "Intimar" da tela de detalhe faz a confirmação explícita.
         """
+        from django.template import Context, Template
         from processes.models import RAGExample
         from projudi.movimentacao_service import MovimentacaoService
 
@@ -384,30 +388,67 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 request, 'Informe a observação tempestiva e/ou intempestiva.')
             return voltar
 
-        texto = observacao_tempestiva or observacao_intempestiva
+        data_protocolo = self._data(data_protocolo_txt)
+        data_intimacao = self._data(data_intimacao_txt)
+        evento_intimacao_final = evento_intimacao
+        evento_busca = evento_intimacao or evento
+        if not data_intimacao and evento_busca and processo_url:
+            try:
+                intima = localizar_intimacao_do_processo(
+                    request.user, processo_url, evento_busca, parte=parte)
+                if intima:
+                    data_intimacao = intima['data']
+                    evento_intimacao_final = intima['evento']
+            except Exception:
+                pass
+
+        info = TIPOS_PRAZO.get(tipo_prazo, {})
+        dias = prazo_dias or info.get('dias') or 0
+        ultimo_dia = None
+        data_decurso = None
+        if data_intimacao and dias:
+            try:
+                tenant = getattr(request.user, 'tenant', None)
+                svc = (
+                    PrazoService.from_db(tenant=tenant)
+                    if tenant else PrazoService()
+                )
+                res = svc.contar_prazo_djen(data_intimacao, dias)
+                ultimo_dia = res.ultimo_dia
+                data_decurso = res.data_decurso
+            except Exception:
+                pass
+
         tempestivo = None
-        # Quando as duas versões existem, tenta usar o mesmo cálculo de
-        # tempestividade da certidão de impugnação/embargos.
-        if observacao_tempestiva and observacao_intempestiva:
-            data_protocolo = self._data(data_protocolo_txt)
-            if data_protocolo:
-                try:
-                    resultado = DecursoPagamentoService(
-                        request.user).analisar(
-                            processo,
-                            evento=evento or None,
-                            url=processo_url or None,
-                            evento_intimacao=evento_intimacao or None,
-                            dias=prazo_dias or 15,
-                        )
-                    if not resultado.get('erro'):
-                        tempestivo = (
-                            data_protocolo <= resultado['ultimo_dia'])
-                        texto = (
-                            observacao_tempestiva if tempestivo
-                            else observacao_intempestiva)
-                except Exception:
-                    pass
+        if data_protocolo and ultimo_dia:
+            tempestivo = data_protocolo <= ultimo_dia
+        if tempestivo is True:
+            texto = observacao_tempestiva
+        elif tempestivo is False:
+            texto = observacao_intempestiva
+        else:
+            texto = observacao_tempestiva or observacao_intempestiva
+
+        # Placeholders aceitos nos textos da observação.
+        ctx = {
+            'processo': processo,
+            'parte': parte or '',
+            'prazo_dias': dias or '',
+            'evento_despacho': evento or '',
+            'evento_intimacao': evento_intimacao_final or '',
+            'data_intimacao': (
+                data_intimacao.strftime('%d/%m/%Y')
+                if data_intimacao else ''),
+            'ultimo_dia': (
+                ultimo_dia.strftime('%d/%m/%Y') if ultimo_dia else ''),
+            'data_decurso': (
+                data_decurso.strftime('%d/%m/%Y')
+                if data_decurso else ''),
+        }
+        try:
+            texto = Template(texto).render(Context(ctx, autoescape=False))
+        except Exception:
+            pass
 
         rag = (
             RAGExample.objects.filter(pk=rag_id).first()

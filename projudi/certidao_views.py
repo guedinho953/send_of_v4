@@ -20,6 +20,14 @@ from .certidao_layout import (
 from .models import PrazoDjenRecord
 from .prazo_service import TIPOS_PRAZO
 
+OBSERVACAO_PADRAO = (
+    'Certifico para os devidos fins o decurso do prazo '
+    '({{ prazo_dias }} dias), conforme intimação - evento '
+    '{{ evento_intimacao }}, em {{ data_intimacao }} '
+    '(ÚLTIMO DIA - {{ ultimo_dia }}) e DECURSO DO PRAZO '
+    'em {{ data_decurso }}.'
+)
+
 
 def _status_registro(reg):
     if reg.tipo_prazo == 'decurso_pagamento':
@@ -368,8 +376,8 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             'tipo_certidao': '',
             'prazo_dias': '',
             'modo_saida': 'certidao',
-            'observacao_tempestiva': '',
-            'observacao_intempestiva': '',
+            'observacao_tempestiva': OBSERVACAO_PADRAO,
+            'observacao_intempestiva': OBSERVACAO_PADRAO,
             'nome_modelo': '',
             'texto_certidao': '',
             'tipo_localizador': '',
@@ -448,9 +456,9 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
                         if base_rag.prazo_dias else ''),
                     'modo_saida': base_rag.modo_saida or 'certidao',
                     'observacao_tempestiva': (
-                        base_rag.observacao_tempestiva or ''),
+                        base_rag.observacao_tempestiva or OBSERVACAO_PADRAO),
                     'observacao_intempestiva': (
-                        base_rag.observacao_intempestiva or ''),
+                        base_rag.observacao_intempestiva or OBSERVACAO_PADRAO),
                     'tipo_localizador': base_rag.tipo_localizador,
                     'localizador': base_rag.localizador,
                     'tipo_conclusao': base_rag.tipo_conclusao or '18',

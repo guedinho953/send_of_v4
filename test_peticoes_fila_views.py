@@ -478,6 +478,47 @@ class PeticaoFilaViewsTest(TestCase):
             PrazoDjenRecord.objects.filter(
                 processo='0002156-47.2026.8.05.0191').exists())
 
+    @patch('projudi.peticoes_views.PrazoService')
+    @patch('projudi.peticoes_views.localizar_intimacao_do_processo')
+    @patch('projudi.movimentacao_service.MovimentacaoService.importar')
+    def test_observacao_preenche_placeholders_do_prazo(
+            self, importar, localizar, prazo_cls):
+        from types import SimpleNamespace
+        importar.return_value = SimpleNamespace(id=125)
+        localizar.return_value = {
+            'evento': '93', 'data': date(2026, 8, 7), 'meio': 'eletronico',
+        }
+        prazo_cls.return_value.contar_prazo_djen.return_value = (
+            SimpleNamespace(
+                ultimo_dia=date(2026, 8, 19),
+                data_decurso=date(2026, 8, 20),
+            )
+        )
+        resposta = self.client.post(
+            reverse('projudi:certidao_movimentacao_fila_gerar'),
+            {
+                'processo': '0002156-47.2026.8.05.0191',
+                'processo_url': 'https://projudi/processo',
+                'tipo_prazo': 'decurso_manifestacao_adjudicacao',
+                'evento_origem': '102',
+                'evento_intimacao': '93',
+                'prazo_dias': '5',
+                'acao': 'gerar',
+                'modo_saida': 'observacao_11383',
+                'observacao_tempestiva': (
+                    'Prazo {{ prazo_dias }}; evento {{ evento_intimacao }}; '
+                    'intimação {{ data_intimacao }}; último '
+                    '{{ ultimo_dia }}; decurso {{ data_decurso }}.'
+                ),
+            },
+        )
+        self.assertEqual(resposta.status_code, 302)
+        self.assertEqual(
+            importar.call_args.kwargs['observacao'],
+            'Prazo 5; evento 93; intimação 07/08/2026; '
+            'último 19/08/2026; decurso 20/08/2026.',
+        )
+
     @patch('projudi.movimentacao_service.MovimentacaoService.importar')
     def test_intimacao_581_cria_previa_pendente(self, importar):
         from types import SimpleNamespace

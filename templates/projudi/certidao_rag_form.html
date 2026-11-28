@@ -202,6 +202,12 @@
         </div>
         <div class="ajuda" style="margin-bottom:14px;">
             Usadas quando a saída for “Apenas observação” ou “Intimação da observação”.
+            Placeholders: <code>&#123;&#123; prazo_dias &#125;&#125;</code>,
+            <code>&#123;&#123; evento_intimacao &#125;&#125;</code>,
+            <code>&#123;&#123; data_intimacao &#125;&#125;</code>,
+            <code>&#123;&#123; ultimo_dia &#125;&#125;</code>,
+            <code>&#123;&#123; data_decurso &#125;&#125;</code>.
+            Eles são preenchidos na geração.
         </div>
 
         <div class="campo">
@@ -282,6 +288,7 @@
 
 {% block extra_js %}
 <script>
+{% verbatim %}
 (function () {
     const tipo = document.getElementById('tipo_certidao');
     if (!tipo) return;
@@ -296,6 +303,29 @@
 
     tipo.addEventListener('change', atualizarCampos);
     atualizarCampos();
+
+    const modo = document.getElementById('modo_saida');
+    const obsTemp = document.getElementById('observacao_tempestiva');
+    const obsIntemp = document.getElementById('observacao_intempestiva');
+    const modeloObservacao =
+        'Certifico para os devidos fins o decurso do prazo ' +
+        '({{ prazo_dias }} dias), conforme intimação - evento ' +
+        '{{ evento_intimacao }}, em {{ data_intimacao }} ' +
+        '(ÚLTIMO DIA - {{ ultimo_dia }}) e DECURSO DO PRAZO ' +
+        'em {{ data_decurso }}.';
+
+    function preencherObservacao() {
+        if (!modo || !obsTemp || !obsIntemp) return;
+        if (modo.value === 'certidao') return;
+        if (!obsTemp.value.trim()) obsTemp.value = modeloObservacao;
+        if (!obsIntemp.value.trim()) obsIntemp.value = modeloObservacao;
+    }
+
+    if (modo) {
+        modo.addEventListener('change', preencherObservacao);
+        preencherObservacao();
+    }
 })();
+{% endverbatim %}
 </script>
 {% endblock %}

@@ -101,6 +101,8 @@ class CertidaoModelosTest(TestCase):
         self.assertEqual(resposta.status_code, 200)
         self.assertContains(resposta, 'Nova RAG de Certidão')
         self.assertContains(resposta, 'Texto da certidão')
+        self.assertContains(resposta, '{{ prazo_dias }}')
+        self.assertContains(resposta, '{{ data_decurso }}')
 
     def test_rag_carrega_texto_de_modelo_existente(self):
         resposta = self.client.get(
