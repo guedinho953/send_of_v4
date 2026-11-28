@@ -307,6 +307,39 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                     )
                     return voltar
 
+                # Certidão de decurso não pode ser emitida antes do próprio
+                # decurso. Sem isso, a certidão afirmava que o prazo já
+                # decorreu mesmo quando o último dia ainda estava por vir.
+                if tipo_prazo in (
+                        'decurso_manifestacao_adjudicacao',
+                        'decurso_cumprimento_liminar'):
+                    info_prazo = TIPOS_PRAZO.get(tipo_prazo, {})
+                    dias_decurso = prazo_dias or info_prazo.get('dias') or 0
+                    try:
+                        from datetime import date as _date
+                        tenant = getattr(request.user, 'tenant', None)
+                        svc_prazo = (
+                            PrazoService.from_db(tenant=tenant)
+                            if tenant else PrazoService()
+                        )
+                        res_prazo = svc_prazo.contar_prazo_djen(
+                            data_intimacao_final, dias_decurso)
+                        if _date.today() < res_prazo.data_decurso:
+                            messages.warning(
+                                request,
+                                'O prazo ainda não decorreu. '
+                                f'Último dia: '
+                                f'{res_prazo.ultimo_dia.strftime("%d/%m/%Y")}; '
+                                f'decurso: '
+                                f'{res_prazo.data_decurso.strftime("%d/%m/%Y")}. '
+                                'A certidão de decurso não foi gerada.',
+                            )
+                            return voltar
+                    except Exception:
+                        # Se não for possível calcular, segue o fluxo normal;
+                        # a prévia continua exigindo conferência.
+                        pass
+
                 call_command(
                     'prazo_djen',
                     tipo=tipo_prazo,
