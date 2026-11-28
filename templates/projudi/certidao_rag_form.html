@@ -130,7 +130,7 @@
             <div class="campo campo-seguranca">
                 <label for="seguranca_juizo">Segurança do juízo</label>
                 <select id="seguranca_juizo" name="seguranca_juizo">
-                    <option value="">Selecione...</option>
+                    <option value="" {% if not seguranca_juizo %}selected{% endif %}>Não informar / usar o formulário</option>
                     <option value="integral" {% if seguranca_juizo == 'integral' %}selected{% endif %}>Integral</option>
                     <option value="parcial" {% if seguranca_juizo == 'parcial' %}selected{% endif %}>Depósito parcial</option>
                     <option value="nenhuma" {% if seguranca_juizo == 'nenhuma' %}selected{% endif %}>Não houve</option>
@@ -314,7 +314,7 @@
 
     function atualizarCampos() {
         const impugnacao = tipo.value === 'impugnacao_embargos_execucao';
-        document.querySelectorAll('.campo-protocolo, .campo-seguranca')
+        document.querySelectorAll('.campo-protocolo')
             .forEach(function (campo) {
                 campo.style.display = impugnacao ? 'block' : 'none';
             });

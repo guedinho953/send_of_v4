@@ -528,6 +528,18 @@ class RAGExample(TimeStampedModel):
         help_text='Login do juiz em loginConclusaoPessoal. '
                   'Default da tela: 41201 (Dr. Martinho).',
     )
+    SEGURANCA_CHOICES = [
+        ('', 'Não informar / usar o formulário'),
+        ('integral', 'Integral'),
+        ('parcial', 'Depósito parcial'),
+        ('nenhuma', 'Não houve'),
+    ]
+    seguranca_juizo = models.CharField(
+        'Segurança do juízo padrão', max_length=20,
+        choices=SEGURANCA_CHOICES, blank=True, default='',
+        help_text='Pré-seleciona a segurança na geração. Em branco não '
+                  'altera o formulário.',
+    )
     cumprimentos = models.JSONField('Atos de Cumprimento', default=list, blank=True,
         help_text='Lista de dicts com ato, observacao, data, autor, tipo')
     documentos = models.JSONField('Documentos do Despacho', default=list, blank=True,

@@ -492,6 +492,11 @@ async function carregarSugestao(el, ragId) {
             if (templateId && dados.template_id) {
                 templateId.value = dados.template_id;
             }
+            const seguranca = form.querySelector(
+                '[name="seguranca_juizo"]');
+            if (seguranca && dados.seguranca_juizo && !seguranca.value) {
+                seguranca.value = dados.seguranca_juizo;
+            }
             const prazoDias = form.querySelector('[name="prazo_dias"]');
             if (prazoDias && dados.prazo_dias) {
                 prazoDias.value = dados.prazo_dias;

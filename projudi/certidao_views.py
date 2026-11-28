@@ -503,6 +503,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
                     'localizador': base_rag.localizador,
                     'tipo_conclusao': base_rag.tipo_conclusao or '18',
                     'juiz_conclusao': base_rag.juiz_conclusao or '41201',
+                    'seguranca_juizo': base_rag.seguranca_juizo or '',
                     'acoes_fluxo': list(base_rag.acoes_fluxo or []),
                     'texto_certidao': (
                         template.html_template
@@ -945,6 +946,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             localizador=localizador,
             tipo_conclusao=tipo_conclusao,
             juiz_conclusao=juiz_conclusao,
+            seguranca_juizo=seguranca_juizo,
             acoes_fluxo=acoes_fluxo,
             active=True,
         )
