@@ -37,6 +37,12 @@
 {% block content %}
 <h1 class="section-title">📑 {{ origem_label|default:"Certidões e Prazos DJEN" }}</h1>
 
+<div style="margin-bottom:12px;">
+    <a class="btn-sm" href="{% url 'projudi:transito_julgado' %}">
+        ⚖️ Trânsito em Julgado por parte
+    </a>
+</div>
+
 <div class="aviso">
     Certidões agora separadas por origem: <strong>petições</strong> (fila
     JuntadaPeticao) e <strong>movimentações</strong> (prazos e decursos do

@@ -10,6 +10,7 @@ from . import impugnacao_embargos_views
 from . import juntar_views
 from . import peticoes_views
 from . import certidao_modelo_views
+from . import transito_julgado_views
 
 app_name = 'projudi'
 
@@ -89,6 +90,16 @@ urlpatterns = [
 
     # Dashboard de certidões/prazos DJEN (controle interno)
     path('certidoes/', certidao_views.CertidaoDashboardView.as_view(), name='certidao_dashboard'),
+    path(
+        'certidoes/transito-julgado/',
+        transito_julgado_views.TransitoJulgadoView.as_view(),
+        name='transito_julgado',
+    ),
+    path(
+        'certidoes/transito-julgado/criar/',
+        transito_julgado_views.TransitoJulgadoCriarView.as_view(),
+        name='transito_julgado_criar',
+    ),
     path('certidoes/peticoes/', certidao_views.CertidaoPeticaoView.as_view(), name='certidao_peticoes'),
     path(
         'certidoes/peticoes/fila/',
