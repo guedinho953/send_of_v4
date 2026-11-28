@@ -122,6 +122,9 @@ def _tipo_por_texto(texto):
         return 'contrarrazoes_inominado'
     if 'RECURSO INOMINADO' in alvo:
         return 'inominado'
+    if 'LIMINAR' in alvo and (
+            'DECURSO' in alvo or 'CUMPRIMENTO' in alvo):
+        return 'decurso_cumprimento_liminar'
     if 'ADJUDICACAO' in alvo and (
             'MANIFESTACAO' in alvo or 'DECURSO' in alvo):
         return 'decurso_manifestacao_adjudicacao'

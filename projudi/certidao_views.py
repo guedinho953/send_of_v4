@@ -874,7 +874,8 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             # Decursos usam também a moldura com intimação, prazo e datas.
             if tipo_certidao in (
                     'decurso_pagamento',
-                    'decurso_manifestacao_adjudicacao'):
+                    'decurso_manifestacao_adjudicacao',
+                    'decurso_cumprimento_liminar'):
                 html_certidao = html_certidao_decurso(texto_certidao)
             else:
                 html_certidao = html_certidao_padrao(texto_certidao)

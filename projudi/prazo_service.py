@@ -72,6 +72,13 @@ TIPOS_PRAZO: Dict[str, Dict[str, object]] = {
         'ato': 'decurso de manifestação sobre adjudicação',
         'protocolo_frase': 'O prazo de manifestação sobre adjudicação decorreu',
     },
+    'decurso_cumprimento_liminar': {
+        'dias': 5,
+        'label': 'Decurso de prazo para cumprimento de decisão liminar',
+        'transito': False,
+        'ato': 'decurso de cumprimento de decisão liminar',
+        'protocolo_frase': 'O prazo para cumprimento da decisão liminar decorreu',
+    },
     'impugnacao_embargos_execucao': {
         'dias': 15,
         'label': 'Impugnação/Embargos à Execução',

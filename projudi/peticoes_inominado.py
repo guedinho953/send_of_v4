@@ -155,6 +155,11 @@ TIPOS_CERTIDAO = [
         'dias': 5,
     },
     {
+        'valor': 'decurso_cumprimento_liminar',
+        'label': 'Decurso de Prazo para Cumprimento de Decisão Liminar',
+        'dias': 5,
+    },
+    {
         'valor': 'impugnacao_embargos_execucao',
         'label': 'Impugnação/Embargos à Execução',
         'dias': 15,
@@ -172,6 +177,9 @@ def _sugerir_tipo(tipo, documentos):
         return 'contrarrazoes_inominado'
     if 'RECURSO INOMINADO' in alvo:
         return 'inominado'
+    if 'LIMINAR' in alvo and (
+            'DECURSO' in alvo or 'CUMPRIMENTO' in alvo):
+        return 'decurso_cumprimento_liminar'
     if 'DECURSO' in alvo and (
             'PAGAMENTO' in alvo or 'PAGAR' in alvo):
         return 'decurso_pagamento'

@@ -222,7 +222,8 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
             except Exception:
                 data_protocolo = None
         tipos_sem_protocolo = (
-            'decurso_pagamento', 'decurso_manifestacao_adjudicacao')
+            'decurso_pagamento', 'decurso_manifestacao_adjudicacao',
+            'decurso_cumprimento_liminar')
         if not data_protocolo and tipo_prazo not in tipos_sem_protocolo:
             messages.error(
                 request,
