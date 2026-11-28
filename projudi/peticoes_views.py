@@ -100,6 +100,10 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
             request.POST.get('evento_origem') or '').strip()
         evento_impugnacao = (
             request.POST.get('evento_impugnacao') or '').strip()
+        evento_peticao = (
+            request.POST.get('evento_peticao') or '').strip()
+        if evento_peticao:
+            evento_impugnacao = evento_peticao
         seguranca_juizo = (
             request.POST.get('seguranca_juizo') or '').strip()
         parte = (request.POST.get('parte') or '').strip()
@@ -172,6 +176,12 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 request,
                 'Para a Impugnação/Embargos à Execução, informe a '
                 'segurança do juízo: integral, depósito parcial ou não houve.',
+            )
+            return voltar
+        if evento_peticao and not evento_peticao.isdigit():
+            messages.error(
+                request,
+                'Evento da petição inválido. Informe apenas o número.',
             )
             return voltar
         if (tipo_prazo == 'impugnacao_embargos_execucao'
@@ -247,7 +257,6 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
 
         data_protocolo = self._data(data_envio)
         if (not data_protocolo
-                and tipo_prazo == 'impugnacao_embargos_execucao'
                 and evento_impugnacao and processo_url):
             try:
                 from projudi.intimacao_service import data_evento_processo

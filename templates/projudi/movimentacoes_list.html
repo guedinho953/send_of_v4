@@ -174,9 +174,14 @@
                                                style="width:100px;">
                                     </div>
                                     <div class="campo campo-protocolo">
+                                        <label>Evento da petição</label>
+                                        <input name="evento_peticao" placeholder="ex.: 428">
+                                        <small>Se informar, o sistema busca a data do protocolo.</small>
+                                    </div>
+                                    <div class="campo campo-protocolo">
                                         <label>Data do protocolo</label>
                                         <input name="data_envio" placeholder="DD/MM/AAAA">
-                                        <small>Obrigatória se não informar o evento da petição.</small>
+                                        <small>Só use se não informar o evento da petição.</small>
                                     </div>
                                     <div class="campo">
                                         <label>Evento do despacho/decisão</label>
@@ -477,6 +482,7 @@ async function carregarSugestao(el, ragId) {
             [
                 ['evento_origem', dados.evento_despacho],
                 ['evento_impugnacao', dados.evento_peticao],
+                ['evento_peticao', dados.evento_peticao],
                 ['evento_intimacao', dados.evento_intimacao],
             ].forEach(function (par) {
                 const campo = form.querySelector('[name="' + par[0] + '"]');
