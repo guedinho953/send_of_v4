@@ -127,6 +127,50 @@ def html_certidao_padrao(
 </div>'''
 
 
+def html_certidao_multipla(texto: str, intimacoes) -> str:
+    """Certidão com uma linha por intimado/evento."""
+    linhas = []
+    for item in intimacoes or []:
+        linhas.append(
+            '<tr>'
+            f'<td>{escape(str(item.get("parte") or ""))}</td>'
+            f'<td>evento {escape(str(item.get("evento") or ""))}</td>'
+            f'<td>{escape(str(item.get("data_intimacao") or ""))}</td>'
+            f'<td>{escape(str(item.get("data_publicacao") or ""))}</td>'
+            f'<td>{escape(str(item.get("data_inicio_contagem") or ""))}</td>'
+            f'<td>{escape(str(item.get("prazo_dias") or ""))} dias</td>'
+            f'<td>{escape(str(item.get("ultimo_dia") or ""))}</td>'
+            f'<td>{escape(str(item.get("data_decurso") or ""))}</td>'
+            f'<td>{escape(str(item.get("situacao") or ""))}</td>'
+            f'<td>{escape(str(item.get("seguranca") or ""))}</td>'
+            '</tr>'
+        )
+    detalhes = '''<div style="font-size:8pt; font-family:'Courier New',monospace; margin:0 0 20px;">
+  <table style="width:100%; border-collapse:collapse; line-height:1.4;">
+    <thead>
+      <tr>
+        <th style="text-align:left; border-bottom:1px solid #000;">PARTE</th>
+        <th style="text-align:left; border-bottom:1px solid #000;">INTIMAÇÃO</th>
+        <th style="text-align:left; border-bottom:1px solid #000;">DISPONIB.</th>
+        <th style="text-align:left; border-bottom:1px solid #000;">PUBLICAÇÃO</th>
+        <th style="text-align:left; border-bottom:1px solid #000;">INÍCIO</th>
+        <th style="text-align:left; border-bottom:1px solid #000;">PRAZO</th>
+        <th style="text-align:left; border-bottom:1px solid #000;">ÚLTIMO</th>
+        <th style="text-align:left; border-bottom:1px solid #000;">DECURSO</th>
+        <th style="text-align:left; border-bottom:1px solid #000;">SITUAÇÃO</th>
+        <th style="text-align:left; border-bottom:1px solid #000;">SEGURANÇA</th>
+      </tr>
+    </thead>
+    <tbody>''' + ''.join(linhas) + '''</tbody>
+  </table>
+</div>'''
+    return html_certidao_padrao(
+        texto,
+        titulo='CERTIDÃO DE TEMPESTIVIDADE E SEGURANÇA',
+        detalhes=detalhes,
+    )
+
+
 def html_certidao_decurso(texto: str) -> str:
     """Certidão de decurso com os dados da intimação e do prazo.
 

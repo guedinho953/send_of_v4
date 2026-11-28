@@ -475,6 +475,10 @@ class RAGExample(TimeStampedModel):
     evento_intimacao = models.CharField(
         'Evento da Intimação', max_length=20, blank=True,
         help_text='Evento da intimação/DJEN, quando aplicável.')
+    intimacoes = models.JSONField(
+        'Intimações por evento', default=list, blank=True,
+        help_text='Lista de {evento, parte} para certidão com vários '
+                  'intimados.')
     CERTIDAO_CHOICES = [
         ('', 'Nenhuma'),
         ('inominado', 'Recurso Inominado'),
@@ -484,6 +488,8 @@ class RAGExample(TimeStampedModel):
         ('decurso_pagamento', 'Decurso de Pagamento Voluntário'),
         ('decurso_manifestacao_adjudicacao',
          'Decurso de Manifestação sobre Adjudicação'),
+        ('decurso_cumprimento_liminar',
+         'Decurso de Prazo para Cumprimento de Decisão Liminar'),
         ('impugnacao_embargos_execucao',
          'Impugnação/Embargos à Execução'),
     ]

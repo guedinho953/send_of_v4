@@ -160,6 +160,50 @@ def _observacao_decurso(registro) -> str:
     """Observação detalhada da juntada de certidão de decurso."""
     from projudi.prazo_service import TIPOS_PRAZO
 
+    varias = (registro.prazo_info or {}).get('intimacoes') or []
+    if varias:
+        seguranca_txt = {
+            'integral': 'SEGURANÇA INTEGRAL DO JUÍZO',
+            'parcial': (
+                'depósito PARCIAL, NÃO HAVENDO SEGURANÇA INTEGRAL DO JUÍZO'),
+            'nenhuma': 'NÃO HOUVE SEGURANÇA DO JUÍZO',
+            'não informada': 'segurança do juízo não informada',
+        }
+        frases = []
+        for item in varias:
+            nome = item.get('parte') or 'parte não informada'
+            evento = item.get('evento') or ''
+            situacao = (item.get('situacao') or '').upper()
+            seg = seguranca_txt.get(
+                str(item.get('seguranca') or '').lower(),
+                str(item.get('seguranca') or 'não informada'))
+            if situacao == 'TEMPESTIVA':
+                frase = (
+                    f'Certifico a TEMPESTIVIDADE e a {seg} da parte '
+                    f'{nome} (evento {evento}).')
+            elif situacao == 'INTEMPESTIVA':
+                frase = (
+                    f'Certifico a INTEMPESTIVIDADE da parte {nome} '
+                    f'(evento {evento}); {seg}.')
+            elif situacao == 'DECURSO':
+                frase = (
+                    f'Certifico o DECURSO DO PRAZO da parte {nome} '
+                    f'(evento {evento}).')
+            else:
+                frase = (
+                    f'Certifico, quanto à parte {nome} (evento {evento}), '
+                    f'{seg}.')
+            if frases:
+                frase = frase.replace('Certifico ', 'Certifico ainda ', 1)
+            frases.append(frase)
+        texto = ' '.join(frases)
+        return (
+            texto.replace('—', '-').replace('–', '-')
+            .replace('\xa0', ' ')
+            .encode('latin-1', errors='replace')
+            .decode('latin-1')
+        )
+
     descricoes = {
         'decurso_cumprimento_liminar': 'cumprimento da Decisão Liminar',
         'decurso_manifestacao_adjudicacao': (
@@ -203,6 +247,8 @@ def _observacao_decurso(registro) -> str:
 
 def _observacao_juntada(registro, template_nome) -> str:
     """Texto da juntada; nos embargos usa a conclusão e a segurança."""
+    if (registro.prazo_info or {}).get('intimacoes'):
+        return _observacao_decurso(registro)
     if (registro.tipo_prazo or '').startswith('decurso_'):
         return _observacao_decurso(registro)
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':

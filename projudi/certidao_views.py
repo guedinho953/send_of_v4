@@ -29,6 +29,34 @@ OBSERVACAO_PADRAO = (
 )
 
 
+def _parse_intimacoes(texto):
+    """Converte 'evento; parte; evento petição; segurança' em lista."""
+    import re
+    itens = []
+    for linha in (texto or '').splitlines():
+        linha = linha.strip()
+        if not linha:
+            continue
+        partes = [p.strip() for p in re.split(r'[;|]', linha)]
+        evento = next((p for p in partes if p.isdigit()), '')
+        if not evento:
+            continue
+        restante = partes[1:] if partes[0] == evento else partes
+        parte = restante[0] if restante and not restante[0].isdigit() else ''
+        evento_peticao = next(
+            (p for p in restante if p.isdigit()), '')
+        seguranca = next(
+            (p.lower() for p in restante
+             if p.lower() in ('integral', 'parcial', 'nenhuma')), '')
+        itens.append({
+            'evento': evento,
+            'parte': parte,
+            'evento_peticao': evento_peticao,
+            'seguranca': seguranca,
+        })
+    return itens
+
+
 def _status_registro(reg):
     if reg.tipo_prazo == 'decurso_pagamento':
         return 'decurso', 'DECURSO'
@@ -368,6 +396,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             'evento_despacho': '',
             'evento_peticao': '',
             'evento_intimacao': '',
+            'intimacoes_texto': '',
             'data_protocolo': '',
             'seguranca_juizo': '',
             'calculo': None,
@@ -448,6 +477,14 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
                     'evento_despacho': base_rag.evento_despacho,
                     'evento_peticao': base_rag.evento_peticao,
                     'evento_intimacao': base_rag.evento_intimacao,
+                    'intimacoes_texto': '\n'.join(
+                        f"{item.get('evento', '')}; "
+                        f"{item.get('parte', '')}; "
+                        f"{item.get('evento_peticao', '')}; "
+                        f"{item.get('seguranca', '')}"
+                        for item in (base_rag.intimacoes or [])
+                        if item.get('evento')
+                    ),
                     'ato': ato_form,
                     'texto_despacho': base_rag.despacho_observacao,
                     'tipo_certidao': base_rag.tipo_certidao,
@@ -485,6 +522,9 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             request.POST.get('evento_peticao') or '').strip()
         evento_intimacao = (
             request.POST.get('evento_intimacao') or '').strip()
+        intimacoes_texto = (
+            request.POST.get('intimacoes_texto') or '').strip()
+        intimacoes = _parse_intimacoes(intimacoes_texto)
         data_protocolo_txt = (
             request.POST.get('data_protocolo') or '').strip()
         seguranca_juizo = (
@@ -886,6 +926,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             evento_despacho=evento_despacho,
             evento_peticao=evento_peticao,
             evento_intimacao=evento_intimacao,
+            intimacoes=intimacoes,
             despacho_ato=ato[:200],
             despacho_observacao=texto_despacho,
             despacho_data=(

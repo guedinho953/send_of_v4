@@ -6,6 +6,7 @@ trocar a certidão, informar o preparo e escolher a ação.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta
 
 from django.contrib import messages
@@ -41,6 +42,13 @@ ACOES = [
 ]
 
 TIPOS_VALIDOS = {t['valor'] for t in TIPOS_CERTIDAO}
+
+
+def _primeiro_evento(valor):
+    """Extrai o primeiro número de eventos como '423 e 424'."""
+    import re
+    encontrado = re.search(r'\d+', valor or '')
+    return encontrado.group(0) if encontrado else ''
 
 
 class CertidaoPeticaoFilaView(LoginRequiredMixin, TemplateView):
@@ -134,6 +142,13 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
             request.POST.get('observacao_intempestiva') or '').strip()
         rag_id = (request.POST.get('rag_id') or '').strip()
         rag_id = int(rag_id) if rag_id.isdigit() else None
+        try:
+            intimacoes_rag = json.loads(
+                request.POST.get('intimacoes') or '[]')
+            if not isinstance(intimacoes_rag, list):
+                intimacoes_rag = []
+        except (TypeError, ValueError):
+            intimacoes_rag = []
         acoes_fluxo = [
             nome for nome in (
                 'juntar', 'intimar', 'localizador', 'contadoria',
@@ -175,6 +190,25 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 'Use "Gerar certidão" por enquanto.',
             )
             return voltar
+
+        if intimacoes_rag:
+            return self._gerar_multiplas(
+                request,
+                processo=processo,
+                processo_url=processo_url,
+                tipo_prazo=tipo_prazo,
+                evento_origem=evento_origem,
+                parte=parte,
+                intimacoes=intimacoes_rag,
+                acoes_fluxo=acoes_fluxo,
+                tipo_conclusao=tipo_conclusao,
+                juiz_conclusao=juiz_conclusao,
+                assinante=assinante,
+                assinante_nome=assinante_nome,
+                assinante_cargo=assinante_cargo,
+                prazo_dias=prazo_dias,
+                proximo=request.POST.get('proximo', ''),
+            )
 
         if modo_saida in ('observacao_11383', 'intimacao_581'):
             return self._gerar_observacao(
@@ -254,7 +288,8 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
             else:
                 data_intimacao_final = self._data(data_intimacao)
                 evento_intimacao_final = evento_intimacao
-                evento_busca = evento_intimacao or evento_origem
+                evento_busca = (
+                    _primeiro_evento(evento_intimacao) or evento_origem)
 
                 if evento_busca and not evento_busca.isdigit():
                     messages.error(
@@ -273,7 +308,8 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                     )
                     if intima:
                         data_intimacao_final = intima['data']
-                        evento_intimacao_final = intima['evento']
+                        evento_intimacao_final = (
+                            evento_intimacao or intima['evento'])
                         if intima.get('meio') not in (
                                 'eletronico', 'intimacao'):
                             messages.warning(
@@ -425,14 +461,15 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
         data_protocolo = self._data(data_protocolo_txt)
         data_intimacao = self._data(data_intimacao_txt)
         evento_intimacao_final = evento_intimacao
-        evento_busca = evento_intimacao or evento
+        evento_busca = _primeiro_evento(evento_intimacao) or evento
         if not data_intimacao and evento_busca and processo_url:
             try:
                 intima = localizar_intimacao_do_processo(
                     request.user, processo_url, evento_busca, parte=parte)
                 if intima:
                     data_intimacao = intima['data']
-                    evento_intimacao_final = intima['evento']
+                    evento_intimacao_final = (
+                        evento_intimacao or intima['evento'])
             except Exception:
                 pass
 
@@ -544,6 +581,189 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 'a comunicação à parte.',
             )
         return redirect('projudi:movimentacao_detail', pk=record.id)
+
+    def _gerar_multiplas(
+            self, request, *, processo, processo_url, tipo_prazo,
+            evento_origem, parte, intimacoes, acoes_fluxo, tipo_conclusao,
+            juiz_conclusao, assinante, assinante_nome, assinante_cargo,
+            prazo_dias, proximo):
+        """Gera uma certidão única com uma linha por intimado/evento."""
+        from django.conf import settings
+        from django.template import Context, Template
+        from pathlib import Path
+
+        from projudi.arquivo_texto import escrever_certidao
+        from projudi.certidao_layout import html_certidao_multipla
+        from projudi.intimacao_service import data_evento_processo
+
+        voltar = self._voltar()
+        info = TIPOS_PRAZO.get(tipo_prazo, {})
+        dias = prazo_dias or info.get('dias') or 5
+
+        tenant = getattr(request.user, 'tenant', None)
+        try:
+            svc = (
+                PrazoService.from_db(tenant=tenant)
+                if tenant else PrazoService()
+            )
+        except Exception as exc:
+            messages.error(request, f'Erro ao carregar o calendário: {exc}')
+            return voltar
+
+        linhas = []
+        bruto = []
+        for item in intimacoes:
+            evento = str(item.get('evento') or '').strip()
+            nome_parte = str(item.get('parte') or '').strip()
+            evento_peticao = str(item.get('evento_peticao') or '').strip()
+            seguranca = str(item.get('seguranca') or '').strip().lower()
+            if not evento.isdigit():
+                messages.error(
+                    request, 'Informe o evento da intimação de cada parte.')
+                return voltar
+            intima = localizar_intimacao_do_processo(
+                request.user, processo_url, evento, parte=nome_parte)
+            if not intima:
+                messages.error(
+                    request,
+                    f'Não localizei a intimação do evento {evento}.')
+                return voltar
+
+            protocolo = None
+            if evento_peticao.isdigit():
+                protocolo = data_evento_processo(
+                    request.user, processo_url, evento_peticao)
+            if tipo_prazo == 'impugnacao_embargos_execucao' and not protocolo:
+                messages.error(
+                    request,
+                    f'Informe o evento da petição/protocolo da parte '
+                    f'{nome_parte or evento}.')
+                return voltar
+            if (tipo_prazo == 'impugnacao_embargos_execucao'
+                    and seguranca not in ('integral', 'parcial', 'nenhuma')):
+                messages.error(
+                    request,
+                    f'Informe a segurança do juízo da parte '
+                    f'{nome_parte or evento}: integral, parcial ou nenhuma.')
+                return voltar
+
+            res = svc.contar_prazo_djen(intima['data'], dias)
+            ultimo = res.ultimo_dia
+            decurso = ultimo + timedelta(days=1)
+            if tipo_prazo.startswith('decurso_') and (
+                    datetime.now().date() <= ultimo):
+                messages.warning(
+                    request,
+                    f'Para {nome_parte or "evento "+evento}, o prazo ainda '
+                    f'não decorreu. Último dia: '
+                    f'{ultimo.strftime("%d/%m/%Y")}; decurso: '
+                    f'{decurso.strftime("%d/%m/%Y")}.')
+                return voltar
+
+            if tipo_prazo == 'impugnacao_embargos_execucao':
+                situacao = (
+                    'TEMPESTIVA' if protocolo <= ultimo
+                    else 'INTEMPESTIVA')
+            else:
+                situacao = 'DECURSO'
+
+            row = {
+                'parte': nome_parte,
+                'evento': evento,
+                'evento_peticao': evento_peticao,
+                'data_intimacao': intima['data'].strftime('%d/%m/%Y'),
+                'data_publicacao': res.data_publicacao.strftime('%d/%m/%Y'),
+                'data_inicio_contagem': (
+                    res.data_inicio_contagem.strftime('%d/%m/%Y')),
+                'prazo_dias': dias,
+                'ultimo_dia': ultimo.strftime('%d/%m/%Y'),
+                'data_decurso': decurso.strftime('%d/%m/%Y'),
+                'situacao': situacao,
+                'seguranca': seguranca or 'não informada',
+                'protocolo': (
+                    protocolo.strftime('%d/%m/%Y') if protocolo else ''),
+            }
+            bruto.append(row)
+            linhas.append(row)
+
+        descricoes = {
+            'impugnacao_embargos_execucao': (
+                'a tempestividade e a segurança do juízo de cada '
+                'impugnante/embargante'),
+            'decurso_cumprimento_liminar': (
+                'o decurso do prazo para cumprimento da Decisão Liminar'),
+            'decurso_manifestacao_adjudicacao': (
+                'o decurso do prazo de manifestação sobre adjudicação'),
+            'decurso_pagamento': (
+                'o decurso do prazo de pagamento voluntário'),
+        }
+        corpo = (
+            'Certifico, para os devidos fins, '
+            f'{descricoes.get(tipo_prazo, "os dados abaixo")}, '
+            'conforme a tabela.'
+        )
+        servidor, cargo = resolver_assinante(
+            assinante, assinante_nome, assinante_cargo)
+        html = html_certidao_multipla(corpo, linhas)
+        html = Template(html).render(Context({
+            'processo': processo,
+            'data': datetime.now().strftime('%d/%m/%Y'),
+            'servidor': servidor,
+            'servidor_cargo': cargo,
+        }))
+        pasta = Path(settings.BASE_DIR) / 'var'
+        pasta.mkdir(parents=True, exist_ok=True)
+        saida = pasta / (
+            f'certidao_multipla_{tipo_prazo}_'
+            f'{datetime.now().strftime("%Y%m%d_%H%M%S")}.html')
+        escrever_certidao(
+            saida,
+            '<!doctype html><html lang="pt-BR"><head>'
+            '<meta charset="iso-8859-1"></head><body>'
+            f'<div class="folha">{html}</div></body></html>',
+        )
+
+        primeiro = bruto[0]
+        ultimo = max(
+            datetime.strptime(r['ultimo_dia'], '%d/%m/%Y').date()
+            for r in bruto)
+        decurso = max(
+            datetime.strptime(r['data_decurso'], '%d/%m/%Y').date()
+            for r in bruto)
+        record = PrazoDjenRecord.objects.create(
+            processo=processo,
+            processo_url=processo_url,
+            parte=' / '.join(
+                r['parte'] for r in bruto if r['parte']),
+            origem='movimentacao',
+            tipo_prazo=tipo_prazo,
+            prazo_dias=dias,
+            data_disponibilizacao=datetime.strptime(
+                primeiro['data_intimacao'], '%d/%m/%Y').date(),
+            data_publicacao=datetime.strptime(
+                primeiro['data_publicacao'], '%d/%m/%Y').date(),
+            data_inicio_contagem=datetime.strptime(
+                primeiro['data_inicio_contagem'], '%d/%m/%Y').date(),
+            ultimo_dia=ultimo,
+            data_decurso=decurso,
+            evento_origem=evento_origem or '',
+            evento_intimacao=' e '.join(r['evento'] for r in bruto),
+            texto_certidao=corpo,
+            prazo_info={'intimacoes': bruto},
+            motivo=json.dumps(bruto, ensure_ascii=False, indent=2),
+            certidao_path=str(saida),
+            servidor=servidor,
+            acoes_fluxo=acoes_fluxo,
+            tipo_conclusao=tipo_conclusao or '18',
+            juiz_conclusao=juiz_conclusao or '41201',
+        )
+        messages.success(
+            request,
+            f'Certidão com {len(bruto)} intimado(s) gerada (#{record.id}).')
+        if proximo == 'juntar':
+            return redirect(
+                'projudi:certidao_juntar_intimar', pk=record.id)
+        return redirect('projudi:certidao_detail', pk=record.id)
 
     def _gerar_decurso(self, request, *, processo, processo_url, evento,
                        executado, data_intimacao_manual,

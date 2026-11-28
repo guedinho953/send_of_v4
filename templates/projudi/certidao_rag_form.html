@@ -107,6 +107,21 @@
                 <input id="evento_intimacao" name="evento_intimacao"
                        value="{{ evento_intimacao }}" placeholder="ex.: 31">
             </div>
+            <div class="campo" style="grid-column:1 / -1;">
+                <label for="intimacoes_texto">Intimações por evento (opcional)</label>
+                <textarea id="intimacoes_texto" name="intimacoes_texto"
+                          placeholder="423; HAPVIDA; 380; integral&#10;424; MASTER; 381; parcial">{{ intimacoes_texto }}</textarea>
+                <div class="ajuda">
+                    Uma linha por intimado:
+                    <code>evento da intimação; parte; evento da petição; segurança</code>.
+                    A segurança pode ser <strong>integral</strong>,
+                    <strong>parcial</strong> ou <strong>nenhuma</strong>.
+                    O sistema busca a data da intimação e a data do protocolo
+                    pelos eventos e calcula a tempestividade de cada parte.
+                    Se não houver evento da petição, informe apenas
+                    <code>evento; parte; segurança</code>.
+                </div>
+            </div>
             <div class="campo campo-protocolo">
                 <label for="data_protocolo">Data do protocolo</label>
                 <input id="data_protocolo" name="data_protocolo"

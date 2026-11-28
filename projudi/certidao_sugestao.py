@@ -188,6 +188,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         'acoes_fluxo': [],
         'prazo_dias': None,
         'modo_saida': 'certidao',
+        'intimacoes': [],
         'observacao_tempestiva': '',
         'observacao_intempestiva': '',
         'template_id': None,
@@ -307,6 +308,9 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         'modo_saida': (
             getattr(rag, 'modo_saida', '') or 'certidao'
             if rag else 'certidao'),
+        'intimacoes': (
+            list(getattr(rag, 'intimacoes', []) or [])
+            if rag else []),
         'observacao_tempestiva': (
             getattr(rag, 'observacao_tempestiva', '') if rag else ''),
         'observacao_intempestiva': (
