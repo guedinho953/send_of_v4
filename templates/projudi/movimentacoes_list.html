@@ -184,6 +184,16 @@
                                         <small>Só use se não informar o evento da petição.</small>
                                     </div>
                                     <div class="campo">
+                                        <label>Segurança do juízo</label>
+                                        <select name="seguranca_juizo">
+                                            <option value="">Selecione...</option>
+                                            <option value="integral">Integral</option>
+                                            <option value="parcial">Depósito parcial</option>
+                                            <option value="nenhuma">Não houve</option>
+                                        </select>
+                                        <small>Usada na Impugnação/Embargos à Execução.</small>
+                                    </div>
+                                    <div class="campo">
                                         <label>Evento do despacho/decisão</label>
                                         <input name="evento_origem" placeholder="ex.: 28">
                                         <small>Origem da intimação; no decurso, o despacho de pagamento.</small>
@@ -208,15 +218,6 @@
                                         <label>Evento da impugnação/embargos (opcional)</label>
                                         <input name="evento_impugnacao" placeholder="ex.: 32">
                                         <small>Se informar, o sistema busca a data do protocolo.</small>
-                                    </div>
-                                    <div class="campo">
-                                        <label>Segurança do juízo</label>
-                                        <select name="seguranca_juizo">
-                                            <option value="">Selecione...</option>
-                                            <option value="integral">Integral</option>
-                                            <option value="parcial">Depósito parcial</option>
-                                            <option value="nenhuma">Não houve</option>
-                                        </select>
                                     </div>
                                 </div>
 
