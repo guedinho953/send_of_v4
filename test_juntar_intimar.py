@@ -319,9 +319,8 @@ class JuntarIntimarPlanTest(TestCase):
         self.assertContains(resposta, 'juntada com localizador')
         juntar.assert_called_once()
 
-    @patch('projudi.juntar_views.executar_contadoria')
     @patch('projudi.juntar_views.executar_juntada')
-    def test_juntar_contadoria(self, juntar, contadoria):
+    def test_juntar_contadoria(self, juntar):
         registro = PrazoDjenRecord.objects.create(
             processo='0000015-15.2026.8.05.0191',
             origem='movimentacao',
@@ -331,7 +330,6 @@ class JuntarIntimarPlanTest(TestCase):
             certidao_path=str(self.preview),
         )
         juntar.return_value = (True, SimpleNamespace(id=700))
-        contadoria.return_value = (True, SimpleNamespace(id=701))
         resposta = self.client.post(
             reverse('projudi:certidao_juntar_intimar',
                     args=[registro.id]),
@@ -347,7 +345,7 @@ class JuntarIntimarPlanTest(TestCase):
         )
         self.assertEqual(resposta.status_code, 200)
         self.assertContains(resposta, 'autos remetidos à contadoria')
-        contadoria.assert_called_once()
+        self.assertTrue(juntar.call_args.kwargs.get('enviar_contador'))
 
     @patch('projudi.juntar_views.executar_conclusao')
     @patch('projudi.juntar_views.executar_juntada')

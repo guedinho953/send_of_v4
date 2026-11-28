@@ -403,7 +403,7 @@ def montar_plano(registro, user=None, processo_url='', polo='',
     }
 
 
-def executar_juntada(registro, user, plano=None):
+def executar_juntada(registro, user, plano=None, enviar_contador=False):
     """Executa a juntada real no Projudi via MovimentacaoService."""
     from projudi.movimentacao_service import MovimentacaoService
 
@@ -413,11 +413,27 @@ def executar_juntada(registro, user, plano=None):
     if plano.get('erros'):
         raise ValueError('; '.join(plano['erros']))
 
+    observacao = plano['observacao_juntada']
+    if enviar_contador:
+        # Na juntada + contadoria, a observação pode ser o corpo da certidão.
+        observacao = (registro.texto_certidao or '').strip()
+        if not observacao:
+            try:
+                from bs4 import BeautifulSoup
+                observacao = BeautifulSoup(
+                    plano.get('html_certidao') or '', 'html.parser'
+                ).get_text(' ', strip=True)
+            except Exception:
+                observacao = plano['observacao_juntada']
+        observacao = (observacao or plano['observacao_juntada'])[:500]
+        observacao = (
+            'SE CONTADORIA - AUTOS AO CONTADOR. ' + observacao)[:500]
+
     service = MovimentacaoService(user)
     record = service.importar(
         processo_numero=registro.processo,
         act_verb='certifique-se',
-        observacao=plano['observacao_juntada'],
+        observacao=observacao,
         categoria='certidao',
         processo_cnj=registro.processo,
         parte_nome=registro.parte or '',
@@ -440,6 +456,7 @@ def executar_juntada(registro, user, plano=None):
         record,
         certidao_html=plano['html_certidao'],
         certidao_titulo=plano['template_nome'],
+        enviar_contador=enviar_contador,
     )
     return ok, record
 

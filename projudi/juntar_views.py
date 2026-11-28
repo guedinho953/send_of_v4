@@ -213,7 +213,8 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
 
             try:
                 ok, record = executar_juntada(
-                    registro, request.user, plano=plano)
+                    registro, request.user, plano=plano,
+                    enviar_contador=(acao == 'juntar_contadoria'))
             except Exception as exc:
                 messages.error(
                     request, f'Erro ao juntar a certidão: {exc}')
@@ -246,28 +247,11 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
                         f'(movimentação #{record.id}).',
                     )
             elif acao == 'juntar_contadoria':
-                try:
-                    extra_ok, extra_rec = executar_contadoria(
-                        registro, request.user, plano)
-                except Exception as exc:
-                    messages.warning(
-                        request,
-                        'A certidão foi juntada, mas a remessa à '
-                        f'contadoria falhou: {exc}',
-                    )
-                else:
-                    if extra_ok:
-                        messages.success(
-                            request,
-                            '✅ Certidão juntada e autos remetidos à '
-                            f'contadoria (movimentação #{extra_rec.id}).',
-                        )
-                    else:
-                        messages.warning(
-                            request,
-                            'A certidão foi juntada, mas a remessa à '
-                            'contadoria não foi confirmada.',
-                        )
+                messages.success(
+                    request,
+                    '✅ Certidão juntada e autos remetidos à contadoria '
+                    f'na mesma movimentação (#{record.id}).',
+                )
             elif acao == 'juntar_conclusao':
                 try:
                     extra_ok, extra_rec = executar_conclusao(
@@ -470,7 +454,8 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
                 )
             try:
                 ok, record = executar_juntada(
-                    registro, request.user, plano=plano)
+                    registro, request.user, plano=plano,
+                    enviar_contador=(acao == 'juntar_contadoria'))
             except Exception as exc:
                 messages.error(
                     request, f'Erro ao juntar a certidão: {exc}')
