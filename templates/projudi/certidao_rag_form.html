@@ -136,6 +136,17 @@
                     <option value="nenhuma" {% if seguranca_juizo == 'nenhuma' %}selected{% endif %}>Não houve</option>
                 </select>
             </div>
+            <div class="campo">
+                <label for="similaridade_minima">Similaridade mínima (%)</label>
+                <input id="similaridade_minima" name="similaridade_minima"
+                       type="number" min="1" max="100"
+                       value="{{ similaridade_minima }}"
+                       placeholder="padrão 40">
+                <div class="ajuda">
+                    Esta RAG só será sugerida se o despacho tiver pelo menos
+                    este percentual de similaridade. Em branco usa 40%.
+                </div>
+            </div>
         </div>
 
         {% if calculo %}

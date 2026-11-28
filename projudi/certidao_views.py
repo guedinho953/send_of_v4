@@ -402,6 +402,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             'intimacoes_texto': '',
             'data_protocolo': '',
             'seguranca_juizo': '',
+            'similaridade_minima': '',
             'calculo': None,
             'ato': 'DESPACHO',
             'texto_despacho': '',
@@ -504,6 +505,9 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
                     'tipo_conclusao': base_rag.tipo_conclusao or '18',
                     'juiz_conclusao': base_rag.juiz_conclusao or '41201',
                     'seguranca_juizo': base_rag.seguranca_juizo or '',
+                    'similaridade_minima': (
+                        base_rag.similaridade_minima
+                        if base_rag.similaridade_minima is not None else ''),
                     'acoes_fluxo': list(base_rag.acoes_fluxo or []),
                     'texto_certidao': (
                         template.html_template
@@ -533,6 +537,12 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             request.POST.get('data_protocolo') or '').strip()
         seguranca_juizo = (
             request.POST.get('seguranca_juizo') or '').strip()
+        similaridade_txt = (
+            request.POST.get('similaridade_minima') or '').strip()
+        similaridade_minima = (
+            int(similaridade_txt)
+            if similaridade_txt.isdigit()
+            and 1 <= int(similaridade_txt) <= 100 else None)
         modelo_base = (request.POST.get('modelo_base') or '').strip()
         acao = (request.POST.get('acao') or 'salvar').strip()
         ato = (request.POST.get('ato') or 'DESPACHO').strip().upper()
@@ -947,6 +957,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             tipo_conclusao=tipo_conclusao,
             juiz_conclusao=juiz_conclusao,
             seguranca_juizo=seguranca_juizo,
+            similaridade_minima=similaridade_minima,
             acoes_fluxo=acoes_fluxo,
             active=True,
         )

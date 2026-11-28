@@ -540,6 +540,11 @@ class RAGExample(TimeStampedModel):
         help_text='Pré-seleciona a segurança na geração. Em branco não '
                   'altera o formulário.',
     )
+    similaridade_minima = models.PositiveSmallIntegerField(
+        'Similaridade mínima (%)', null=True, blank=True,
+        help_text='Só sugere esta RAG se o despacho tiver pelo menos este '
+                  'percentual de similaridade. Em branco usa o padrão 40%.',
+    )
     cumprimentos = models.JSONField('Atos de Cumprimento', default=list, blank=True,
         help_text='Lista de dicts com ato, observacao, data, autor, tipo')
     documentos = models.JSONField('Documentos do Despacho', default=list, blank=True,

@@ -233,7 +233,9 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
         if not candidata or not candidata.tipo_certidao:
             continue
         todas.append((similar, candidata))
-        if similar.get('jaccard', 0) >= SIMILARIDADE_MINIMA:
+        minima = candidata.similaridade_minima or 40
+        minima = max(SIMILARIDADE_MINIMA, minima / 100)
+        if similar.get('jaccard', 0) >= minima:
             candidatas.append((similar, candidata))
     if candidatas:
         # A similaridade real vem primeiro. Só em caso de empate prioriza
