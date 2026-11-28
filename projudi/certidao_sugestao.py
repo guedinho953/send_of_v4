@@ -219,23 +219,36 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         if not candidata:
             continue
         if candidata.tipo_certidao:
-            candidatas.append(candidata)
+            candidatas.append((similar, candidata))
     if candidatas:
-        # Quando o mesmo despacho tem várias RAGs (duplicatas antigas), a
-        # ordem de similaridade pode devolver primeiro uma RAG genérica.
-        # Prioriza a que tem evento do despacho + modelo vinculado e, no
-        # empate, a mais recente.
+        # Primeiro restringe ao próprio processo, quando houver RAG dele.
+        # Sem isso, uma RAG longa/genérica de outro processo pode capturar
+        # a sugestão de todas as movimentações.
+        mesmo_processo = [
+            item for item in candidatas
+            if item[1].process
+            and item[1].process.number == processo
+        ]
+        if mesmo_processo:
+            candidatas = mesmo_processo
+
+        # A similaridade real vem primeiro. Só em caso de empate prioriza
+        # a RAG com evento/modelo e, por último, a mais recente. Isso evita
+        # que uma RAG nova e genérica "capture" todos os despachos.
         candidatas.sort(
-            key=lambda r: (
-                bool(r.evento_despacho),
-                bool(r.evento_intimacao),
-                bool(r.suggested_templates.filter(
+            key=lambda item: (
+                item[0].get('jaccard', 0),
+                -item[0].get('excesso', 0),
+                item[0].get('similaridade', 0),
+                bool(item[1].evento_despacho),
+                bool(item[1].evento_intimacao),
+                bool(item[1].suggested_templates.filter(
                     template_type='certidao', active=True).exists()),
-                r.id,
+                item[1].id,
             ),
             reverse=True,
         )
-        rag = candidatas[0]
+        rag = candidatas[0][1]
         tipo = rag.tipo_certidao
         origem = 'rag'
     if not tipo:

@@ -89,6 +89,45 @@ class CertidaoModelosTest(TestCase):
             rag.observacao_tempestiva, 'Certifico a tempestividade.')
         self.assertFalse(rag.suggested_templates.exists())
 
+    @patch('processes.movimentacoes_service.buscar_cumprimentos_similares')
+    @patch('projudi.certidao_sugestao._texto_documento')
+    @patch('projudi.services.ProjudiService')
+    def test_sugestao_prefere_rag_do_mesmo_processo(
+            self, projudi_service, texto_documento, buscar):
+        from processes.models import Process, RAGExample
+        from projudi.certidao_sugestao import sugerir_certidao
+
+        projudi_service.return_value._get_session_from_cookies.return_value = (
+            object(), {})
+        texto_documento.return_value = (
+            'DESPACHO Certifique-se o decurso do prazo de 5 dias.')
+        outro_processo = Process.objects.create(
+            number='0009999-99.2026.8.05.0191',
+            number_normalized='00099999920268050191',
+            tenant=self.tenant,
+        )
+        outra = RAGExample.objects.create(
+            process=outro_processo,
+            tenant=self.tenant,
+            despacho_ato='DESPACHO',
+            despacho_observacao='Certifique-se o decurso do prazo.',
+            tipo_certidao='decurso_manifestacao_adjudicacao',
+            active=True,
+        )
+        buscar.return_value = [
+            {'id': outra.id, 'jaccard': 1.0, 'excesso': 0,
+             'similaridade': 9},
+            {'id': self.rag.id, 'jaccard': 0.5, 'excesso': 1,
+             'similaridade': 5},
+        ]
+        resultado = sugerir_certidao(
+            self.user, self.processo.number, 'https://projudi/doc.pdf')
+        self.assertEqual(resultado['rag_id'], self.rag.id)
+        self.assertEqual(
+            resultado['tipo_certidao'],
+            'impugnacao_embargos_execucao',
+        )
+
     def test_lista_rags_de_certidao(self):
         resposta = self.client.get(reverse('projudi:rag_certidoes'))
         self.assertEqual(resposta.status_code, 200)
