@@ -182,9 +182,10 @@ def _observacao_decurso(registro) -> str:
                     f'Certifico a TEMPESTIVIDADE e a {seg} da parte '
                     f'{nome} (evento {evento}).')
             elif situacao == 'INTEMPESTIVA':
+                # Na intempestividade a segurança do juízo não é analisada.
                 frase = (
                     f'Certifico a INTEMPESTIVIDADE da parte {nome} '
-                    f'(evento {evento}); {seg}.')
+                    f'(evento {evento}).')
             elif situacao == 'DECURSO':
                 frase = (
                     f'Certifico o DECURSO DO PRAZO da parte {nome} '

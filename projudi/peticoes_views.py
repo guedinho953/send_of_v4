@@ -679,7 +679,9 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 'ultimo_dia': ultimo.strftime('%d/%m/%Y'),
                 'data_decurso': decurso.strftime('%d/%m/%Y'),
                 'situacao': situacao,
-                'seguranca': seguranca or 'não informada',
+                'seguranca': (
+                    '' if situacao == 'INTEMPESTIVA'
+                    else seguranca or 'não informada'),
                 'protocolo': (
                     protocolo.strftime('%d/%m/%Y') if protocolo else ''),
             }
