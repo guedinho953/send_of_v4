@@ -46,12 +46,12 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
         ]
         if plano.get('pode_juntar', True):
             acoes.append(('juntar', 'Juntar certidão'))
+            acoes.append(('juntar_conclusao', 'Juntar + conclusão'))
         if (registro.tipo_prazo == 'impugnacao_embargos_execucao'
                 and plano.get('pode_juntar', True)):
             acoes.extend([
                 ('juntar_localizador', 'Juntar + localizador'),
                 ('juntar_contadoria', 'Juntar + contadoria'),
-                ('juntar_conclusao', 'Juntar + conclusão'),
             ])
         if plano.get('pode_intimar'):
             acoes.append(('juntar_intimar', 'Juntar + intimar'))
@@ -114,10 +114,7 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
         polo = (request.POST.get('polo') or '').strip()
         prazo = (request.POST.get('prazo') or '').strip()
         confirmo = request.POST.get('confirmo') == 'on'
-        fazer_conclusao = (
-            request.POST.get('fazer_conclusao') == 'on'
-            and registro.tipo_prazo == 'impugnacao_embargos_execucao'
-        )
+        fazer_conclusao = request.POST.get('fazer_conclusao') == 'on'
         agendar_localizador = (
             request.POST.get('agendar_localizador') == 'on'
             and registro.tipo_prazo == 'impugnacao_embargos_execucao'
