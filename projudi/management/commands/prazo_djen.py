@@ -607,11 +607,23 @@ class Command(BaseCommand):
             tpl = DocumentTemplate.objects.filter(
                 name=nome_tpl, active=True).first()
 
+        seguranca_opt = options.get('seguranca_juizo') or ''
+        seguranca_texto = {
+            'integral': 'SEGURANÇA INTEGRAL DO JUÍZO',
+            'parcial': (
+                'depósito PARCIAL, NÃO HAVENDO SEGURANÇA INTEGRAL DO JUÍZO'),
+            'nenhuma': 'NÃO HOUVE SEGURANÇA DO JUÍZO',
+        }.get(seguranca_opt, 'segurança do juízo não informada')
+        tempestivo = (
+            protocolo <= res.ultimo_dia if protocolo is not None else None)
         ctx = {
             'processo': options['processo'] or '—',
             'parte': options['parte'] or '',
             'observacao_prazo': self._observacao(res, protocolo, info),
             'texto_certidao': texto_certidao,
+            'seguranca_juizo': seguranca_texto,
+            'seguranca_juizo_codigo': seguranca_opt,
+            'tempestivo': tempestivo,
             'data': date.today().strftime('%d/%m/%Y'),
             'servidor': options['servidor'],
             'servidor_cargo': (
