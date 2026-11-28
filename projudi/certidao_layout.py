@@ -50,9 +50,22 @@ DETALHES_DECURSO = '''<div style="font-size:10pt; font-family:'Courier New',mono
     <tr>
       <td><strong>INTIMAÇÃO</strong></td>
       <td>-</td>
-      <td>
-        evento {{ evento_intimacao }} em {{ data_intimacao }}
-      </td>
+      <td>evento {{ evento_intimacao }}</td>
+    </tr>
+    <tr>
+      <td><strong>DISPONIBILIZAÇÃO</strong></td>
+      <td>-</td>
+      <td>{{ data_intimacao }}</td>
+    </tr>
+    <tr>
+      <td><strong>PUBLICAÇÃO</strong></td>
+      <td>-</td>
+      <td>{{ data_publicacao }}</td>
+    </tr>
+    <tr>
+      <td><strong>INÍCIO DO PRAZO</strong></td>
+      <td>-</td>
+      <td>{{ data_inicio_contagem }}</td>
     </tr>
     <tr>
       <td><strong>PRAZO</strong></td>

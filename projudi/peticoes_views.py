@@ -440,6 +440,8 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
         dias = prazo_dias or info.get('dias') or 0
         ultimo_dia = None
         data_decurso = None
+        data_publicacao = None
+        data_inicio_contagem = None
         if data_intimacao and dias:
             try:
                 tenant = getattr(request.user, 'tenant', None)
@@ -449,6 +451,9 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 )
                 res = svc.contar_prazo_djen(data_intimacao, dias)
                 ultimo_dia = res.ultimo_dia
+                data_publicacao = getattr(res, 'data_publicacao', None)
+                data_inicio_contagem = getattr(
+                    res, 'data_inicio_contagem', None)
                 # "Decurso" no texto da observação é o dia seguinte ao
                 # último dia, ainda que caia em fim de semana.
                 data_decurso = res.ultimo_dia + timedelta(days=1)
@@ -475,6 +480,12 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
             'data_intimacao': (
                 data_intimacao.strftime('%d/%m/%Y')
                 if data_intimacao else ''),
+            'data_publicacao': (
+                data_publicacao.strftime('%d/%m/%Y')
+                if data_publicacao else ''),
+            'data_inicio_contagem': (
+                data_inicio_contagem.strftime('%d/%m/%Y')
+                if data_inicio_contagem else ''),
             'ultimo_dia': (
                 ultimo_dia.strftime('%d/%m/%Y') if ultimo_dia else ''),
             'data_decurso': (
