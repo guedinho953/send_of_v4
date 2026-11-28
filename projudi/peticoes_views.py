@@ -6,7 +6,7 @@ trocar a certidão, informar o preparo e escolher a ação.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -324,14 +324,14 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                         )
                         res_prazo = svc_prazo.contar_prazo_djen(
                             data_intimacao_final, dias_decurso)
-                        if _date.today() < res_prazo.data_decurso:
+                        if _date.today() <= res_prazo.ultimo_dia:
                             messages.warning(
                                 request,
                                 'O prazo ainda não decorreu. '
                                 f'Último dia: '
                                 f'{res_prazo.ultimo_dia.strftime("%d/%m/%Y")}; '
                                 f'decurso: '
-                                f'{res_prazo.data_decurso.strftime("%d/%m/%Y")}. '
+                                f'{(res_prazo.ultimo_dia + timedelta(days=1)).strftime("%d/%m/%Y")}. '
                                 'A certidão de decurso não foi gerada.',
                             )
                             return voltar
@@ -449,7 +449,9 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 )
                 res = svc.contar_prazo_djen(data_intimacao, dias)
                 ultimo_dia = res.ultimo_dia
-                data_decurso = res.data_decurso
+                # "Decurso" no texto da observação é o dia seguinte ao
+                # último dia, ainda que caia em fim de semana.
+                data_decurso = res.ultimo_dia + timedelta(days=1)
             except Exception:
                 pass
 

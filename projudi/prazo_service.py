@@ -446,7 +446,10 @@ class PrazoService:
             atual += timedelta(days=1)
 
         ultimo = contados[-1]
-        decurso = self._proximo_dia_util(ultimo, incluir=False)
+        # Decurso = dia seguinte ao último dia, ainda que caia em fim de
+        # semana/feriado. O próximo dia útil é usado para agendamentos,
+        # não para a data do decurso em si.
+        decurso = ultimo + timedelta(days=1)
 
         # Para o relatório, registra os dias entre a disponibilização bruta
         # e o início que não entraram na contagem.

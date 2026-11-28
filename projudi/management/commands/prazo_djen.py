@@ -10,7 +10,7 @@ Uso:
 """
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -317,10 +317,10 @@ class Command(BaseCommand):
         self.stdout.write(f'Último dia ...............: {_fmt(res.ultimo_dia)}')
         if info['transito']:
             self.stdout.write(
-                f'Trânsito (1º útil após) ..: {_fmt(res.data_decurso)}')
+                f'Trânsito (dia seguinte) ..: {_fmt(res.data_decurso)}')
         else:
             self.stdout.write(
-                f'Decurso (1º útil após) ...: {_fmt(res.data_decurso)}')
+                f'Decurso (dia seguinte) ...: {_fmt(res.data_decurso)}')
 
         if protocolo:
             self.stdout.write(
@@ -424,7 +424,7 @@ class Command(BaseCommand):
         else:
             texto += (
                 f' O decurso do prazo ocorre em '
-                f'{_fmt_curta(res.data_decurso)}.'
+                f'{_fmt_curta(res.ultimo_dia + timedelta(days=1))}.'
             )
         return texto
 
@@ -518,7 +518,9 @@ class Command(BaseCommand):
                 data_publicacao=res.data_publicacao,
                 data_inicio_contagem=res.data_inicio_contagem,
                 ultimo_dia=res.ultimo_dia,
-                data_decurso=res.data_decurso,
+                data_decurso=(
+                    res.data_decurso if info.get('transito')
+                    else res.ultimo_dia + timedelta(days=1)),
                 data_protocolo=protocolo,
                 evento_recurso=options['evento_recurso'] or '',
                 evento_origem=options.get('evento_origem') or '',
@@ -620,7 +622,9 @@ class Command(BaseCommand):
             'data_publicacao': _fmt_curta(res.data_publicacao),
             'data_inicio_contagem': _fmt_curta(res.data_inicio_contagem),
             'ultimo_dia': _fmt_curta(res.ultimo_dia),
-            'data_decurso': _fmt_curta(res.data_decurso),
+            'data_decurso': _fmt_curta(
+                res.data_decurso if info.get('transito')
+                else res.ultimo_dia + timedelta(days=1)),
             'prazo_dias': res.prazo_dias,
             'tipo_certidao': info['label'],
         }

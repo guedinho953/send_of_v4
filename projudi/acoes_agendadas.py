@@ -18,7 +18,10 @@ def data_decurso_intimacao(user, data_base=None, dias=15):
             tenant=tenant, anos=list(range(base.year, base.year + 2)))
     else:
         svc = PrazoService()
-    return svc.contar_prazo_djen(base, dias).data_decurso
+    res = svc.contar_prazo_djen(base, dias)
+    # O decurso é o dia seguinte ao último dia; o agendamento, porém,
+    # precisa cair no primeiro dia útil seguinte.
+    return svc._proximo_dia_util(res.data_decurso, incluir=True)
 
 
 def agendar_pos_intimacao(
