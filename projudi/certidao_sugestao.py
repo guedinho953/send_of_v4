@@ -160,7 +160,8 @@ def _localizadores_da_rag(rag):
     return '', ''
 
 
-def sugerir_certidao(user, processo, documento_url, processo_url=''):
+def sugerir_certidao(user, processo, documento_url, processo_url='',
+                     rag_id=None):
     """Retorna o tipo de certidão e os localizadores sugeridos pela RAG."""
     from processes.models import RAGExample
     from processes.movimentacoes_service import buscar_cumprimentos_similares
@@ -175,6 +176,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         'origem_sugestao': '',
         'rag_id': None,
         'rag_ato': '',
+        'alternativas': [],
         'similaridade': 0,
         'similaridade_pct': 0,
         'tipo_localizador': '',
@@ -223,13 +225,14 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
     origem = ''
     match = None
     candidatas = []
+    alternativas = []
+    todas = []
     for similar in similares:
-        if similar.get('jaccard', 0) < SIMILARIDADE_MINIMA:
-            continue
         candidata = RAGExample.objects.filter(id=similar['id']).first()
-        if not candidata:
+        if not candidata or not candidata.tipo_certidao:
             continue
-        if candidata.tipo_certidao:
+        todas.append((similar, candidata))
+        if similar.get('jaccard', 0) >= SIMILARIDADE_MINIMA:
             candidatas.append((similar, candidata))
     if candidatas:
         # A similaridade real vem primeiro. Só em caso de empate prioriza
@@ -255,6 +258,42 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         rag = candidatas[0][1]
         tipo = rag.tipo_certidao
         origem = 'rag'
+
+    if rag_id:
+        forcada = RAGExample.objects.filter(
+            pk=rag_id, active=True).first()
+        if forcada and forcada.tipo_certidao:
+            rag = forcada
+            tipo = forcada.tipo_certidao
+            origem = 'rag'
+            match = next(
+                (sim for sim, cand in todas
+                 if cand.id == forcada.id), {'jaccard': 0})
+
+    # Sempre devolve as 3 melhores pontuadas para o usuário escolher,
+    # mesmo que alguma fique abaixo do corte automático de 40%.
+    todas.sort(
+        key=lambda item: (
+            item[0].get('jaccard', 0),
+            -item[0].get('excesso', 0),
+            item[0].get('similaridade', 0),
+            item[1].id,
+        ),
+        reverse=True,
+    )
+    alternativas = []
+    for similar, candidata in todas[:3]:
+        label_alt = next(
+            (t['label'] for t in TIPOS_CERTIDAO
+             if t['valor'] == candidata.tipo_certidao),
+            candidata.tipo_certidao)
+        alternativas.append({
+            'id': candidata.id,
+            'nome': f'RAG #{candidata.id} — {label_alt}',
+            'tipo_certidao': candidata.tipo_certidao,
+            'similaridade_pct': round(
+                similar.get('jaccard', 0) * 100),
+        })
     if not tipo:
         tipo = _tipo_por_texto(texto)
         if tipo:
@@ -282,6 +321,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         'origem_sugestao': origem,
         'rag_id': rag.id if rag else None,
         'rag_ato': (rag.despacho_ato[:160] if rag else ''),
+        'alternativas': alternativas,
         'similaridade': round(match['jaccard'], 3) if match else 0,
         'similaridade_pct': (
             round(match['jaccard'] * 100) if match else 0),

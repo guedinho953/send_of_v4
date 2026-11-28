@@ -423,12 +423,13 @@ document.querySelectorAll('form.fila-mov-form').forEach(function (form) {
     atualizarAssinante();
 });
 
-document.querySelectorAll('.sugestao-certidao').forEach(async function (el) {
+async function carregarSugestao(el, ragId) {
     const params = new URLSearchParams({
         processo: el.dataset.processo || '',
         documento: el.dataset.documento || '',
         url: el.dataset.url || ''
     });
+    if (ragId) params.set('rag_id', ragId);
     try {
         const resposta = await fetch(
             "{% url 'projudi:certidao_sugestao_movimentacao' %}?" +
@@ -568,6 +569,27 @@ document.querySelectorAll('.sugestao-certidao').forEach(async function (el) {
                 'Similaridade: ' + dados.similaridade_pct + '%';
             el.appendChild(similaridade);
         }
+        if (Array.isArray(dados.alternativas)
+                && dados.alternativas.length > 1) {
+            const seletor = document.createElement('select');
+            seletor.style.display = 'block';
+            seletor.style.marginTop = '4px';
+            seletor.style.fontSize = '11px';
+            dados.alternativas.forEach(function (alt) {
+                const opcao = document.createElement('option');
+                opcao.value = alt.id;
+                opcao.textContent = alt.nome +
+                    ' (' + alt.similaridade_pct + '%)';
+                if (String(alt.id) === String(dados.rag_id)) {
+                    opcao.selected = true;
+                }
+                seletor.appendChild(opcao);
+            });
+            seletor.addEventListener('change', function () {
+                carregarSugestao(el, this.value);
+            });
+            el.appendChild(seletor);
+        }
         const extras = [];
         if (dados.tipo_localizador || dados.localizador) {
             extras.push(
@@ -607,6 +629,10 @@ document.querySelectorAll('.sugestao-certidao').forEach(async function (el) {
         }
         el.textContent = 'não foi possível analisar';
     }
+}
+
+document.querySelectorAll('.sugestao-certidao').forEach(function (el) {
+    carregarSugestao(el);
 });
 </script>
 </body>

@@ -177,8 +177,11 @@ class CertidaoSugestaoMovimentacaoView(LoginRequiredMixin, View):
         if not processo:
             return JsonResponse(
                 {'erro': 'Processo não informado.'}, status=400)
+        rag_id = (request.GET.get('rag_id') or '').strip()
+        rag_id = int(rag_id) if rag_id.isdigit() else None
         return JsonResponse(sugerir_certidao(
-            request.user, processo, documento, processo_url))
+            request.user, processo, documento, processo_url,
+            rag_id=rag_id))
 
 
 class CriarRagMovimentacaoView(LoginRequiredMixin, View):
