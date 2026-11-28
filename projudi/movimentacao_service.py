@@ -1086,6 +1086,23 @@ class MovimentacaoService:
                     print('   ✅ Código 581 injetado')
 
                 # ─── PASSO 5: Vistas ao MP ──
+                if enviar_contador:
+                    try:
+                        page.locator('#imgBotao_panelEnvioOrgaoExterno').first.click()
+                        time.sleep(0.5)
+                        print('   ✅ Painel envio órgão externo expandido (contadoria)')
+                    except Exception:
+                        pass
+                    try:
+                        cb_contador = page.locator(
+                            'input[name="contador"], #contador')
+                        if cb_contador.count():
+                            cb_contador.first.check()
+                            print('   ✅ Contadoria marcada')
+                        time.sleep(0.3)
+                    except Exception as e:
+                        print(f'   ⚠️ Contadoria: {e}')
+
                 if envia_mp:
                     try:
                         page.locator('#imgBotao_panelEnvioOrgaoExterno').first.click()
