@@ -558,6 +558,9 @@ class MovimentacaoService:
                                 html=html_form,
                                 record=record,
                                 proc_projudi=proc_projudi,
+                                conclusao=conclusao,
+                                login_conclusao_pessoal=(
+                                    login_conclusao_pessoal),
                             )
                             if ok_post:
                                 concluir_ok = True
@@ -1388,6 +1391,44 @@ class MovimentacaoService:
                         except Exception:
                             pass
 
+                # Conclusão (11383): expandir painel, marcar o tipo e o juiz.
+                # Sem isso o formulário envia a conclusão sem tipo/juiz.
+                if conclusao:
+                    try:
+                        page.evaluate('''() => {
+                            var btn = document.getElementById(
+                                'imgBotao_panelConclusao');
+                            if (btn) btn.click();
+                        }''')
+                        time.sleep(0.8)
+                        page.evaluate(
+                            """(args) => {
+                                var radio = document.querySelector(
+                                    'input[name="conclusao"][value="' +
+                                    args.tipo + '"]');
+                                if (radio) {
+                                    radio.checked = true;
+                                    radio.click();
+                                }
+                                var juiz = document.getElementById(
+                                    'loginConclusaoPessoal');
+                                if (juiz) {
+                                    juiz.disabled = false;
+                                    juiz.value = args.juiz;
+                                    juiz.dispatchEvent(new Event(
+                                        'change', {bubbles: true}));
+                                }
+                            }""",
+                            {'tipo': str(conclusao),
+                             'juiz': login_conclusao_pessoal or '41201'},
+                        )
+                        print(
+                            f'   ✅ Conclusão: tipo {conclusao}, '
+                            f'juiz {login_conclusao_pessoal or "41201"}')
+                        time.sleep(0.5)
+                    except Exception as e:
+                        print(f'   ⚠️ Configurar conclusão: {e}')
+
                 # Submete o form — tenta clique real no Concluir (input type=image)
                 # importante: clique real dispara JS handlers que serializam a certidão
                 time.sleep(0.5)
@@ -1508,7 +1549,8 @@ class MovimentacaoService:
     # SUBMETER VIA REQUESTS (fallback quando Playwright não consegue Concluir)
     # =================================================================
     def _submeter_via_requests(self, session, html: str, record: MovimentacaoRecord,
-                                proc_projudi: str) -> Tuple[bool, str]:
+                                proc_projudi: str, conclusao: str = '',
+                                login_conclusao_pessoal: str = '') -> Tuple[bool, str]:
         """Extrai o form MovimentarProcesso do HTML e submete via POST direto.
 
         Funciona como _juntar_via_requests do OficioService:
