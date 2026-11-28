@@ -46,13 +46,14 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
         ]
         if plano.get('pode_juntar', True):
             acoes.append(('juntar', 'Juntar certidão'))
-            acoes.append(('juntar_conclusao', 'Juntar + conclusão'))
+            acoes.extend([
+                ('juntar_contadoria', 'Juntar + contadoria'),
+                ('juntar_conclusao', 'Juntar + conclusão'),
+            ])
         if (registro.tipo_prazo == 'impugnacao_embargos_execucao'
                 and plano.get('pode_juntar', True)):
-            acoes.extend([
-                ('juntar_localizador', 'Juntar + localizador'),
-                ('juntar_contadoria', 'Juntar + contadoria'),
-            ])
+            acoes.append(
+                ('juntar_localizador', 'Juntar + localizador'))
         if plano.get('pode_intimar'):
             acoes.append(('juntar_intimar', 'Juntar + intimar'))
         embargos = registro.tipo_prazo == 'impugnacao_embargos_execucao'
