@@ -427,7 +427,7 @@ def executar_juntada(registro, user, plano=None, enviar_contador=False):
                 observacao = plano['observacao_juntada']
         observacao = (observacao or plano['observacao_juntada'])[:500]
         observacao = (
-            'SE CONTADORIA - AUTOS AO CONTADOR. ' + observacao)[:500]
+            'AUTOS AO CONTADOR: ' + observacao)[:500]
 
     service = MovimentacaoService(user)
     record = service.importar(
