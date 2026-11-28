@@ -156,8 +156,48 @@ def _prazo_intimacao(registro, situacao, prazo_informado='') -> str:
     return '5' if situacao == 'intempestivo' else '10'
 
 
+def _observacao_decurso(registro) -> str:
+    """Observação detalhada da juntada de certidão de decurso."""
+    from projudi.prazo_service import TIPOS_PRAZO
+
+    descricoes = {
+        'decurso_cumprimento_liminar': 'cumprimento da Decisão Liminar',
+        'decurso_manifestacao_adjudicacao': (
+            'manifestação sobre o pedido de adjudicação'),
+        'decurso_pagamento': 'pagamento voluntário',
+    }
+    descricao = descricoes.get(registro.tipo_prazo, '')
+    info = TIPOS_PRAZO.get(registro.tipo_prazo, {})
+    dias = registro.prazo_dias or info.get('dias') or ''
+    if descricao:
+        texto = (
+            'Certifico para os devidos fins o decurso do prazo para '
+            f'{descricao} ({dias} dias).')
+    else:
+        texto = (
+            'Certifico para os devidos fins o decurso do prazo '
+            f'({dias} dias).')
+
+    def data(valor):
+        return valor.strftime('%d/%m/%Y') if valor else 'não informada'
+
+    linhas = [
+        f'INTIMAÇÃO - evento '
+        f'{registro.evento_intimacao or "não informado"}',
+        f'DISPONIBILIZAÇÃO - {data(registro.data_disponibilizacao)}',
+        f'PUBLICAÇÃO - {data(registro.data_publicacao)}',
+        f'INÍCIO DO PRAZO - {data(registro.data_inicio_contagem)}',
+        f'PRAZO - {dias} dias úteis',
+        f'ÚLTIMO DIA - {data(registro.ultimo_dia)}',
+        f'DECURSO - {data(registro.data_decurso)}',
+    ]
+    return texto + '\n' + '\n'.join(linhas)
+
+
 def _observacao_juntada(registro, template_nome) -> str:
     """Texto da juntada; nos embargos usa a conclusão e a segurança."""
+    if (registro.tipo_prazo or '').startswith('decurso_'):
+        return _observacao_decurso(registro)
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':
         conclusao = (
             'TEMPESTIVIDADE' if registro.tempestivo

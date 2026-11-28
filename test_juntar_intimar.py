@@ -117,6 +117,34 @@ class JuntarIntimarPlanTest(TestCase):
         self.assertContains(resposta, 'embargado(a) intimado(a)')
         executar.assert_called_once()
 
+    def test_observacao_juntada_decurso_usa_dados_da_certidao(self):
+        from datetime import date
+        from projudi.juntar_service import _observacao_juntada
+
+        registro = PrazoDjenRecord.objects.create(
+            processo='0003626-16.2026.8.05.0191',
+            origem='movimentacao',
+            tipo_prazo='decurso_cumprimento_liminar',
+            prazo_dias=5,
+            evento_intimacao='16',
+            data_disponibilizacao=date(2026, 11, 18),
+            data_publicacao=date(2026, 11, 19),
+            data_inicio_contagem=date(2026, 11, 23),
+            ultimo_dia=date(2026, 11, 27),
+            data_decurso=date(2026, 11, 28),
+        )
+        texto = _observacao_juntada(registro, 'Certidão de Prazo')
+        self.assertIn(
+            'decurso do prazo para cumprimento da Decisão Liminar (5 dias).',
+            texto)
+        self.assertIn('INTIMAÇÃO - evento 16', texto)
+        self.assertIn('DISPONIBILIZAÇÃO - 18/11/2026', texto)
+        self.assertIn('PUBLICAÇÃO - 19/11/2026', texto)
+        self.assertIn('INÍCIO DO PRAZO - 23/11/2026', texto)
+        self.assertIn('ÚLTIMO DIA - 27/11/2026', texto)
+        self.assertIn('DECURSO - 28/11/2026', texto)
+        self.assertNotIn('Juntada da Certidão de Prazo', texto)
+
     def test_plano_embargos_tempestivos_intima_embargado(self):
         from projudi.juntar_service import montar_plano
 
