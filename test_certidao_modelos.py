@@ -115,10 +115,10 @@ class CertidaoModelosTest(TestCase):
             active=True,
         )
         buscar.return_value = [
-            {'id': outra.id, 'jaccard': 1.0, 'excesso': 0,
+            {'id': outra.id, 'jaccard': 0.8, 'excesso': 0,
              'similaridade': 9},
-            {'id': self.rag.id, 'jaccard': 0.5, 'excesso': 1,
-             'similaridade': 5},
+            {'id': self.rag.id, 'jaccard': 0.8, 'excesso': 0,
+             'similaridade': 9},
         ]
         resultado = sugerir_certidao(
             self.user, self.processo.number, 'https://projudi/doc.pdf')

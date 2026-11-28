@@ -231,20 +231,9 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         if candidata.tipo_certidao:
             candidatas.append((similar, candidata))
     if candidatas:
-        # Primeiro restringe ao próprio processo, quando houver RAG dele.
-        # Sem isso, uma RAG longa/genérica de outro processo pode capturar
-        # a sugestão de todas as movimentações.
-        mesmo_processo = [
-            item for item in candidatas
-            if item[1].process
-            and item[1].process.number == processo
-        ]
-        if mesmo_processo:
-            candidatas = mesmo_processo
-
         # A similaridade real vem primeiro. Só em caso de empate prioriza
-        # a RAG com evento/modelo e, por último, a mais recente. Isso evita
-        # que uma RAG nova e genérica "capture" todos os despachos.
+        # a RAG com evento/modelo. A preferência pelo mesmo processo é o
+        # último critério antes do desempate estável pelo id.
         candidatas.sort(
             key=lambda item: (
                 item[0].get('jaccard', 0),
@@ -254,6 +243,9 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
                 bool(item[1].evento_intimacao),
                 bool(item[1].suggested_templates.filter(
                     template_type='certidao', active=True).exists()),
+                bool(
+                    item[1].process
+                    and item[1].process.number == processo),
                 item[1].id,
             ),
             reverse=True,
