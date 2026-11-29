@@ -1238,8 +1238,14 @@ class MovimentacaoService:
                     time.sleep(0.3)
 
                 # ─── PASSO 6: Observação ──
-                obs_texto = record.observacao or f"Cumprimento de {record.act_verb}"
-                if record.parte_nome:
+                obs_texto = (
+                    record.observacao
+                    or f"Cumprimento de {record.act_verb}")
+                # Não duplicar a parte quando a observação já a menciona
+                # (ex.: "Recorrente: FULANO - Certifico...").
+                if (record.parte_nome
+                        and record.parte_nome.casefold()
+                        not in obs_texto.casefold()):
                     obs_texto += f" — {record.parte_nome}"
                 page.fill('#observacao', obs_texto[:500])
                 time.sleep(0.5)

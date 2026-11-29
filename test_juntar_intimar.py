@@ -93,6 +93,24 @@ class JuntarIntimarPlanTest(TestCase):
         self.assertIn('numeroProcesso=12345678901234', plano['processo_url'])
         localizar.assert_called_once()
 
+    def test_observacao_juntada_inominado_usa_recorrente_e_texto(self):
+        from projudi.juntar_service import montar_plano
+
+        corpo = (
+            'Certifico, para os devidos fins, que o recurso inominado '
+            'interposto no evento 31 afigura-se TEMPESTIVO. Não houve o '
+            'PREPARO, em razão do pedido de assistência judiciária gratuita.')
+        self.registro.texto_certidao = corpo
+        self.registro.processo_url = (
+            'https://projudi.tjba.jus.br/projudi/listagens/'
+            'DadosProcesso?numeroProcesso=12345678901234')
+        self.registro.save(update_fields=['texto_certidao', 'processo_url'])
+        plano = montar_plano(self.registro, self.user)
+        self.assertEqual(
+            plano['observacao_juntada'],
+            'Recorrente: FULANO DE TAL - ' + corpo,
+        )
+
     def test_simular_monta_plano_sem_executar(self):
         resposta = self.client.post(
             reverse('projudi:certidao_juntar_intimar',

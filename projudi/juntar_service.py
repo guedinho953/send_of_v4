@@ -321,6 +321,23 @@ def _observacao_decurso(registro) -> str:
     )
 
 
+def _latin1(texto) -> str:
+    """Normaliza o texto para o campo de observação do Projudi (Latin-1)."""
+    return (
+        str(texto or '')
+        .replace('—', '-').replace('–', '-')
+        .replace('\xa0', ' ')
+        .encode('latin-1', errors='replace')
+        .decode('latin-1')
+    )
+
+
+def _nome_recorrente(registro) -> str:
+    texto = str(getattr(registro, 'parte', '') or '').strip()
+    match = re.search(r'Recorrente\s*:\s*(.+)', texto, re.I)
+    return (match.group(1).strip() if match else texto)
+
+
 def _observacao_juntada(registro, template_nome) -> str:
     """Texto da juntada; nos embargos usa a conclusão e a segurança."""
     if (registro.prazo_info or {}).get('intimacoes'):
@@ -332,6 +349,20 @@ def _observacao_juntada(registro, template_nome) -> str:
         )[:500]
     if (registro.tipo_prazo or '').startswith('decurso_'):
         return _observacao_decurso(registro)
+    if registro.tipo_prazo == 'inominado':
+        nome = _nome_recorrente(registro)
+        corpo = (getattr(registro, 'texto_certidao', '') or '').strip()
+        if '<' in corpo and '>' in corpo:
+            corpo = BeautifulSoup(
+                corpo, 'html.parser').get_text(' ', strip=True)
+        corpo = re.sub(r'\s+', ' ', corpo).strip()
+        if nome and corpo:
+            texto = f'Recorrente: {nome} - {corpo}'
+        elif nome:
+            texto = f'Recorrente: {nome}'
+        else:
+            texto = corpo or f'Juntada da {template_nome}.'
+        return _latin1(texto)[:500]
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':
         conclusao = (
             'TEMPESTIVIDADE' if registro.tempestivo
