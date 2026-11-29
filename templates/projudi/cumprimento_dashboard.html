@@ -151,6 +151,13 @@
         {% csrf_token %}
         <button type="submit" class="btn" style="background:#0891b2; color:white;">📋 Só Movimentações</button>
     </form>
+    <form method="post" action="{% url 'projudi:rastrear_movimentacoes_simples' %}" style="display:inline;"
+          onsubmit="return confirm('Executar automaticamente TODAS as movimentações simples? Não inclui certidão, mandado, ofício, intimação nem AR.');">
+        {% csrf_token %}
+        <button type="submit" class="btn" style="background:#0f766e; color:white;">
+            ⚙️ Só Movimentações Simples
+        </button>
+    </form>
     <form method="post" action="{% url 'projudi:auto_rastrear_toggle' %}" style="display:inline;">
         {% csrf_token %}
         {% if auto_rastrear_ativo %}

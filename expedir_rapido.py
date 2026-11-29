@@ -53,10 +53,12 @@ def session_projudi():
     return user, result[0], result[1]
 
 
-def rastrear_e_expedir(tipo=None):
+def rastrear_e_expedir(tipo=None, simples_only=False):
     """
     Varre movimentações, match RAG e expede.
     tipo=None (todos), 'mandado', 'oficio'
+    simples_only=True: só RAGs de movimentação simples (581/11383 ou
+    localizador), sem certidão, mandado, ofício, intimação ou AR.
     """
     user, session, cookies_dict = session_projudi()
 
@@ -196,6 +198,13 @@ def rastrear_e_expedir(tipo=None):
                             break  # bloqueia — não tenta RAG abaixo
                     # ── Fim do bloqueio ──
                     if rag_cand.sequencia_cumprimento:
+                        if simples_only:
+                            from processes.rag_movimentacao import (
+                                sequencia_movimentacao_simples,
+                            )
+                            if not sequencia_movimentacao_simples(
+                                    rag_cand.sequencia_cumprimento):
+                                continue
                         # Verifica tipo na sequência
                         seq_tipos = {p.get('tipo') for p in rag_cand.sequencia_cumprimento}
                         # Quando tipo='movimentacao', considera também intimações eletrônicas, localizar e vistas_mp
@@ -3288,6 +3297,10 @@ if __name__ == '__main__':
     parser.add_argument('--mandados-only', action='store_true', help='Só mandados')
     parser.add_argument('--oficios-only', action='store_true', help='Só ofícios')
     parser.add_argument('--mov-only', action='store_true', help='Só movimentações (intimações, certidões)')
+    parser.add_argument(
+        '--mov-simples-only', action='store_true',
+        help='Só movimentações simples/localizador, sem certidão, '
+             'mandado, ofício, intimação ou AR')
     parser.add_argument('--ignorar-bloqueio', action='store_true', help='Ignora bloqueio RAG vazia (apenas para teste)')
     args = parser.parse_args()
     if args.ignorar_bloqueio:
@@ -3298,6 +3311,8 @@ if __name__ == '__main__':
         rastrear_e_expedir(tipo='mandado')
     elif args.oficios_only:
         rastrear_e_expedir(tipo='oficio')
+    elif args.mov_simples_only:
+        rastrear_e_expedir(tipo='movimentacao', simples_only=True)
     elif args.mov_only:
         rastrear_e_expedir(tipo='movimentacao')
     elif args.processo:

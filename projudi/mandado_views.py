@@ -336,6 +336,19 @@ class RastrearMovimentacoesView(LoginRequiredMixin, View):
         return RastrearExpedirView._executar_script(self, request, ['--mov-only'])
 
 
+@method_decorator(csrf_exempt, name='dispatch')
+class RastrearMovimentacoesSimplesView(LoginRequiredMixin, View):
+    """Roda automaticamente todas as RAGs de movimentação simples.
+
+    Executa somente passos de movimentação/localizador, sem certidão,
+    mandado, ofício, intimação ou AR.
+    """
+
+    def post(self, request):
+        return RastrearExpedirView._executar_script(
+            self, request, ['--mov-simples-only'])
+
+
 class OficioRastrearView(LoginRequiredMixin, View):
     """
     POST /projudi/oficios/rastrear/

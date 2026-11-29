@@ -61,6 +61,11 @@
         {% csrf_token %}
         <button type="submit" class="btn" style="background:#7c3aed; color:white; border:none; padding:6px 16px; border-radius:20px; cursor:pointer; font-size:13px;">▶️ Rastrear e Expedir Tudo</button>
     </form>
+    <form method="post" action="{% url 'projudi:rastrear_movimentacoes_simples' %}" style="display:inline;"
+          onsubmit="return confirm('Executar automaticamente TODAS as movimentações simples? Não inclui certidão, mandado, ofício, intimação nem AR.');">
+        {% csrf_token %}
+        <button type="submit" class="btn" style="background:#0f766e; color:white; border:none; padding:6px 16px; border-radius:20px; cursor:pointer; font-size:13px;">⚙️ Só Movimentações Simples</button>
+    </form>
 </div>
 
 <div class="card">
