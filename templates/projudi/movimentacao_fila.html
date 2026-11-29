@@ -139,10 +139,15 @@
         {% endif %}
 
         <div class="mov-actions">
+            {% if m.permite_fluxo_observacao %}
+            <a href="{% url 'projudi:movimentacao_detail' m.pk %}"
+               class="btn btn-sm btn-green">▶️ Escolher fluxo</a>
+            {% else %}
             <form method="post" action="{% url 'projudi:movimentacao_executar' m.pk %}" style="display:inline;">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-sm btn-green">▶️ Executar</button>
             </form>
+            {% endif %}
             <a href="{% url 'projudi:movimentacao_detail' m.pk %}" class="btn btn-sm btn-outline">🔍 Detalhes</a>
             {% if m.categoria == 'certidao' %}
             <a href="{% url 'projudi:certidao_dashboard' %}" class="btn btn-sm btn-outline">📄 Ver em Certidões</a>

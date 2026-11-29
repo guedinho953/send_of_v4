@@ -103,6 +103,21 @@
             {% csrf_token %}
             <button type="submit" class="btn btn-sm btn-green">✉️ Intimar a parte (581)</button>
         </form>
+        {% elif movimentacao.permite_fluxo_observacao and movimentacao.pode_executar %}
+        <form method="post" action="{% url 'projudi:movimentacao_executar' movimentacao.pk %}"
+              style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;"
+              onsubmit="return confirm('Executar a observação com o fluxo escolhido?');">
+            {% csrf_token %}
+            <select name="fluxo" required
+                    style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+                <option value="">Selecione o fluxo...</option>
+                <option value="observacao">Só juntar observação (11383)</option>
+                <option value="intimar">Juntar observação + intimar eletrônicas</option>
+                <option value="conclusao">Juntar observação + conclusão (18/Martinho)</option>
+                <option value="intimar_conclusao">Juntar observação + intimar + conclusão</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-green">▶️ Executar fluxo</button>
+        </form>
         {% elif movimentacao.pode_executar %}
         <form method="post" action="{% url 'projudi:movimentacao_executar' movimentacao.pk %}" style="display:inline;">
             {% csrf_token %}

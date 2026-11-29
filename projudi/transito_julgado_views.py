@@ -290,7 +290,26 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
                     'de renúncia ao prazo de recurso.')
             observacao += ' ' + frase_renuncia
 
+            # Fluxo único de observação: intimação e conclusão só podem
+            # acontecer DENTRO da 11383 de previsão. Não são ações
+            # independentes: "juntar observação + intimar" e
+            # "juntar observação + conclusão".
             if request.POST.get('juntar_observacao') == 'on':
+                partes_eletronicas = [
+                    p['nome'] for p in partes
+                    if p.get('eletronico')
+                ]
+                intimar_obs = (
+                    request.POST.get('intimar') == 'on'
+                    and bool(partes_eletronicas)
+                )
+                if request.POST.get('intimar') == 'on' and not intimar_obs:
+                    messages.warning(
+                        request,
+                        'Nenhuma parte com intimação eletrônica foi '
+                        'localizada; a intimação não será feita.')
+                concluir_obs = request.POST.get('conclusao') == 'on'
+
                 record = MovimentacaoService(request.user).importar(
                     processo_numero=resultado['processo'],
                     act_verb='certifique-se',
@@ -307,19 +326,13 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
                 try:
                     ok = MovimentacaoService(request.user).executar_requests(
                         record,
-                        intimar=(
-                            request.POST.get('intimar') == 'on'),
-                        partes_intimar=[
-                            p['nome'] for p in partes
-                            if p.get('eletronico')
-                        ],
+                        intimar=intimar_obs,
+                        partes_intimar=(
+                            partes_eletronicas if intimar_obs else None),
                         polo_intimacao=(
                             request.POST.get('polo_intimacao')
                             or 'todos'),
-                        conclusao=(
-                            '18'
-                            if request.POST.get('conclusao') == 'on'
-                            else ''),
+                        conclusao='18' if concluir_obs else '',
                         login_conclusao_pessoal=(
                             request.POST.get('juiz_conclusao')
                             or '41201'),

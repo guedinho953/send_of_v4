@@ -628,3 +628,72 @@ class JuntarIntimarPlanTest(TestCase):
         self.assertEqual(resposta.status_code, 200)
         self.assertContains(resposta, 'já juntada')
         executar.assert_not_called()
+
+
+class MovimentacaoFluxoObservacaoTest(TestCase):
+    """A 11383 de previsão exige a escolha explícita do fluxo."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            email='teste-fluxo@local', password='x', first_name='Teste')
+        self.client.force_login(self.user)
+        self.record = MovimentacaoRecord.objects.create(
+            processo='0000002-22.2026.8.05.0191',
+            numero_processo_cnj='0000002-22.2026.8.05.0191',
+            act_verb='certifique-se',
+            categoria='registro',
+            origem='movimentacao',
+            codigo_movimentacao='11383',
+            descricao_movimentacao=(
+                'Observação de Previsão de Trânsito em Julgado'),
+            observacao='Certifico a previsão do trânsito.',
+            status='pendente',
+            user=self.user,
+        )
+        self.url = reverse(
+            'projudi:movimentacao_executar', args=[self.record.id])
+
+    def test_11383_previsao_exige_fluxo(self):
+        self.assertTrue(self.record.permite_fluxo_observacao)
+        with patch(
+                'projudi.movimentacao_views.MovimentacaoService') as svc:
+            self.client.post(self.url, {})
+            svc.return_value.executar_requests.assert_not_called()
+            svc.return_value.executar.assert_not_called()
+
+    def test_fluxo_somente_observacao(self):
+        with patch(
+                'projudi.movimentacao_views.MovimentacaoService') as svc:
+            svc.return_value.executar_requests.return_value = True
+            self.client.post(self.url, {'fluxo': 'observacao'})
+            kwargs = svc.return_value.executar_requests.call_args.kwargs
+            self.assertNotIn('intimar', kwargs)
+            self.assertNotIn('conclusao', kwargs)
+
+    def test_fluxo_observacao_e_conclusao(self):
+        with patch(
+                'projudi.movimentacao_views.MovimentacaoService') as svc:
+            svc.return_value.executar_requests.return_value = True
+            self.client.post(self.url, {'fluxo': 'conclusao'})
+            kwargs = svc.return_value.executar_requests.call_args.kwargs
+            self.assertEqual(kwargs['conclusao'], '18')
+            self.assertEqual(
+                kwargs['login_conclusao_pessoal'], '41201')
+
+    @patch('projudi.transito_julgado_service.TransitoJulgadoService.analisar')
+    def test_fluxo_intimacao_so_eletronicas(self, analisar):
+        analisar.return_value = {
+            'partes': [
+                {'nome': 'AUTOR ELETRONICO', 'eletronico': True},
+                {'nome': 'REU SEM EMAIL', 'eletronico': False},
+            ],
+        }
+        with patch(
+                'projudi.movimentacao_views.MovimentacaoService') as svc:
+            svc.return_value.executar_requests.return_value = True
+            self.client.post(self.url, {'fluxo': 'intimar'})
+            kwargs = svc.return_value.executar_requests.call_args.kwargs
+            self.assertTrue(kwargs['intimar'])
+            self.assertEqual(
+                kwargs['partes_intimar'], ['AUTOR ELETRONICO'])

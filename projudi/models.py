@@ -607,6 +607,19 @@ class MovimentacaoRecord(TimeStampedModel):
         return self.status in ('pendente', 'falha')
 
     @property
+    def permite_fluxo_observacao(self):
+        """11383 de previsão do trânsito: exige escolha do fluxo.
+
+        O fluxo pode ser somente a observação, observação + intimação
+        eletrônica, observação + conclusão, ou os dois juntos. Por isso
+        não pode ser executado pelo botão genérico.
+        """
+        return (
+            (self.codigo_movimentacao or '') == '11383'
+            and 'PREVIS' in (self.descricao_movimentacao or '').upper()
+        )
+
+    @property
     def dispensado(self):
         return self.status == 'dispensado'
 

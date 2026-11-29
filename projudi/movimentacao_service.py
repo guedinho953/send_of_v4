@@ -811,20 +811,24 @@ class MovimentacaoService:
                     record.save(update_fields=['status'])
                     return False
 
+                cod_mov = record.codigo_movimentacao or '581'
+                desc_mov = record.descricao_movimentacao or (
+                    'Cumprimento de Oficio' if cod_mov == '11383' else 'TD - Tipo Documental')
+
                 # ─── PASSO 1: Mostrar campos ocultos (necessários para Cumprimento) ──
-                page.evaluate('''() => {
+                # Na 11383 não mexer no painel de cumprimento: a observação
+                # e a intimação são preenchidas fora dele.
+                page.evaluate('''(cod) => {
                     var tr = document.getElementById('trTipoDocumento');
                     if (tr) tr.style.display = 'table-row';
                     var div = document.getElementById('rowDadosMovimentacaoComplemento');
                     if (div) div.style.display = 'block';
-                    var p = document.getElementById('divPanelCumprimento');
-                    if (p) p.style.display = 'block';
-                }''')
+                    if (cod !== '11383') {
+                        var p = document.getElementById('divPanelCumprimento');
+                        if (p) p.style.display = 'block';
+                    }
+                }''', cod_mov)
                 time.sleep(0.5)
-
-                cod_mov = record.codigo_movimentacao or '581'
-                desc_mov = record.descricao_movimentacao or (
-                    'Cumprimento de Oficio' if cod_mov == '11383' else 'TD - Tipo Documental')
 
                 # ─── PASSO 2: Cumprimento + btnAddCumprimento (obrigatório) ──
                 # No MovimentarAnalise (fluxo A) o #btnAddCumprimento já vem
@@ -1399,14 +1403,16 @@ class MovimentacaoService:
                     page.goto(url_mov, wait_until='networkidle')
                     time.sleep(2)
                     # Re-mostra campos ocultos
-                    page.evaluate('''() => {
+                    page.evaluate('''(cod) => {
                         var tr = document.getElementById('trTipoDocumento');
                         if (tr) tr.style.display = 'table-row';
                         var div = document.getElementById('rowDadosMovimentacaoComplemento');
                         if (div) div.style.display = 'block';
-                        var p = document.getElementById('divPanelCumprimento');
-                        if (p) p.style.display = 'block';
-                    }''')
+                        if (cod !== '11383') {
+                            var p = document.getElementById('divPanelCumprimento');
+                            if (p) p.style.display = 'block';
+                        }
+                    }''', cod_mov)
                     time.sleep(0.5)
                     print('   ✅ Re-navegado para Mov581')
                 else:
@@ -1891,8 +1897,19 @@ class MovimentacaoService:
     def processar_fila(self, records: List[MovimentacaoRecord]) -> Dict:
         cumpridos = 0
         falhas = 0
+        ignorados = 0
         for rec in records:
             if rec.status not in ('pendente', 'falha'):
+                continue
+            # A 11383 de previsão exige escolha manual do fluxo no detalhe
+            # (observação, + intimação, + conclusão). O lote não pode
+            # decidir isso sozinho.
+            if getattr(rec, 'permite_fluxo_observacao', False):
+                self._log(
+                    rec, 'info',
+                    'Execução pelo lote ignorada: escolha o fluxo no '
+                    'detalhe da movimentação.')
+                ignorados += 1
                 continue
             try:
                 # 11383 = requests direto (sem Playwright)
@@ -1909,7 +1926,11 @@ class MovimentacaoService:
                 rec.save(update_fields=['status'])
                 self._log(rec, 'erro', str(e)[:200])
                 falhas += 1
-        return {'cumpridos': cumpridos, 'falhas': falhas}
+        return {
+            'cumpridos': cumpridos,
+            'falhas': falhas,
+            'ignorados': ignorados,
+        }
 
     # =================================================================
     # EXECUTAR COM INTIMAÇÃO (2 fluxos: MovimentarAnalise + MovimentarProcesso)

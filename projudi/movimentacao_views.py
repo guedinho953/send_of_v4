@@ -283,11 +283,22 @@ class MovimentacaoSyncView(LoginRequiredMixin, View):
 class MovimentacaoExecutarView(LoginRequiredMixin, View):
     """POST — Executa a movimentação no Projudi."""
 
+    FLUXOS_OBSERVACAO = {
+        'observacao',
+        'intimar',
+        'conclusao',
+        'intimar_conclusao',
+    }
+
     def post(self, request, pk):
         record = get_object_or_404(MovimentacaoRecord, pk=pk, user=request.user)
         service = MovimentacaoService(request.user)
         try:
-            sucesso = service.executar(record)
+            if record.permite_fluxo_observacao:
+                sucesso = self._executar_fluxo_observacao(
+                    request, record, service)
+            else:
+                sucesso = service.executar(record)
             if sucesso:
                 messages.success(
                     request,
@@ -300,6 +311,63 @@ class MovimentacaoExecutarView(LoginRequiredMixin, View):
             messages.error(request, f'Erro: {str(e)[:200]}')
         return HttpResponseRedirect(
             reverse('projudi:movimentacao_detail', kwargs={'pk': pk}))
+
+    def _executar_fluxo_observacao(self, request, record, service):
+        """Executa a 11383 de previsão com o fluxo escolhido.
+
+        Fluxos:
+          - observacao: somente a observação;
+          - intimar: observação + intimação das partes eletrônicas;
+          - conclusao: observação + conclusão (18/Martinho);
+          - intimar_conclusao: observação + intimação + conclusão.
+        """
+        fluxo = (request.POST.get('fluxo') or '').strip()
+        if fluxo not in self.FLUXOS_OBSERVACAO:
+            messages.error(
+                request,
+                'Escolha o fluxo da movimentação: somente observação, '
+                'observação + intimação, observação + conclusão, ou '
+                'observação + intimação + conclusão.')
+            return False
+
+        kwargs = {}
+        if fluxo in ('intimar', 'intimar_conclusao'):
+            from .transito_julgado_service import TransitoJulgadoService
+
+            numero = (
+                record.numero_processo_cnj or record.processo or '')
+            resultado = TransitoJulgadoService(
+                request.user).analisar(numero)
+            if resultado.get('erro'):
+                messages.error(
+                    request,
+                    'Não foi possível identificar as partes para a '
+                    f'intimação: {resultado["erro"]}')
+                return False
+            partes = resultado.get('partes') or []
+            eletronicas = [
+                p['nome'] for p in partes
+                if p.get('eletronico') and p.get('nome')
+            ]
+            if not eletronicas:
+                messages.error(
+                    request,
+                    'Nenhuma parte possui intimação eletrônica. '
+                    'Escolha o fluxo somente observação.')
+                return False
+            kwargs.update({
+                'intimar': True,
+                'partes_intimar': eletronicas,
+                'polo_intimacao': 'todos',
+            })
+
+        if fluxo in ('conclusao', 'intimar_conclusao'):
+            kwargs.update({
+                'conclusao': '18',
+                'login_conclusao_pessoal': '41201',
+            })
+
+        return service.executar_requests(record, **kwargs)
 
 
 class MovimentacaoIntimarView(LoginRequiredMixin, View):
@@ -364,10 +432,14 @@ class MovimentacaoBatchView(LoginRequiredMixin, View):
             )
         try:
             resultado = service.processar_fila(list(pendentes))
-            messages.success(
-                request,
+            msg = (
                 f'Lote processado: {resultado["cumpridos"]} cumprida(s), '
                 f'{resultado["falhas"]} falha(s).')
+            if resultado.get('ignorados'):
+                msg += (
+                    f' {resultado["ignorados"]} 11383 de previsão '
+                    'aguardando escolha do fluxo no detalhe.')
+            messages.success(request, msg)
         except Exception as e:
             messages.error(request, f'Erro: {str(e)[:200]}')
         return HttpResponseRedirect(reverse('projudi:movimentacao_dashboard'))
