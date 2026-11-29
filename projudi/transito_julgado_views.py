@@ -12,6 +12,28 @@ def _contexto_form(processo=''):
     return {'processo': processo}
 
 
+def _intro_certidao(processo, escopo, nome_parte='', papel=''):
+    """Abertura objetiva da certidão de trânsito."""
+    if escopo == 'autores':
+        alvo = 'as partes autoras'
+    elif escopo == 'res':
+        alvo = 'as partes rés'
+    elif escopo == 'parte':
+        papel_norm = (papel or '').upper()
+        if 'PROMOVENTE' in papel_norm or 'AUTOR' in papel_norm:
+            alvo = f'o autor específico: {nome_parte}'
+        else:
+            alvo = f'o réu específico: {nome_parte}'
+    else:
+        alvo = 'todas as partes'
+    return (
+        'Certifico para os devidos fins o Trânsito em Julgado do '
+        f'Processo n° {processo}, tendo em vista o decurso do prazo de '
+        '10 (dez) dias úteis para '
+        f'{alvo}, conforme as observações a seguir:'
+    )
+
+
 class TransitoJulgadoView(LoginRequiredMixin, View):
     template_name = 'projudi/transito_julgado.html'
 
@@ -104,8 +126,10 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
             previsao = max(datas)
             nomes_pendentes = ', '.join(
                 f"{p['nome']} ({p['status']})" for p in pendentes)
-            observacao = (
-                'Certifico que o trânsito em julgado geral ocorrerá em '
+            observacao = _intro_certidao(
+                resultado['processo'], 'todos')
+            observacao += (
+                f' O trânsito em julgado geral ocorrerá em '
                 f'{previsao.strftime("%d/%m/%Y")}, após o decurso do prazo '
                 'da última parte intimada.'
             )
@@ -139,6 +163,7 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
                 return redirect('projudi:transito_julgado')
             papel = 'todos'
             nomes = 'todas as partes'
+            selecionadas = partes
         elif escopo in ('autores', 'res'):
             grupo = [
                 p for p in partes
@@ -157,6 +182,7 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
                 return redirect('projudi:transito_julgado')
             papel = escopo
             nomes = 'autores' if escopo == 'autores' else 'réus'
+            selecionadas = grupo
         elif escopo == 'parte':
             parte = next(
                 (p for p in partes if p['nome'] == parte_nome), None
@@ -169,14 +195,32 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
                 return redirect('projudi:transito_julgado')
             papel = 'parte'
             nomes = parte['nome']
+            selecionadas = [parte]
         else:
             messages.error(request, 'Escopo inválido.')
             return redirect('projudi:transito_julgado')
 
+        nome_especifico = (
+            partes and next(
+                (p['nome'] for p in partes if p['nome'] == parte_nome), '')
+            if escopo == 'parte' else '')
+        papel_especifico = (
+            next((p.get('papel') or '' for p in partes
+                  if p['nome'] == parte_nome), '')
+            if escopo == 'parte' else '')
+        observacao = _intro_certidao(
+            resultado['processo'], escopo,
+            nome_especifico, papel_especifico)
+        detalhes = ' '.join(
+            p.get('explicacao', '') for p in selecionadas
+            if p.get('explicacao'))
+        if detalhes:
+            observacao += ' ' + detalhes
+
         record = MovimentacaoService(request.user).importar(
             processo_numero=resultado['processo'],
             act_verb='transitado em julgado',
-            observacao=f'Transitado em julgado — {nomes}.',
+            observacao=observacao,
             categoria='registro',
             origem='movimentacao',
             processo_cnj=resultado['processo'],
