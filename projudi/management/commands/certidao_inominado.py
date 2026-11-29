@@ -64,7 +64,7 @@ class Command(BaseCommand):
                             help='Sobrescreve a data do protocolo')
         parser.add_argument(
             '--parte',
-            help='Sobrescreve a linha PARA (default: Recorrente: ...)')
+            help='Sobrescreve a linha RECORRENTE (default: nome do recorrente)')
         parser.add_argument('--servidor', default='IVAN GUEDES DA SILVA')
         parser.add_argument(
             '--servidor-cargo', default='Servidor Secretaria 2',
@@ -178,8 +178,11 @@ class Command(BaseCommand):
             options.get('parte')
             or (f'Recorrente: {recorrente}' if recorrente else partes_texto)
         )
-        if parte_para:
-            self.stdout.write(f'PARA.....: {parte_para}')
+        recorrente_exibido = (options.get('parte') or recorrente or '').strip()
+        if recorrente_exibido.lower().startswith('recorrente:'):
+            recorrente_exibido = recorrente_exibido.split(':', 1)[1].strip()
+        if recorrente_exibido:
+            self.stdout.write(f'RECORRENTE: {recorrente_exibido}')
 
         if options.get('data_disponibilizacao'):
             from projudi.management.commands.prazo_djen import _parse_data
@@ -233,6 +236,7 @@ class Command(BaseCommand):
             evento_intimacao=str(evento_intimacao),
             processo=processo,
             parte=parte_para or '',
+            recorrente=recorrente_exibido or '',
             origem='peticao',
             peticao_documento=options.get('peticao_documento') or '',
             peticao_url=peticao_url or '',

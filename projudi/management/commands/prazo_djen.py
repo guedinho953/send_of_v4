@@ -10,6 +10,7 @@ Uso:
 """
 
 import json
+import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -35,6 +36,13 @@ def _parse_data(texto):
         except ValueError:
             continue
     raise CommandError(f'Data inválida: {texto!r} (use 28/11/2026 ou 2026-11-28)')
+
+
+def _extrair_recorrente(parte):
+    """Obtém o nome do recorrente de uma linha 'Recorrente: NOME'."""
+    match = re.match(
+        r'\s*Recorrente\s*:\s*(.+)', str(parte or ''), re.IGNORECASE)
+    return match.group(1).strip() if match else ''
 
 
 def _fmt(data):
@@ -203,6 +211,9 @@ class Command(BaseCommand):
             '--processo-url', default='',
             help='URL DadosProcesso do Projudi para a juntada')
         parser.add_argument('--parte', help='Nome da parte')
+        parser.add_argument(
+            '--recorrente',
+            help='Nome do recorrente (usado na linha RECORRENTE)')
         parser.add_argument(
             '--origem', choices=['peticao', 'movimentacao'],
             help=(
@@ -625,6 +636,9 @@ class Command(BaseCommand):
         ctx = {
             'processo': options['processo'] or '—',
             'parte': options['parte'] or '',
+            'recorrente': (
+                options.get('recorrente')
+                or _extrair_recorrente(options.get('parte'))),
             'observacao_prazo': self._observacao(res, protocolo, info),
             'texto_certidao': texto_certidao,
             'seguranca_juizo': seguranca_texto,
@@ -646,9 +660,15 @@ class Command(BaseCommand):
             'prazo_dias': res.prazo_dias,
             'tipo_certidao': info['label'],
         }
+        rotulo_parte = (
+            'Recorrente' if options.get('tipo') == 'inominado' else 'Para')
+        valor_parte = (
+            ctx['recorrente']
+            if rotulo_parte == 'Recorrente' and ctx['recorrente']
+            else ctx['parte'])
         parte_html = (
-            f'<p>Para: {html_escape(ctx["parte"])}</p>'
-            if ctx['parte'] else ''
+            f'<p>{rotulo_parte}: {html_escape(valor_parte)}</p>'
+            if valor_parte else ''
         )
 
         if texto_certidao:
