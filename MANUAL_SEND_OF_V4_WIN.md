@@ -613,6 +613,7 @@ git push origin feature/fila-peticoes-acoes
 
 | Commit | Assunto |
 | --- | --- |
+| `0ad3622` | Usa fluxo de intimação do inominado (581 + Intimação + individual) em movimentação simples |
 | `74676c8` | Mostra mensagem de sessão e atalho para RAG na fila |
 | `93cced7` | Primeira adaptação da movimentação simples para intimação com codAnalise |
 | `9d24c28` | Detalha erro ao executar RAG simples e valida RAG ativa |
