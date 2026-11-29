@@ -59,31 +59,129 @@ class ProjudiService:
     # ------------------------------------------------------------------
     # MOVIMENTACOES
     # ------------------------------------------------------------------
-    def list_movimentacoes(self, todas_paginas=True):
+    URL_MOVIMENTACOES = (
+        'https://projudi.tjba.jus.br/projudi/cadastros/AnalisarMovimentacao'
+    )
+
+    @staticmethod
+    def _extrair_links_movimentacoes(soup):
+        """Extrai as linhas da lista AnalisarMovimentacao."""
+        import re
+        from urllib.parse import urljoin
+
+        base = 'https://projudi.tjba.jus.br/projudi/'
+        itens = []
+        for tr in soup.find_all('tr'):
+            tds = tr.find_all('td')
+            tipo = None
+            numero = None
+            link_processo = None
+            link_documento = None
+            link_movimentar = None
+            link_dispensar = None
+            data_mov = None
+
+            for td in tds:
+                m_data = re.search(
+                    r'\b(\d{2}/\d{2}/\d{4})\b',
+                    td.get_text(' ', strip=True),
+                )
+                if m_data:
+                    data_mov = m_data.group(1)
+                    break
+
+            td_tipo = tr.find('td', align='center')
+            if td_tipo:
+                tipo = td_tipo.get_text(strip=True)
+
+            for a in tr.find_all('a', href=True):
+                href = a['href']
+                if 'DadosProcesso?numeroProcesso=' in href:
+                    numero = a.get_text(strip=True)
+                    link_processo = urljoin(base, href)
+                elif 'DownloadArquivo' in href:
+                    link_documento = urljoin(base, href)
+                elif 'MovimentarAnalise' in href:
+                    link_movimentar = urljoin(base, href)
+                    try:
+                        cod = href.split('codAnalise=')[1].split('&')[0]
+                        link_dispensar = urljoin(
+                            base,
+                            '/projudi/cadastros/MovimentarAnalise?'
+                            f'dispensar=true&codAnalise={cod}&codAalises={cod}',
+                        )
+                    except Exception:
+                        link_dispensar = None
+
+            if numero:
+                itens.append({
+                    'processo': numero,
+                    'tipo': tipo,
+                    'data': data_mov,
+                    'link_processo': link_processo,
+                    'link_documento': link_documento,
+                    'movimentar': link_movimentar,
+                    'dispensar': link_dispensar,
+                })
+        return itens
+
+    @staticmethod
+    def _ultima_pagina_movimentacoes(soup):
+        """Lê o maior goToPage(n) da paginação."""
+        import re
+
+        numeros = []
+        for a in soup.find_all(
+                'a', href=re.compile(r'goToPage\(\d+\)')):
+            match = re.search(r'goToPage\((\d+)\)', a.get('href', ''))
+            if match:
+                numeros.append(int(match.group(1)))
+        return max(numeros) if numeros else 1
+
+    def _baixar_pagina_movimentacoes(self, session, pagina):
+        """Baixa uma página específica do Projudi via POST."""
+        from bs4 import BeautifulSoup
+
+        for dados in (
+            {'pagina': str(pagina), 'loginJuiz': ''},
+            {'pagina': str(pagina), 'acao': 'AnalisarMovimentacao'},
+        ):
+            try:
+                resposta = session.post(
+                    self.URL_MOVIMENTACOES,
+                    data=dados,
+                    timeout=20,
+                )
+            except Exception as exc:
+                print(f'[INFO] Página {pagina} falhou: {exc}')
+                continue
+            if resposta is not None and len(resposta.text) > 1000:
+                soup = BeautifulSoup(resposta.text, 'html.parser')
+                return self._extrair_links_movimentacoes(soup)
+        return []
+
+    def list_movimentacoes(self, todas_paginas=False, pagina='ultima'):
         """Lista as movimentações da fila do Projudi.
 
-        Por padrão percorre TODAS as páginas da paginação. Antes trazia
-        somente a primeira página, escondendo as movimentações antigas da
-        fila.
+        Por padrão carrega uma única página do Projudi: a **última** (ou a
+        página escolhida em ``pagina``). Use ``todas_paginas=True`` para
+        percorrer a paginação completa. Usa requests + cookies, sem abrir
+        Selenium. A lista é ordenada da data mais recente para a mais
+        antiga.
         """
         import random
         import time
 
         from bs4 import BeautifulSoup
 
-        # Usa a sessão de cookies (requests) em vez de abrir o Selenium
-        # só para ler a lista. Isso deixa a página muito mais rápida.
         sessao = self._get_session_from_cookies()
         if not sessao:
             print('[INFO] Sessão do Projudi indisponível para listar.')
             return []
-        session, cookies = sessao
+        session, _cookies = sessao
 
-        client = self.get_client()
-        client.session = session
-        client.cookies = cookies
         try:
-            resposta = session.get(client.URL_MOVIMENTACOES, timeout=20)
+            resposta = session.get(self.URL_MOVIMENTACOES, timeout=20)
         except Exception as exc:
             print(f'[INFO] Falha ao buscar movimentações: {exc}')
             return []
@@ -95,40 +193,34 @@ class ProjudiService:
                 or 'signature id' in texto_resposta.lower()):
             print('[INFO] Projudi bloqueou a listagem (Access Denied).')
             return []
+
         soup = BeautifulSoup(texto_resposta, 'html.parser')
-        movs = client.extrair_links_movimentacoes(soup)
-        if not todas_paginas:
-            return movs
+        ultima = self._ultima_pagina_movimentacoes(soup)
+        self.ultima_pagina = ultima
 
-        ultima = client.obter_ultima_pagina(soup)
-        if ultima <= 1:
-            return movs
-
-        for pagina in range(2, ultima + 1):
-            resposta = None
-            # Mesmo POST usado pela sincronização da fila. Alguns
-            # ambientes exigem também o campo acao; tenta os dois.
-            for dados in (
-                {'pagina': str(pagina), 'loginJuiz': ''},
-                {'pagina': str(pagina), 'acao': 'AnalisarMovimentacao'},
-            ):
+        if todas_paginas:
+            movs = self._extrair_links_movimentacoes(soup)
+            for numero in range(2, ultima + 1):
+                movs.extend(
+                    self._baixar_pagina_movimentacoes(session, numero))
+                # Intervalo curto: evita rajada sem atrasar a tela.
+                time.sleep(random.uniform(0.25, 0.6))
+            self.pagina_atual = 1
+        else:
+            pedida = str(pagina or 'ultima').strip().lower()
+            if pedida in ('', 'ultima', 'última', 'last'):
+                alvo = ultima
+            else:
                 try:
-                    resposta = client.session.post(
-                        client.URL_MOVIMENTACOES,
-                        data=dados,
-                        timeout=20,
-                    )
-                except Exception as exc:
-                    print(f'[INFO] Página {pagina} falhou: {exc}')
-                    resposta = None
-                if resposta is not None and len(resposta.text) > 1000:
-                    break
-            if resposta is None or len(resposta.text) <= 1000:
-                print(f'[INFO] Página {pagina} sem conteúdo; parando.')
-                break
-            soup_pagina = BeautifulSoup(resposta.text, 'html.parser')
-            movs.extend(client.extrair_links_movimentacoes(soup_pagina))
-            time.sleep(random.uniform(0.8, 2.0))
+                    alvo = int(pedida)
+                except (TypeError, ValueError):
+                    alvo = ultima
+                alvo = max(1, min(alvo, ultima))
+            self.pagina_atual = alvo
+            if alvo == 1:
+                movs = self._extrair_links_movimentacoes(soup)
+            else:
+                movs = self._baixar_pagina_movimentacoes(session, alvo)
 
         # A paginação pode repetir a mesma linha; remove duplicatas.
         vistos = set()
@@ -146,7 +238,6 @@ class ProjudiService:
             vistos.add(chave)
             unicos.append(mov)
 
-        # Começa pelas movimentações mais recentes.
         from projudi.movimentacao_utils import ordenar_por_data_recente
 
         unicos = ordenar_por_data_recente(unicos)

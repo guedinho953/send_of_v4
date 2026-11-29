@@ -207,6 +207,18 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
         resultado['mensagem'] = 'Movimentação sem documento para analisar.'
         return resultado
 
+    # Cache curto por documento: reanálises e recarregamentos não baixam o
+    # mesmo PDF de novo nem sobrecarregam o Projudi.
+    from django.core.cache import cache
+
+    chave_cache = (
+        f'projudi:rag_sug:{getattr(user, "pk", 0)}:'
+        f'{processo}:{documento_url}:{rag_id or ""}'
+    )
+    em_cache = cache.get(chave_cache)
+    if em_cache is not None:
+        return em_cache
+
     sessao = ProjudiService(user)._get_session_from_cookies()
     if not sessao:
         resultado['mensagem'] = 'Sessão do Projudi não disponível.'
@@ -317,7 +329,15 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
             origem = 'texto'
 
     if not tipo and not rag_mov:
-        resultado['mensagem'] = 'Nenhuma RAG com certidão configurada.'
+        resultado['alternativas'] = alternativas
+        if alternativas:
+            melhor = alternativas[0]
+            resultado['mensagem'] = (
+                'Nenhuma RAG acima do corte. Mais próxima: '
+                f'RAG #{melhor["id"]} ({melhor["similaridade_pct"]}%).')
+        else:
+            resultado['mensagem'] = 'Nenhuma RAG com certidão configurada.'
+        cache.set(chave_cache, resultado, 300)
         return resultado
 
     label = (
@@ -394,6 +414,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
         resultado['mensagem'] = (
             f'RAG de movimentação simples #{rag.id} encontrada '
             f'({len(rag.sequencia_cumprimento or [])} passo(s)).')
+        cache.set(chave_cache, resultado, 300)
         return resultado
 
     if tipo == 'impugnacao_embargos_execucao':
@@ -414,5 +435,6 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
         resultado['url_form'] = (
             reverse('projudi:transito_julgado')
             + '?' + urlencode({'processo': processo}))
+    cache.set(chave_cache, resultado, 300)
     return resultado
 

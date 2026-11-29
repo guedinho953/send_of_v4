@@ -65,13 +65,13 @@ class MovimentacaoDashboardView(LoginRequiredMixin, TemplateView):
         return context
 
     def _session_ativa(self, user):
+        # Verificação rápida no banco. Não abre Selenium/Firefox a cada
+        # carregamento de página; a sessão real é validada na execução.
         try:
-            sessao = ProjudiSession.objects.filter(user=user, status='active').first()
-            if sessao:
-                return ProjudiService(user).check_session()
+            return ProjudiSession.objects.filter(
+                user=user, status='active').exists()
         except Exception:
-            pass
-        return False
+            return False
 
 
 class MovimentacaoFilaView(LoginRequiredMixin, TemplateView):
@@ -116,14 +116,12 @@ class MovimentacaoFilaView(LoginRequiredMixin, TemplateView):
         return context
 
     def _session_ativa(self, user):
+        # Verificação rápida no banco; não abre Selenium/Firefox.
         try:
-            sessao = ProjudiSession.objects.filter(
-                user=user, status='active').first()
-            if sessao:
-                return ProjudiService(user).check_session()
+            return ProjudiSession.objects.filter(
+                user=user, status='active').exists()
         except Exception:
-            pass
-        return False
+            return False
 
 
 class MovimentacaoListView(LoginRequiredMixin, ListView):
@@ -172,6 +170,8 @@ class MovimentacaoSyncView(LoginRequiredMixin, View):
         )
 
         service = MovimentacaoService(request.user)
+        from django.core.cache import cache
+        cache.delete(f'projudi:movs:{request.user.pk}')
         somente_hoje = request.POST.get('hoje') == '1'
         try:
             result = service.projudi_service._get_session_from_cookies()
@@ -184,10 +184,12 @@ class MovimentacaoSyncView(LoginRequiredMixin, View):
             client.session = session
             client.cookies = cookies_dict
 
-            # Varre TODAS as páginas da fila (antes eram só as 3 últimas).
+            # Sincroniza só as 3 últimas páginas para não sobrecarregar o
+            # Projudi. A listagem tem o botão "Carregar todas" quando o
+            # usuário realmente precisa ver todo o histórico.
             import random
             import time
-            pages = client.obter_paginas_movimentacoes()
+            pages = client.obter_paginas_finais_movimentacoes(quantidade=3)
             movs = []
             for p in pages:
                 data = {'pagina': str(p), 'loginJuiz': ''}

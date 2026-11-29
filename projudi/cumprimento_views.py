@@ -74,13 +74,12 @@ class CumprimentoDashboardView(LoginRequiredMixin, TemplateView):
         return context
 
     def _session_ativa(self, user):
+        # Verificação rápida no banco; evita abrir Selenium/Firefox.
         try:
-            sessao = ProjudiSession.objects.filter(user=user, status='active').first()
-            if sessao:
-                return ProjudiService(user).check_session()
+            return ProjudiSession.objects.filter(
+                user=user, status='active').exists()
         except Exception:
-            pass
-        return False
+            return False
 
 
 class CumprimentoListView(LoginRequiredMixin, ListView):
@@ -105,12 +104,10 @@ class CumprimentoListView(LoginRequiredMixin, ListView):
 
     def _session_ativa(self):
         try:
-            sessao = ProjudiSession.objects.filter(user=self.request.user, status='active').first()
-            if sessao:
-                return ProjudiService(self.request.user).check_session()
+            return ProjudiSession.objects.filter(
+                user=self.request.user, status='active').exists()
         except Exception:
-            pass
-        return False
+            return False
 
 
 class CumprimentoDetailView(LoginRequiredMixin, DetailView):

@@ -549,26 +549,28 @@ MovimentacaoService(user).executar_com_intimacao(
 
 ## 7.3 Paginação da fila de movimentações
 
-Antes, `ProjudiService.list_movimentacoes()` abria só a **primeira página**
-da lista `AnalisarMovimentacao`. Agora:
+`ProjudiService.list_movimentacoes()` usa requests + cookies (sem
+Selenium) e, por padrão, carrega só a **primeira página** da lista
+`AnalisarMovimentacao` — mais rápido e com menos carga no Projudi.
 
-- `projudi_client.obter_paginas_movimentacoes()` descobre a última página
-  (`goToPage(n)`) e devolve `1..última`;
-- `ProjudiService.list_movimentacoes()` percorre todas as páginas via POST
-  (`pagina`, `loginJuiz`), deduplica, ordena da **data mais recente para a
-  mais antiga** (sem data vai para o fim) e retorna a lista completa;
-- a sincronização da fila (`MovimentacaoSyncView`) também percorre todas as
-  páginas, não só as 3 últimas.
+A tela mostra **uma página do Projudi** (28 movimentações por página, no
+padrão atual do AnalisarMovimentacao). Começa pela **última página** e
+oferece **Primeira / Anterior / Próxima / Última** (`?pagina=...`). O botão
+**📥 Carregar todas do Projudi** busca a paginação completa (`?todas=1`)
+somente quando o usuário precisa; nesse caso a lista é deduplicada e
+ordenada da data mais recente para a mais antiga (sem data vai para o fim).
 
-No log aparece:
+A sincronização da fila (`MovimentacaoSyncView`) percorre apenas as **3
+últimas páginas** do Projudi para não sobrecarregar. A listagem tem o botão
+“Carregar todas” quando é necessário ver o histórico completo.
 
-```text
-[INFO] 63 movimentação(ões) em 3 página(s).
-```
+A lista fica em cache por 180 segundos; **🔄 Atualizar** força a busca. A
+sugestão de RAG fica em cache por 300 segundos por documento, evitando
+baixar o mesmo PDF novamente.
 
-Se a lista continuar trazendo só uma página, conferir no HTML do Projudi se
-existem links `javascript:goToPage(...)`; sem eles o sistema não consegue
-descobrir a paginação.
+Se a lista não mostrar a paginação, conferir no HTML do Projudi se existem
+links `javascript:goToPage(...)`; sem eles o sistema não consegue descobrir
+páginas adicionais.
 
 **Ordenação da página:** o seletor **Ordenar** permite:
 
@@ -583,15 +585,27 @@ ainda não analisadas ficam no fim; a análise continua sob demanda, sem
 disparar PDFs em massa. A escolha fica salva no navegador
 (`localStorage: ordemMovProjudi`).
 
+Quando a análise encontra uma RAG, a linha mostra **RAG #id — descrição**
+e o percentual de similaridade. Se nenhuma passar o corte, mostra a RAG
+mais próxima e o percentual, para o usuário decidir se usa o seletor
+manual.
+
 **Executar RAG sem esperar a análise:** cada linha já mostra o seletor
 de **RAG** e o botão **⚙️ Executar RAG**. O usuário pode abrir o link do
 processo, conferir a movimentação e escolher a RAG manualmente. O seletor
 é preenchido sob demanda com as RAGs de movimentação simples
 (`rags-mov-template`) e não depende da análise automática.
 
-**Carregamento mais rápido:** a listagem agora usa a sessão de cookies
+**Carregamento mais rápido:** a listagem usa a sessão de cookies
 (`requests`) em vez de abrir o Selenium só para ler as movimentações. A
-paginação continua com intervalo aleatório para não parecer robô.
+paginação continua com intervalo curto e aleatório para não parecer robô.
+
+- A lista fica em cache por **180 segundos**; **🔄 Atualizar** força a
+  busca no Projudi.
+- A sugestão de RAG fica em cache por **300 segundos por documento**; isso
+  evita baixar o mesmo PDF e recalcular ao recarregar ou reabrir.
+- Os dashboards não abrem mais o Selenium só para “checar sessão”; usam o
+  status do `ProjudiSession` no banco.
 
 ## 7.4 RAG de contadoria (11383)
 

@@ -69,6 +69,13 @@
                 📄 Certidão de impugnação/embargos
             </a>
             <a class="btn" href="{% url 'dashboard' %}">🏠 Dashboard</a>
+            <a class="btn"
+               href="?refresh=1{% if todas_paginas %}&todas=1{% else %}&pagina={{ pagina_atual }}{% endif %}">🔄 Atualizar</a>
+            {% if todas_paginas %}
+            <a class="btn" href="?pagina=ultima">📄 Só a última página do Projudi</a>
+            {% else %}
+            <a class="btn" href="?todas=1">📥 Carregar todas do Projudi</a>
+            {% endif %}
         </div>
     </div>
 
@@ -387,6 +394,27 @@
         <div class="empty">
             Nenhuma movimentação encontrada.
         </div>
+    {% endif %}
+
+    {% if not todas_paginas and ultima_pagina > 1 %}
+    <div class="pagination"
+         style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:14px 0;">
+        <a class="btn btn-sm" href="?pagina=1">« Primeira</a>
+        {% if pagina_atual > 1 %}
+        <a class="btn btn-sm"
+           href="?pagina={{ pagina_atual|add:'-1' }}">← Anterior</a>
+        {% endif %}
+        <span style="font-size:12px; color:#374151;">
+            Página {{ pagina_atual }} de {{ ultima_pagina }}
+            — uma página do Projudi
+        </span>
+        {% if pagina_atual < ultima_pagina %}
+        <a class="btn btn-sm"
+           href="?pagina={{ pagina_atual|add:'1' }}">Próxima →</a>
+        {% endif %}
+        <a class="btn btn-sm"
+           href="?pagina={{ ultima_pagina }}">Última »</a>
+    </div>
     {% endif %}
 
     <div id="rag-vazio" style="display:none; text-align:center; color:#6b7280; padding:30px;">
@@ -722,7 +750,10 @@ async function carregarSugestao(el, ragId) {
             const rag = document.createElement('small');
             rag.style.display = 'block';
             rag.style.color = '#6b7280';
-            rag.textContent = 'RAG #' + dados.rag_id;
+            const descricaoRag = (dados.rag_ato || '').trim();
+            rag.textContent = 'RAG #' + dados.rag_id
+                + (descricaoRag ? ' — ' + descricaoRag.slice(0, 90) : '');
+            if (descricaoRag) rag.title = descricaoRag;
             el.appendChild(rag);
         }
         if (dados.similaridade_pct) {

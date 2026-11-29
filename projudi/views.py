@@ -97,12 +97,35 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
     context_object_name = 'movimentacoes'
 
     def get_queryset(self):
-        service = ProjudiService(self.request.user)
-        try:
-            return service.list_movimentacoes()
-        except Exception as e:
-            messages.error(self.request, f"Erro ao buscar movimentacoes: {e}")
-            return []
+        from django.core.cache import cache
+
+        todas = self.request.GET.get('todas') == '1'
+        pagina = (self.request.GET.get('pagina') or 'ultima').strip()
+        chave = (
+            f'projudi:movs:{self.request.user.pk}:{int(todas)}:{pagina}')
+        if self.request.GET.get('refresh') == '1':
+            cache.delete(chave)
+        dados = cache.get(chave)
+        if dados is None:
+            service = ProjudiService(self.request.user)
+            try:
+                movs = service.list_movimentacoes(
+                    todas_paginas=todas, pagina=pagina)
+            except Exception as e:
+                messages.error(
+                    self.request, f"Erro ao buscar movimentacoes: {e}")
+                return []
+            dados = {
+                'movs': movs,
+                'pagina_atual': getattr(service, 'pagina_atual', 1),
+                'ultima_pagina': getattr(service, 'ultima_pagina', 1),
+            }
+            # Cache curto: acelerar recarregamentos sem deixar a fila
+            # muito tempo desatualizada. O botão Atualizar força a busca.
+            if movs:
+                cache.set(chave, dados, 180)
+        self._pagina_info = dados
+        return dados['movs']
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -135,6 +158,10 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             user=self.request.user, 
             status='active'
         ).exists()
+        context['todas_paginas'] = self.request.GET.get('todas') == '1'
+        info = getattr(self, '_pagina_info', {}) or {}
+        context['pagina_atual'] = info.get('pagina_atual', 1)
+        context['ultima_pagina'] = info.get('ultima_pagina', 1)
         return context
 
 
