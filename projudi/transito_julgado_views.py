@@ -135,6 +135,86 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
             )
             if nomes_pendentes:
                 observacao += f' Partes pendentes: {nomes_pendentes}.'
+
+            if request.POST.get('juntar') == 'on':
+                from datetime import datetime
+                from pathlib import Path
+                from django.conf import settings
+                from django.template import Context, Template
+                from html import escape as html_escape
+                from projudi.arquivo_texto import escrever_certidao
+                from projudi.certidao_layout import html_certidao_padrao
+                from projudi.models import PrazoDjenRecord
+
+                linhas = []
+                for p in partes:
+                    linhas.append(
+                        '<tr>'
+                        f'<td>{html_escape(p.get("nome") or "")}</td>'
+                        f'<td>{html_escape(p.get("status") or "")}</td>'
+                        f'<td>{p.get("data_intimacao").strftime("%d/%m/%Y") if p.get("data_intimacao") else ""}</td>'
+                        f'<td>{p.get("ultimo_dia").strftime("%d/%m/%Y") if p.get("ultimo_dia") else ""}</td>'
+                        f'<td>{p.get("decurso").strftime("%d/%m/%Y") if p.get("decurso") else ""}</td>'
+                        '</tr>'
+                    )
+                detalhes = (
+                    '<table style="width:100%;border-collapse:collapse;'
+                    'font-size:8pt;font-family:Courier New,monospace;">'
+                    '<tr><th>PARTE</th><th>STATUS</th><th>INTIMAÇÃO</th>'
+                    '<th>ÚLTIMO DIA</th><th>TRÂNSITO</th></tr>'
+                    + ''.join(linhas) + '</table>'
+                )
+                html = html_certidao_padrao(
+                    observacao,
+                    titulo='CERTIDÃO DE TRÂNSITO EM JULGADO',
+                    detalhes=detalhes,
+                )
+                html = Template(html).render(Context({
+                    'processo': resultado['processo'],
+                    'data': datetime.now().strftime('%d/%m/%Y'),
+                    'servidor': (
+                        request.user.get_full_name()
+                        or request.user.email),
+                    'servidor_cargo': 'Servidor',
+                }))
+                pasta = Path(settings.BASE_DIR) / 'var'
+                pasta.mkdir(parents=True, exist_ok=True)
+                saida = pasta / (
+                    'certidao_transito_previsao_'
+                    f'{datetime.now().strftime("%Y%m%d_%H%M%S")}.html')
+                escrever_certidao(
+                    saida,
+                    '<!doctype html><html><head><meta charset="iso-8859-1">'
+                    f'</head><body><div class="folha">{html}</div>'
+                    '</body></html>',
+                )
+                record = PrazoDjenRecord.objects.create(
+                    processo=resultado['processo'],
+                    processo_url=resultado['url'],
+                    parte=' / '.join(
+                        p.get('nome') or '' for p in partes),
+                    origem='movimentacao',
+                    tipo_prazo='transito_julgado',
+                    prazo_dias=10,
+                    ultimo_dia=previsao,
+                    data_decurso=previsao,
+                    evento_origem=(
+                        resultado.get('sentenca') or {}).get('evento', ''),
+                    texto_certidao=observacao,
+                    prazo_info={'transito': partes, 'previsao': str(previsao)},
+                    certidao_path=str(saida),
+                    servidor=(
+                        request.user.get_full_name()
+                        or request.user.email),
+                )
+                messages.success(
+                    request,
+                    '✅ Certidão de previsão do trânsito criada '
+                    f'(#{record.id}). Confira e decida se vai juntar.',
+                )
+                return redirect(
+                    'projudi:certidao_juntar_intimar', pk=record.id)
+
             record = MovimentacaoService(request.user).importar(
                 processo_numero=resultado['processo'],
                 act_verb='certifique-se',

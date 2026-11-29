@@ -16,6 +16,8 @@ from django.conf import settings
 
 
 def _template_nome(registro) -> str:
+    if registro.tipo_prazo == 'transito_julgado':
+        return 'Certidão de Trânsito em Julgado'
     if registro.tipo_prazo == 'inominado':
         return 'Certidão de Recurso Inominado (COJE)'
     if registro.tipo_prazo == 'decurso_pagamento':
@@ -250,6 +252,11 @@ def _observacao_juntada(registro, template_nome) -> str:
     """Texto da juntada; nos embargos usa a conclusão e a segurança."""
     if (registro.prazo_info or {}).get('intimacoes'):
         return _observacao_decurso(registro)
+    if registro.tipo_prazo == 'transito_julgado':
+        return (
+            registro.texto_certidao
+            or 'Certidão de Trânsito em Julgado.'
+        )[:500]
     if (registro.tipo_prazo or '').startswith('decurso_'):
         return _observacao_decurso(registro)
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':

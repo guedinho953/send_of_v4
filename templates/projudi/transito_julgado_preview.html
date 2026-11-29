@@ -100,6 +100,10 @@
         {% csrf_token %}
         <input type="hidden" name="processo" value="{{ resultado.processo }}">
         <input type="hidden" name="escopo" value="previsao_geral">
+        <label style="font-size:12px; color:#92400e; margin-right:8px;">
+            <input type="checkbox" name="juntar">
+            Gerar certidão e abrir Juntar
+        </label>
         <button type="submit" class="btn" style="background:#d97706; color:white;"
                 onclick="return confirm('Criar observação com a previsão do trânsito em julgado geral?');">
             📝 Observação — previsão do trânsito geral
