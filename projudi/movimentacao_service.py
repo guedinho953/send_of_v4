@@ -448,7 +448,8 @@ class MovimentacaoService:
                     time.sleep(1)
                     print('   ✅ Cumprimento adicionado')
                 except Exception as e:
-                    print(f'   ⚠️ Cumprimento: {e}')
+                    if cod_mov != '11383':
+                        print(f'   ⚠️ Cumprimento: {e}')
 
                 # PASSO 3.5: Localizador (se informado)
                 if record.localizador or record.tipo_localizador:
@@ -851,7 +852,8 @@ class MovimentacaoService:
                     time.sleep(1)
                     print('   ✅ Cumprimento ativado (btnAddCumprimento)')
                 except Exception as e:
-                    print(f'   ⚠️ Cumprimento: {e}')
+                    if cod_mov != '11383':
+                        print(f'   ⚠️ Cumprimento: {e}')
 
                 # ─── PASSO 3: Inserir Documento (certidão) — ANTES do código ──
                 if certidao_html:
