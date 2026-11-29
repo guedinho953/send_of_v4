@@ -48,8 +48,22 @@
                 🔎 Analisar 5 (devagar)
             </button>
             <span id="rag-contador" style="font-size:11px; color:#6b7280;"></span>
+            <label style="font-size:12px; color:#374151;">
+                Ordenar:
+                <select id="ordem-mov"
+                        style="font-size:12px; padding:3px 5px;">
+                    <option value="data-desc">Data (mais recente)</option>
+                    <option value="data-asc">Data (mais antiga)</option>
+                    <option value="similaridade-desc">Maior similaridade RAG</option>
+                    <option value="similaridade-asc">Menor similaridade RAG</option>
+                    <option value="rag-desc">Com RAG primeiro</option>
+                    <option value="processo-asc">Processo (A–Z)</option>
+                    <option value="tipo-asc">Tipo (A–Z)</option>
+                </select>
+            </label>
             <small style="color:#92400e;">
-                A análise da RAG é sob demanda para não bloquear o Projudi.
+                Análise sob demanda. A similaridade aparece nas linhas já
+                analisadas.
             </small>
             <a class="btn" href="{% url 'projudi:certidao_impugnacao_embargos' %}">
                 📄 Certidão de impugnação/embargos
@@ -83,7 +97,12 @@
             </thead>
             <tbody>
                 {% for m in movimentacoes %}
-                <tr class="mov-row" data-tem-rag="0">
+                <tr class="mov-row" data-tem-rag="0"
+                    data-data="{{ m.data|default:'' }}"
+                    data-processo="{{ m.processo }}"
+                    data-tipo="{{ m.tipo|default:'' }}"
+                    data-similaridade=""
+                    data-mov-simples="0">
                     <td>{{ m.processo }}</td>
                     <td>{{ m.tipo }}</td>
                     <td>{{ m.data }}</td>
@@ -520,6 +539,8 @@ async function carregarSugestao(el, ragId) {
         const linha = el.closest('tr.mov-row');
         if (linha) {
             linha.dataset.temRag = dados.rag_encontrada ? '1' : '0';
+            linha.dataset.similaridade = dados.similaridade_pct || 0;
+            linha.dataset.movSimples = dados.movimentacao_simples ? '1' : '0';
             const sugestao = linha.querySelector('.sugestao-certidao');
             if (sugestao) {
                 if (dados.movimentacao_simples) {
@@ -567,6 +588,12 @@ async function carregarSugestao(el, ragId) {
             }
             if (typeof window.aplicarFiltroRag === 'function') {
                 window.aplicarFiltroRag();
+            }
+            const ordemAtual = document.getElementById('ordem-mov');
+            if (ordemAtual && (
+                    ordemAtual.value.indexOf('similaridade') === 0
+                    || ordemAtual.value === 'rag-desc')) {
+                ordenarMovimentacoes(ordemAtual.value);
             }
         }
         const form = document.getElementById(el.dataset.formId || '');
@@ -750,6 +777,79 @@ async function carregarSugestao(el, ragId) {
     } finally {
         el.dataset.analisando = '';
     }
+}
+
+function _dataMovParaNumero(valor) {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(valor || '');
+    if (!m) return 0;
+    return Number(m[3] + m[2] + m[1]);
+}
+
+function _compararDataDesc(a, b) {
+    const da = _dataMovParaNumero(a.dataset.data);
+    const db = _dataMovParaNumero(b.dataset.data);
+    return db - da;
+}
+
+function ordenarMovimentacoes(criterio) {
+    const corpo = document.querySelector('table tbody');
+    if (!corpo) return;
+    const linhas = Array.from(corpo.querySelectorAll('tr.mov-row'));
+
+    function compararSimilaridade(a, b, crescente) {
+        const va = parseFloat(a.dataset.similaridade || '');
+        const vb = parseFloat(b.dataset.similaridade || '');
+        const aTem = !isNaN(va);
+        const bTem = !isNaN(vb);
+        if (!aTem && !bTem) return _compararDataDesc(a, b);
+        if (!aTem) return 1;   // sem análise fica no fim
+        if (!bTem) return -1;
+        return crescente ? (va - vb) : (vb - va);
+    }
+
+    const comparadores = {
+        'data-desc': _compararDataDesc,
+        'data-asc': function (a, b) {
+            return _compararDataDesc(b, a);
+        },
+        'similaridade-desc': function (a, b) {
+            return compararSimilaridade(a, b, false);
+        },
+        'similaridade-asc': function (a, b) {
+            return compararSimilaridade(a, b, true);
+        },
+        'rag-desc': function (a, b) {
+            const diferenca = Number(b.dataset.temRag || 0)
+                - Number(a.dataset.temRag || 0);
+            return diferenca || _compararDataDesc(a, b);
+        },
+        'processo-asc': function (a, b) {
+            return (a.dataset.processo || '').localeCompare(
+                b.dataset.processo || '', 'pt-BR', {numeric: true})
+                || _compararDataDesc(a, b);
+        },
+        'tipo-asc': function (a, b) {
+            return (a.dataset.tipo || '').localeCompare(
+                b.dataset.tipo || '', 'pt-BR')
+                || _compararDataDesc(a, b);
+        },
+    };
+
+    linhas.sort(comparadores[criterio] || _compararDataDesc);
+    linhas.forEach(function (linha) {
+        corpo.appendChild(linha);
+    });
+}
+
+const selectOrdemMov = document.getElementById('ordem-mov');
+if (selectOrdemMov) {
+    const ordemSalva = localStorage.getItem('ordemMovProjudi');
+    if (ordemSalva) selectOrdemMov.value = ordemSalva;
+    selectOrdemMov.addEventListener('change', function () {
+        ordenarMovimentacoes(this.value);
+        localStorage.setItem('ordemMovProjudi', this.value);
+    });
+    ordenarMovimentacoes(selectOrdemMov.value);
 }
 
 // A análise é sob demanda: NÃO dispara uma requisição para cada linha ao

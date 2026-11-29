@@ -570,6 +570,19 @@ Se a lista continuar trazendo só uma página, conferir no HTML do Projudi se
 existem links `javascript:goToPage(...)`; sem eles o sistema não consegue
 descobrir a paginação.
 
+**Ordenação da página:** o seletor **Ordenar** permite:
+
+- data mais recente / mais antiga;
+- maior / menor similaridade RAG;
+- com RAG primeiro;
+- processo A–Z;
+- tipo A–Z.
+
+A ordenação por similaridade usa apenas as linhas **já analisadas**. Linhas
+ainda não analisadas ficam no fim; a análise continua sob demanda, sem
+disparar PDFs em massa. A escolha fica salva no navegador
+(`localStorage: ordemMovProjudi`).
+
 ## 7.4 RAG de contadoria (11383)
 
 Exemplo criado para o processo `0002237-30.2025.8.05.0191` (RAG #39):
