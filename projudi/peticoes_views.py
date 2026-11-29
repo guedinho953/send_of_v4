@@ -170,6 +170,21 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
 
         voltar = self._voltar()
 
+        # Data manual opcional: quando preenchida, tem prioridade sobre a
+        # data extraída do evento (ex.: Juizado — intimação em 19/11 e
+        # juntada do mandado em 20/11).
+        data_intimacao_informada_txt = (
+            data_intimacao_manual or data_intimacao).strip()
+        data_intimacao_informada = (
+            self._data(data_intimacao_informada_txt)
+            if data_intimacao_informada_txt else None)
+        if data_intimacao_informada_txt and not data_intimacao_informada:
+            messages.error(
+                request,
+                'Data da intimação manual inválida. Use DD/MM/AAAA.',
+            )
+            return voltar
+
         if not processo:
             messages.error(request, 'Processo não informado.')
             return voltar
@@ -245,8 +260,7 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 tipo_prazo=tipo_prazo,
                 evento=evento_despacho or evento_origem,
                 evento_intimacao=evento_intimacao,
-                data_intimacao_txt=(
-                    data_intimacao or data_intimacao_manual),
+                data_intimacao_txt=data_intimacao_informada_txt,
                 data_protocolo_txt=data_envio,
                 parte=parte,
                 modo_saida=modo_saida,
@@ -314,7 +328,8 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                     servidor_cargo=servidor_cargo,
                 )
             else:
-                data_intimacao_final = self._data(data_intimacao)
+                # Se o usuário preencheu a data manual, ela prevalece.
+                data_intimacao_final = data_intimacao_informada
                 evento_intimacao_final = evento_intimacao
                 evento_busca = (
                     _primeiro_evento(evento_intimacao) or evento_origem)
@@ -327,7 +342,7 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                     )
                     return voltar
 
-                if evento_busca:
+                if evento_busca and not data_intimacao_final:
                     intima = localizar_intimacao_do_processo(
                         request.user,
                         processo_url,
@@ -346,7 +361,7 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                                 f'{intima.get("meio")}. A contagem DJEN '
                                 'pode precisar de ajuste; confira a prévia.',
                             )
-                    elif not data_intimacao_final:
+                    else:
                         messages.error(
                             request,
                             'Não localizei a intimação pelo evento '
@@ -354,13 +369,13 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                             'no campo de fallback.',
                         )
                         return voltar
-                    else:
-                        messages.warning(
-                            request,
-                            'Não localizei a intimação pelo evento '
-                            f'{evento_busca}; usando a data manual '
-                            f'{data_intimacao}.',
-                        )
+                elif data_intimacao_final and evento_busca:
+                    messages.info(
+                        request,
+                        'Usando a data de intimação manual '
+                        f'{data_intimacao_informada_txt} (prioridade sobre '
+                        'a data do evento).',
+                    )
 
                 if not data_intimacao_final:
                     messages.error(

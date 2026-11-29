@@ -678,6 +678,29 @@ Se acontecer Access Denied:
    bloqueio de IP.
 5. Só depois limpar cookies de `projudi.tjba.jus.br` e entrar novamente.
 
+## 7.6 Juizado: data da intimação x data da juntada
+
+No **Juizado Especial Cível**, pela regra do **Enunciado 13 do FONAJE**,
+o prazo conta da **data da intimação/ciência**, e não da juntada do
+comprovante. Exemplo:
+
+- intimação realizada em **19/11/2026**;
+- mandado juntado aos autos em **20/11/2026**.
+
+Para o prazo do Juizado, o termo inicial é **19/11/2026**. A juntada em
+20/11 entra apenas na narrativa da certidão.
+
+Na geração da certidão, o campo **“Data da intimação manual (opcional)”**
+tem prioridade sobre a data extraída do evento. Se ficar vazio, o sistema
+continua usando o evento automaticamente. Placeholders:
+
+- `{{ data_intimacao }}` → data usada no cálculo (19/11/2026);
+- no texto, registre também “mandado juntado em 20/11/2026”.
+
+Atenção: há entendimento do STJ/TJSP (Tema 379) aplicando a juntada também
+aos Juizados. Se a turma local seguir esse entendimento, o termo inicial
+seria 20/11/2026. Confira a orientação da turma antes de gerar.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual
