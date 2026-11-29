@@ -84,13 +84,13 @@
         </div>
     {% endif %}
 
-    <datalist id="rags-mov-list">
+    <template id="rags-mov-template">
         {% for r in rags_movimentacao %}
         <option value="{{ r.id }}">
             #{{ r.id }} — {{ r.despacho_ato|truncatechars:70 }}
         </option>
         {% endfor %}
-    </datalist>
+    </template>
 
     {% if movimentacoes %}
         <table>
@@ -180,13 +180,14 @@
                               action="{% url 'projudi:executar_rag_movimentacao' %}"
                               class="form-exec-rag"
                               style="margin-top:6px;"
-                              onsubmit="if (!this.rag_id.value) { var v = prompt('ID da RAG de movimentação:'); if (!v) return false; this.rag_id.value = v.trim(); } return confirm('Executar esta RAG de movimentação simples no Projudi?');">
+                              onsubmit="return confirm('Executar esta RAG de movimentação simples no Projudi?');">
                             {% csrf_token %}
-                            <input type="text" name="rag_id" class="rag-id-mov"
-                                   list="rags-mov-list" inputmode="numeric"
-                                   placeholder="RAG #"
-                                   oninput="this.dataset.manual = '1'"
-                                   style="width:82px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;">
+                            <select name="rag_id" class="rag-id-mov" required
+                                    onfocus="popularRagSelect(this)"
+                                    onchange="this.dataset.manual = '1'"
+                                    style="max-width:190px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;">
+                                <option value="">RAG #...</option>
+                            </select>
                             <input type="hidden" name="processo" value="{{ m.processo }}">
                             <input type="hidden" name="link_processo" value="{{ m.link_processo|default:'' }}">
                             <input type="hidden" name="movimentar" value="{{ m.movimentar|default:'' }}">
@@ -584,9 +585,10 @@ async function carregarSugestao(el, ragId) {
                 // a movimentação e informar o ID da RAG manualmente.
                 execRag.style.display = 'block';
                 const campoRag = execRag.querySelector('.rag-id-mov');
-                if (campoRag && !campoRag.value
+                if (campoRag && !campoRag.dataset.manual
                         && dados.movimentacao_simples && dados.rag_id) {
-                    campoRag.value = dados.rag_id;
+                    popularRagSelect(campoRag);
+                    campoRag.value = String(dados.rag_id);
                 }
             }
             const criarRag = linha.querySelector('.form-criar-rag');
@@ -794,6 +796,16 @@ async function carregarSugestao(el, ragId) {
     } finally {
         el.dataset.analisando = '';
     }
+}
+
+function popularRagSelect(select) {
+    if (!select || select.dataset.populated === '1') return;
+    const template = document.getElementById('rags-mov-template');
+    if (!template) return;
+    const valorAtual = select.value;
+    select.appendChild(template.content.cloneNode(true));
+    select.dataset.populated = '1';
+    if (valorAtual) select.value = valorAtual;
 }
 
 function _dataMovParaNumero(valor) {

@@ -583,11 +583,11 @@ ainda não analisadas ficam no fim; a análise continua sob demanda, sem
 disparar PDFs em massa. A escolha fica salva no navegador
 (`localStorage: ordemMovProjudi`).
 
-**Executar RAG sem esperar a análise:** cada linha já mostra o campo
-**RAG #** e o botão **⚙️ Executar RAG**. O usuário pode abrir o link do
-processo, conferir a movimentação e digitar/escolher o ID da RAG
-manualmente. O campo usa a lista compartilhada `rags-mov-list` (RAGs de
-movimentação simples) e não depende da análise automática.
+**Executar RAG sem esperar a análise:** cada linha já mostra o seletor
+de **RAG** e o botão **⚙️ Executar RAG**. O usuário pode abrir o link do
+processo, conferir a movimentação e escolher a RAG manualmente. O seletor
+é preenchido sob demanda com as RAGs de movimentação simples
+(`rags-mov-template`) e não depende da análise automática.
 
 **Carregamento mais rápido:** a listagem agora usa a sessão de cookies
 (`requests`) em vez de abrir o Selenium só para ler as movimentações. A
