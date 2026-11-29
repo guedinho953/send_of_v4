@@ -49,6 +49,22 @@ class JuntarIntimarPlanTest(TestCase):
         self.assertContains(resposta, 'FULANO DE TAL')
         self.assertContains(resposta, 'Certidão de Recurso Inominado (COJE)')
 
+    @patch('projudi.processo_lookup.localizar_processo')
+    def test_plano_localiza_url_quando_nao_cadastrada(self, localizar):
+        from projudi.juntar_service import montar_plano
+
+        localizar.return_value = {
+            'numero': '0000001-11.2026.8.05.0191',
+            'numero_interno': '12345678901234',
+            'url': (
+                'https://projudi.tjba.jus.br/projudi/listagens/'
+                'DadosProcesso?numeroProcesso=12345678901234'),
+        }
+        plano = montar_plano(self.registro, self.user)
+        self.assertEqual(plano['proc_projudi'], '12345678901234')
+        self.assertIn('numeroProcesso=12345678901234', plano['processo_url'])
+        localizar.assert_called_once()
+
     def test_simular_monta_plano_sem_executar(self):
         resposta = self.client.post(
             reverse('projudi:certidao_juntar_intimar',

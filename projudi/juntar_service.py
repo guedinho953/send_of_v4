@@ -47,17 +47,22 @@ def _html_certidao(registro) -> str:
     return (soup.body.decode_contents() if soup.body else html).strip()
 
 
-def _processo_url(registro, url_informada='') -> str:
+def _processo_url(registro, url_informada='', user=None) -> str:
     from processes.models import Process
     from projudi.models import OficioRecord
 
-    if getattr(registro, 'processo_url', ''):
-        return registro.processo_url
     proc = Process.objects.filter(number=registro.processo).first()
-    if proc and proc.projudi_url:
-        return proc.projudi_url
-    if url_informada:
-        return url_informada
+    # Só aceita URL que tenha o número interno. URL sem
+    # numeroProcesso=... não serve para juntar/intimar.
+    candidatas = (
+        getattr(registro, 'processo_url', ''),
+        proc.projudi_url if proc else '',
+        url_informada,
+    )
+    for candidata in candidatas:
+        if candidata and _proc_projudi(candidata):
+            return candidata
+
     oficio = (
         OficioRecord.objects
         .filter(numero_processo_cnj=registro.processo)
@@ -65,10 +70,33 @@ def _processo_url(registro, url_informada='') -> str:
         .first()
     )
     if oficio:
-        return (
+        url_oficio = (
             'https://projudi.tjba.jus.br/projudi/listagens/'
             f'DadosProcesso?numeroProcesso={oficio.processo}'
         )
+        if _proc_projudi(url_oficio):
+            return url_oficio
+
+    # Sem URL cadastrada: localiza o processo pelo CNJ na busca interna
+    # do Projudi (mesmo caminho usado pelo master). Isso evita exigir que
+    # o usuário cole a URL DadosProcesso manualmente.
+    if user is not None:
+        try:
+            from projudi.processo_lookup import localizar_processo
+
+            achado = localizar_processo(user, registro.processo)
+            if achado and achado.get('url'):
+                url = achado['url']
+                if proc and not proc.projudi_url:
+                    proc.projudi_url = url
+                    proc.save(update_fields=['projudi_url'])
+                if (not getattr(registro, 'processo_url', '')
+                        and hasattr(registro, 'save')):
+                    registro.processo_url = url
+                    registro.save(update_fields=['processo_url'])
+                return url
+        except Exception:
+            pass
     return ''
 
 
@@ -313,7 +341,7 @@ def montar_plano(registro, user=None, processo_url='', polo='',
     """Monta o plano sem escrever no Projudi."""
     template_nome = _template_nome(registro)
     html = _html_certidao(registro)
-    url = _processo_url(registro, processo_url)
+    url = _processo_url(registro, processo_url, user)
     interno = _proc_projudi(url)
     situacao = _situacao(registro)
     polo_final = _polo_intimacao(registro, situacao, polo)
@@ -326,9 +354,10 @@ def montar_plano(registro, user=None, processo_url='', polo='',
             'Preview da certidão não encontrado. Gere novamente a certidão.')
     if not url:
         erros.append(
-            'URL do processo no Projudi não cadastrada. Informe a URL '
-            'DadosProcesso.')
-    if not interno:
+            'URL do processo no Projudi não cadastrada e não foi possível '
+            'localizar automaticamente. Informe a URL '
+            'DadosProcesso?numeroProcesso=...')
+    elif not interno:
         erros.append(
             'Número interno do Projudi (numeroProcesso=...) não encontrado '
             'na URL.')
