@@ -267,7 +267,7 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
                 'Certifico para os devidos fins que o Trânsito em Julgado '
                 f'do Processo n° {resultado["processo"]} para todas as '
                 'partes, ainda NÃO OCORREU. Conforme os atos ocorridos no '
-                'processo supra o trânsito em julgado geral ocorrerá em '
+                'processo supra, o trânsito em julgado geral ocorrerá em '
                 f'{previsao.strftime("%d/%m/%Y")}, após o decurso do prazo '
                 'da última parte intimada.'
             )
