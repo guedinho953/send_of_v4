@@ -93,6 +93,28 @@ class JuntarIntimarPlanTest(TestCase):
         self.assertIn('numeroProcesso=12345678901234', plano['processo_url'])
         localizar.assert_called_once()
 
+    def test_sentenca_considera_embargos_declaracao_nao_acolhidos(self):
+        from projudi.transito_julgado_service import TransitoJulgadoService
+
+        svc = TransitoJulgadoService(self.user)
+        movs = [
+            {
+                'evento': '32',
+                'texto': 'Julgada procedente em parte a ação',
+                'categoria': 'sentenca',
+                'data': None,
+                'data_djen': None,
+            },
+            {
+                'evento': '45',
+                'texto': 'Embargos de Declaração Não-acolhidos',
+                'categoria': 'embargos',
+                'data': None,
+                'data_djen': None,
+            },
+        ]
+        self.assertEqual(svc._sentenca(movs)['evento'], '45')
+
     def test_observacao_juntada_inominado_usa_recorrente_e_texto(self):
         from projudi.juntar_service import montar_plano
 

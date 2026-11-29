@@ -201,6 +201,17 @@ class TransitoJulgadoService:
         candidatas = []
         for mov in movs:
             up = _norm(mov['texto'])
+
+            # Decisão que resolve os embargos de declaração: é ela que
+            # encerra a fase e passa a valer para o trânsito em julgado
+            # (o acórdão/sentença anterior fica coberto por ela).
+            if (mov.get('categoria') == 'embargos'
+                    and any(k in up for k in (
+                        'NAO-ACOLHID', 'NAO ACOLHID', 'ACOLHID',
+                        'REJEITAD'))):
+                candidatas.append(mov)
+                continue
+
             if mov.get('categoria') == 'sentenca':
                 candidatas.append(mov)
                 continue
