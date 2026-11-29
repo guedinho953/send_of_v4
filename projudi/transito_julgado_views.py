@@ -306,7 +306,20 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
                 )
                 try:
                     ok = MovimentacaoService(request.user).executar_requests(
-                        record)
+                        record,
+                        intimar=(
+                            request.POST.get('intimar') == 'on'),
+                        polo_intimacao=(
+                            request.POST.get('polo_intimacao')
+                            or 'todos'),
+                        conclusao=(
+                            '18'
+                            if request.POST.get('conclusao') == 'on'
+                            else ''),
+                        login_conclusao_pessoal=(
+                            request.POST.get('juiz_conclusao')
+                            or '41201'),
+                    )
                 except Exception as exc:
                     messages.error(
                         request,

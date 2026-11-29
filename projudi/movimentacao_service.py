@@ -627,7 +627,11 @@ class MovimentacaoService:
                            certidao_titulo: str = 'Certidão Criminal - art. 76 Lei 9.099/95',
                            conclusao: str = '',
                            login_conclusao_pessoal: str = '',
-                           enviar_contador: bool = False) -> bool:
+                           enviar_contador: bool = False,
+                           intimar: bool = False,
+                           polo_intimacao: str = 'todos',
+                           prazo_intimacao: str = '3',
+                           motivo_intimacao: str = '3') -> bool:
         """Executa movimentação via Playwright headless + submit via JavaScript.
 
         Args:
@@ -1427,6 +1431,73 @@ class MovimentacaoService:
                             time.sleep(0.3)
                         except Exception:
                             pass
+
+                # Intimação dentro da MESMA movimentação (11383/Ato
+                # Ordinatório): abre o painel, seleciona os polos e
+                # preenche motivo/prazo antes do único Concluir.
+                if intimar:
+                    try:
+                        page.evaluate('''() => {
+                            var b = document.getElementById(
+                                'imgBotao_painelIntimacao');
+                            if (b) b.click();
+                        }''')
+                        time.sleep(1)
+                        polo = (polo_intimacao or 'todos').lower()
+                        marcar_autoras = polo in (
+                            'todos', 'ambos', 'autores', 'autoras')
+                        marcar_res = polo in (
+                            'todos', 'ambos', 'res', 'reus', 'réus')
+                        if not marcar_autoras and not marcar_res:
+                            marcar_autoras = marcar_res = True
+                        if marcar_autoras:
+                            page.evaluate('''() => {
+                                var a = document.getElementById('Autoras');
+                                if (a) a.click();
+                            }''')
+                            time.sleep(0.4)
+                            page.evaluate(
+                                """(args) => {
+                                    var m = document.getElementById(
+                                        'codMotivoAutor');
+                                    if (m) { m.value = args.motivo;
+                                        m.dispatchEvent(new Event(
+                                            'change', {bubbles:true})); }
+                                    var p = document.getElementById(
+                                        'codPrazoAutor');
+                                    if (p) { p.value = args.prazo;
+                                        p.dispatchEvent(new Event(
+                                            'change', {bubbles:true})); }
+                                }""",
+                                {'motivo': str(motivo_intimacao),
+                                 'prazo': str(prazo_intimacao)},
+                            )
+                            print('   ✅ Painel intimação: Autoras')
+                        if marcar_res:
+                            page.evaluate('''() => {
+                                var r = document.getElementById('Res');
+                                if (r) r.click();
+                            }''')
+                            time.sleep(0.4)
+                            page.evaluate(
+                                """(args) => {
+                                    var m = document.getElementById(
+                                        'codMotivoReu');
+                                    if (m) { m.value = args.motivo;
+                                        m.dispatchEvent(new Event(
+                                            'change', {bubbles:true})); }
+                                    var p = document.getElementById(
+                                        'codPrazoReu');
+                                    if (p) { p.value = args.prazo;
+                                        p.dispatchEvent(new Event(
+                                            'change', {bubbles:true})); }
+                                }""",
+                                {'motivo': str(motivo_intimacao),
+                                 'prazo': str(prazo_intimacao)},
+                            )
+                            print('   ✅ Painel intimação: Rés')
+                    except Exception as e:
+                        print(f'   ⚠️ Painel intimação: {e}')
 
                 # Conclusão (11383): expandir painel, marcar o tipo e o juiz.
                 # Sem isso o formulário envia a conclusão sem tipo/juiz.
