@@ -301,7 +301,8 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
                     parte_papel='todos',
                     url_processo=resultado['url'],
                     codigo_movimentacao='11383',
-                    descricao_movimentacao='Trânsito em Julgado',
+                    descricao_movimentacao=(
+                        'Previsão de Trânsito em Julgado'),
                 )
                 try:
                     ok = MovimentacaoService(request.user).executar_requests(
@@ -428,7 +429,7 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
                 parte_papel='todos',
                 url_processo=resultado['url'],
                 codigo_movimentacao='11383',
-                descricao_movimentacao='Trânsito em Julgado',
+                descricao_movimentacao='Previsão de Trânsito em Julgado',
             )
             messages.success(
                 request,
