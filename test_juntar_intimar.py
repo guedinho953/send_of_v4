@@ -49,6 +49,34 @@ class JuntarIntimarPlanTest(TestCase):
         self.assertContains(resposta, 'FULANO DE TAL')
         self.assertContains(resposta, 'Certidão de Recurso Inominado (COJE)')
 
+    @patch('projudiProcessNavigator.ProcessoParser.extrair_partes')
+    @patch('projudi.services.ProjudiService._get_session_from_cookies')
+    @patch('projudi.processo_lookup.localizar_processo')
+    def test_plano_identifica_polo_do_recorrido_no_projudi(
+            self, localizar, sessao_cls, extrair_partes):
+        from projudi.juntar_service import montar_plano
+
+        localizar.return_value = {
+            'numero': self.registro.processo,
+            'numero_interno': '12345678901234',
+            'url': (
+                'https://projudi.tjba.jus.br/projudi/listagens/'
+                'DadosProcesso?numeroProcesso=12345678901234'),
+        }
+        sessao_cls.return_value = (
+            SimpleNamespace(get=lambda *args, **kwargs: SimpleNamespace(
+                status_code=200, text='<html></html>')),
+            {},
+        )
+        extrair_partes.return_value = [
+            {'nome': 'FULANO DE TAL', 'papel': 'PROMOVIDO'},
+        ]
+        plano = montar_plano(self.registro, self.user)
+        # Recorrente é réu; a intimação de contrarrazões é do recorrido
+        # (polo ativo).
+        self.assertEqual(plano['polo'], 'autores')
+        self.assertIn('recorrido', plano['observacao_intimacao'])
+
     @patch('projudi.processo_lookup.localizar_processo')
     def test_plano_localiza_url_quando_nao_cadastrada(self, localizar):
         from projudi.juntar_service import montar_plano

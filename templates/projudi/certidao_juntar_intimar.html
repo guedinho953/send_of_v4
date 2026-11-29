@@ -96,10 +96,17 @@
             <div>
                 <label style="display:block; font-size:12px; font-weight:600; color:#374151; margin-bottom:4px;">Polo da intimação</label>
                 <select name="polo" style="padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+                    <option value="" {% if not polo %}selected{% endif %}>Selecione o polo...</option>
                     {% for valor, label in polos %}
                     <option value="{{ valor }}" {% if valor == polo %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
+                {% if plano.pode_intimar and not polo %}
+                <div style="font-size:11px; color:#92400e; margin-top:4px; max-width:320px;">
+                    Não foi possível identificar automaticamente o polo do
+                    recorrido. Confira o processo e selecione.
+                </div>
+                {% endif %}
             </div>
             <div>
                 <label style="display:block; font-size:12px; font-weight:600; color:#374151; margin-bottom:4px;">Prazo</label>

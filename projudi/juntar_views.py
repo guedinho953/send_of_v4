@@ -97,7 +97,7 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
                 ]
             ),
             'processo_url': plano.get('processo_url', ''),
-            'polo': plano.get('polo', 'autores'),
+            'polo': plano.get('polo', ''),
             'prazo': plano.get('prazo', '10'),
             'fazer_conclusao': plano.get(
                 'fazer_conclusao', 'conclusao' in fluxo),
@@ -158,6 +158,20 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
         plano['agendar_localizador'] = agendar_localizador
         plano['agendar_contadoria'] = agendar_contadoria
         plano['enviar_mp'] = enviar_mp
+
+        if acao in ('intimar', 'juntar_intimar') and not plano.get('polo'):
+            messages.error(
+                request,
+                'Não foi possível identificar o polo da intimação. '
+                'Selecione se o recorrido está em Autoras/Autores ou '
+                'Réus/Rés antes de executar.')
+            return render(
+                request,
+                self.template_name,
+                self._contexto(
+                    registro, plano, acao=acao,
+                    processo_url=processo_url, polo=polo, prazo=prazo),
+            )
 
         if acao == 'simular':
             messages.info(

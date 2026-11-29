@@ -124,7 +124,7 @@ def _situacao(registro) -> str:
     return 'indefinida'
 
 
-def _polo_recorrente(registro) -> str:
+def _polo_recorrente(registro, user=None) -> str:
     from processes.models import Party, Process
 
     match = re.search(
@@ -135,17 +135,56 @@ def _polo_recorrente(registro) -> str:
     if not nome:
         return ''
     proc = Process.objects.filter(number=registro.processo).first()
-    if not proc:
+    if proc:
+        parte = (
+            Party.objects
+            .filter(process=proc, name__icontains=nome[:40])
+            .first()
+        )
+        if parte and parte.is_author_side:
+            return 'autores'
+        if parte and parte.is_defendant_side:
+            return 'res'
+
+    # Fallback: a parte ainda não está sincronizada no banco local.
+    # Consulta as partes na página DadosProcesso do Projudi.
+    if user is None:
         return ''
-    parte = (
-        Party.objects
-        .filter(process=proc, name__icontains=nome[:40])
-        .first()
-    )
-    if parte and parte.is_author_side:
-        return 'autores'
-    if parte and parte.is_defendant_side:
-        return 'res'
+    try:
+        from projudiProcessNavigator import ProcessoParser
+        from projudi.partes_inominado import (
+            limpar_nome_parte, _normalizar_parte,
+        )
+        from projudi.services import ProjudiService
+
+        url = _processo_url(registro, '', user)
+        if not url:
+            return ''
+        sessao = ProjudiService(user)._get_session_from_cookies()
+        if not sessao:
+            return ''
+        resposta = sessao[0].get(url, timeout=20)
+        if resposta.status_code != 200:
+            return ''
+        parser = ProcessoParser(resposta.text)
+        alvo = _normalizar_parte(nome)
+        for parte in parser.extrair_partes(parser.soup):
+            nome_parte = limpar_nome_parte(parte.get('nome'))
+            atual = _normalizar_parte(nome_parte)
+            if not atual or not alvo:
+                continue
+            if alvo not in atual and atual not in alvo:
+                continue
+            papel = (
+                parte.get('papel') or parte.get('tipo') or '').upper()
+            if ('PROMOVENTE' in papel or 'AUTOR' in papel
+                    or 'EXEQUENTE' in papel):
+                return 'autores'
+            if ('PROMOVIDO' in papel or 'REU' in papel
+                    or 'EXECUTADO' in papel):
+                return 'res'
+    except Exception:
+        pass
     return ''
 
 
@@ -166,17 +205,21 @@ def _nome_parte_por_polo(registro, polo):
     return parte.name if parte else ''
 
 
-def _polo_intimacao(registro, situacao, polo_informado='') -> str:
+def _polo_intimacao(
+        registro, situacao, polo_informado='', user=None) -> str:
     if polo_informado in ('autores', 'res'):
         return polo_informado
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':
         # O embargado é o exequente/credor (polo ativo).
         return 'autores'
-    recorrente = _polo_recorrente(registro)
+    recorrente = _polo_recorrente(registro, user)
     if situacao == 'intempestivo':
-        return recorrente or 'autores'
+        # Intimação do próprio recorrente. Sem identificação, deixa o
+        # usuário escolher em vez de marcar um polo por suposição.
+        return recorrente
     if situacao in ('preparo', 'gratuidade'):
-        return 'res' if recorrente == 'autores' else 'autores'
+        # Contrarrazões: intima o polo contrário ao do recorrente.
+        return {'autores': 'res', 'res': 'autores'}.get(recorrente, '')
     return 'autores'
 
 
@@ -344,7 +387,7 @@ def montar_plano(registro, user=None, processo_url='', polo='',
     url = _processo_url(registro, processo_url, user)
     interno = _proc_projudi(url)
     situacao = _situacao(registro)
-    polo_final = _polo_intimacao(registro, situacao, polo)
+    polo_final = _polo_intimacao(registro, situacao, polo, user)
     prazo_final = _prazo_intimacao(registro, situacao, prazo)
     observacao_intimacao = _observacao_intimacao(registro, situacao)
 
