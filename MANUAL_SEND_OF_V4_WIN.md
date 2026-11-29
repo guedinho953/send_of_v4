@@ -286,7 +286,8 @@ diretamente.
 ## 7.1 RAGs de movimentação simples
 
 As RAGs de movimentação simples executam apenas passos `movimentacao`
-(581/11383), sem certidão, mandado, ofício, solicitação/expedição ou AR.
+(581/11383) ou `localizar` (altera o localizador do processo), sem
+certidão, mandado, ofício, solicitação/expedição ou AR.
 
 ### Importar do banco do master
 
@@ -311,7 +312,9 @@ Opções úteis:
 
 - `--atualizar`: atualiza RAGs já existentes.
 - `--incluir-intimacao-eletronica`: inclui passos de intimação eletrônica,
-  desde que sem AR/mandado/ofício/certidão.
+  desde que sem AR/mandado/ofício/certidão. A checagem é feita pelo
+  **polo/parte destinatário do ato**: se a intimação é para o réu e o réu
+  recebe por meio eletrônico, entra mesmo que o autor não receba.
 - `--limite N`: limita a leitura.
 
 ### Criar uma RAG nova a partir de uma RAG base

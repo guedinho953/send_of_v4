@@ -6,7 +6,9 @@ opcionalmente com intimação eletrônica, mas sem AR, solicitação ou
 expedição de documento.
 """
 
-TIPOS_PERMITIDOS = {'movimentacao'}
+# `localizar` também é uma movimentação simples: só altera o
+# localizador do processo, sem gerar certidão/mandado/ofício.
+TIPOS_PERMITIDOS = {'movimentacao', 'localizar'}
 TIPOS_BLOQUEADOS = {
     'mandado', 'oficio', 'certidao',
     'solicitar_expedicao', 'solicitar_mandado', 'solicitar_oficio',

@@ -366,12 +366,43 @@ class PeticaoFilaViewsTest(TestCase):
             'observacao': 'Certifique-se o decurso.',
             'codigo_mov': '581',
         }]))
+        self.assertTrue(sequencia_movimentacao_simples([{
+            'tipo': 'localizar',
+            'codigo_mov': '581',
+            'tipo_localizador': '22614',
+            'localizador': '1',
+        }]))
         self.assertFalse(sequencia_movimentacao_simples([{
             'tipo': 'mandado', 'template_id': 9,
         }]))
         self.assertFalse(sequencia_movimentacao_simples([{
             'tipo': 'movimentacao', 'fallback_ar': True,
         }]))
+
+    def test_intimacao_eletronica_avalia_polo_destinatario(self):
+        from processes.management.commands.importar_rags_movimentacao import (
+            _intimacoes_alvo_eletronicas,
+        )
+
+        partes = [
+            {
+                'name': 'AUTOR SEM EMAIL', 'role': 'autor',
+                'receives_email_intimation': 0,
+                'has_domicilio_cnj': 0, 'has_lawyer': 0,
+            },
+            {
+                'name': 'REU ELETRONICO', 'role': 'reu',
+                'receives_email_intimation': 1,
+                'has_domicilio_cnj': 1, 'has_lawyer': 1,
+            },
+        ]
+        self.assertTrue(_intimacoes_alvo_eletronicas(
+            [{'tipo': 'intimacao_eletronica', 'polo': 'res'}], partes))
+        self.assertFalse(_intimacoes_alvo_eletronicas(
+            [{'tipo': 'intimacao_eletronica', 'polo': 'autores'}], partes))
+        self.assertTrue(_intimacoes_alvo_eletronicas(
+            [{'tipo': 'intimacao_eletronica',
+              'parte': 'REU ELETRONICO'}], partes))
 
     def test_limpar_texto_despacho_remove_cabecalho_e_assinatura(self):
         from projudi.certidao_sugestao import limpar_texto_despacho

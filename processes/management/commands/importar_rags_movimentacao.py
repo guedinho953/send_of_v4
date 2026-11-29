@@ -12,8 +12,9 @@ Depois, sem --dry-run, para gravar:
 
 Filtro aplicado:
 - a RAG precisa ter sequência de cumprimento;
-- todos os passos precisam ser de movimentação simples (581/11383),
-  sem certidão, mandado, ofício, solicitação/expedição ou AR;
+- todos os passos precisam ser de movimentação simples (581/11383)
+  ou localizador (`localizar`), sem certidão, mandado, ofício,
+  solicitação/expedição ou AR;
 - RAGs com tipo de certidão ou templates de mandado/ofício/certidão
   são ignoradas;
 - a sequência não pode estar vazia (RAG de bloqueio não entra).
@@ -22,7 +23,9 @@ O comando não copia IDs. Ele cria/atualiza Process e RAGExample no banco
 local. O vínculo com templates e o processo original são descartados.
 """
 import json
+import re
 import sqlite3
+import unicodedata
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -50,6 +53,89 @@ def _json(valor, padrao):
 def _rag_simples(sequencia, incluir_intimacao=False):
     return _filtro_movimentacao_simples(
         sequencia, incluir_intimacao=incluir_intimacao)
+
+
+def _norm_nome(texto):
+    texto = unicodedata.normalize('NFKD', str(texto or ''))
+    texto = ''.join(c for c in texto if not unicodedata.combining(c))
+    texto = texto.upper()
+    return re.sub(r'[^A-Z0-9]+', ' ', texto).strip()
+
+
+def _parte_eletronica(parte):
+    """Parte recebe intimação eletrônica (DJEN/domicílio/advogado)."""
+    return bool(
+        parte.get('receives_email_intimation')
+        or parte.get('has_domicilio_cnj')
+        or parte.get('has_lawyer')
+    )
+
+
+def _polo_da_parte(parte):
+    papel = _norm_nome(parte.get('role') or parte.get('papel') or '')
+    if any(k in papel for k in ('AUTOR', 'EXEQUENTE', 'PROMOVENTE')):
+        return 'autores'
+    if any(k in papel for k in (
+            'REU', 'EXECUTADO', 'PROMOVIDO')):
+        return 'res'
+    return ''
+
+
+def _alvo_intimacao_eletronica(passo, partes):
+    """True se a parte/polo destinatário do passo é eletrônico.
+
+    Exemplo: intimação para o réu; se o réu recebe por meio eletrônico,
+    pode entrar mesmo que o autor não receba.
+    """
+    if not partes:
+        return False
+    nome = str(
+        passo.get('parte') or passo.get('parte_nome') or '').strip()
+    if nome:
+        alvo = _norm_nome(nome)
+        candidatos = [
+            p for p in partes
+            if alvo and (
+                alvo in _norm_nome(p.get('name'))
+                or _norm_nome(p.get('name')) in alvo)
+        ]
+        return bool(candidatos) and all(
+            _parte_eletronica(p) for p in candidatos)
+
+    polo = _norm_nome(
+        passo.get('polo')
+        or passo.get('polo_intimacao')
+        or ''
+    )
+    if polo:
+        if any(k in polo for k in ('TODOS', 'AMBOS', 'TODAS')):
+            candidatos = list(partes)
+        elif any(k in polo for k in (
+                'AUTOR', 'EXEQUENTE', 'PROMOVENTE')):
+            candidatos = [
+                p for p in partes if _polo_da_parte(p) == 'autores']
+        elif any(k in polo for k in (
+                'REU', 'RES', 'EXECUTADO', 'PROMOVIDO')):
+            candidatos = [
+                p for p in partes if _polo_da_parte(p) == 'res']
+        else:
+            candidatos = list(partes)
+        return bool(candidatos) and all(
+            _parte_eletronica(p) for p in candidatos)
+
+    # Sem alvo declarado: só inclui se todas as partes forem eletrônicas.
+    return all(_parte_eletronica(p) for p in partes)
+
+
+def _intimacoes_alvo_eletronicas(sequencia, partes):
+    passos = [
+        p for p in (sequencia or [])
+        if str(p.get('tipo') or '').lower() == 'intimacao_eletronica'
+    ]
+    return all(
+        _alvo_intimacao_eletronica(passo, partes)
+        for passo in passos
+    )
 
 
 class Command(BaseCommand):
@@ -107,6 +193,7 @@ class Command(BaseCommand):
         importadas = 0
         atualizadas = 0
         ignoradas = 0
+        ignoradas_intimacao = 0
         exemplos = []
         with transaction.atomic():
             for row in rows:
@@ -129,6 +216,19 @@ class Command(BaseCommand):
                     caminho, dados.get('process_id'))
                 if not proc_info:
                     ignoradas += 1
+                    continue
+
+                tem_intimacao = any(
+                    str(p.get('tipo') or '').lower()
+                    == 'intimacao_eletronica'
+                    for p in seq
+                )
+                if (options['incluir_intimacao_eletronica']
+                        and tem_intimacao
+                        and not _intimacoes_alvo_eletronicas(
+                            seq, proc_info.get('partes') or [])):
+                    ignoradas += 1
+                    ignoradas_intimacao += 1
                     continue
 
                 proc = self._processo_local(
@@ -191,6 +291,10 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f'{modo}: {total} lidas, {importadas} novas, '
             f'{atualizadas} atualizadas, {ignoradas} ignoradas.'))
+        if ignoradas_intimacao:
+            self.stdout.write(
+                f'  ({ignoradas_intimacao} ignoradas porque a parte/polo '
+                'da intimação não recebe por meio eletrônico)')
         if exemplos:
             self.stdout.write('Amostra:')
             self.stdout.write('\n'.join(exemplos))
@@ -233,7 +337,27 @@ class Command(BaseCommand):
                 'number': dados.get('number') or '',
                 'number_normalized': dados.get('number_normalized') or '',
                 'projudi_url': dados.get('projudi_url') or '',
+                'partes': self._partes_master(caminho, process_id),
             }
+        finally:
+            conn.close()
+
+    def _partes_master(self, caminho, process_id):
+        conn = sqlite3.connect(f'file:{caminho.as_posix()}?mode=ro', uri=True)
+        conn.row_factory = sqlite3.Row
+        try:
+            cols = {
+                row['name'] for row in conn.execute(
+                    'PRAGMA table_info(processes_party)')
+            }
+            if not cols:
+                return []
+            return [
+                dict(row) for row in conn.execute(
+                    'SELECT * FROM processes_party WHERE process_id = ?',
+                    (process_id,),
+                )
+            ]
         finally:
             conn.close()
 
