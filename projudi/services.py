@@ -66,6 +66,8 @@ class ProjudiService:
         somente a primeira página, escondendo as movimentações antigas da
         fila.
         """
+        import time
+
         from bs4 import BeautifulSoup
 
         client = self.get_client()

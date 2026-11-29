@@ -619,6 +619,40 @@ rag.save(update_fields=[
 Se a RAG ainda não existir no outro PC, criar antes pelo admin ou importar
 a RAG do master e depois aplicar o bloco acima.
 
+## 7.5 Proteção contra bloqueio do Projudi (Access Denied)
+
+O Projudi usa um firewall (F5/BIG-IP) que bloqueia a IP quando recebe
+muitas requisições em pouco tempo. O erro aparece como:
+
+```text
+Access Denied
+Signature ID: ...
+Message ID: ...
+Client IP: ...
+```
+
+Isso costuma ser **temporário**, mas insistir prorroga o bloqueio.
+
+Regras implementadas em 29/11/2026:
+
+- a página **Movimentações Projudi** não analisa mais a RAG de todas as
+  linhas ao abrir; cada linha tem **🔎 Analisar RAG** e só baixa o PDF
+  quando clicada;
+- o botão **🔎 Analisar todas (devagar)** espera **2 segundos** entre uma
+  linha e outra e para no primeiro erro;
+- a sincronização espera **0,5 s** entre páginas e **0,35 s** entre
+  documentos;
+- a paginação continua buscando todas as páginas, mas sem rajada de PDFs.
+
+Se acontecer Access Denied:
+
+1. Parar imediatamente de acessar o Projudi (não atualizar a tela).
+2. Aguardar 30–60 minutos.
+3. Testar em uma janela normal do Firefox, sem automação.
+4. Se continuar, testar em outra rede (celular/hotspot) para confirmar
+   bloqueio de IP.
+5. Só depois limpar cookies de `projudi.tjba.jus.br` e entrar novamente.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual
@@ -874,6 +908,7 @@ Depois conferir a sugestão na página **Movimentações Projudi** (não na
 | Fila mostra só a 1ª página | `ProjudiService.list_movimentacoes` e `obter_paginas_movimentacoes`; conferir links `goToPage(...)` no HTML |
 | Contadoria não marca envio ao contador | conferir `enviar_contador=True` no passo `contadoria` de `expedir_rapido.py` |
 | Página de movimentações demora | agora busca todas as páginas; reduzir com um limite de páginas se necessário |
+| `Access Denied` / `Signature ID` no Projudi | bloqueio temporário do firewall por excesso de requisições; parar, aguardar 30–60 min e analisar RAG sob demanda |
 | Polo sugerido errado | conferir `Party.role` local e partes no `DadosProcesso` |
 | Cargo do assinante não muda | conferir `assinantes_certidao.py`, `resolver_assinante` e template |
 | Certidão antiga com texto antigo | gerar novamente; template no banco pode ter sido atualizado por migration |

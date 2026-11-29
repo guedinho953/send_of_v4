@@ -42,7 +42,14 @@
                     style="background:#0f766e; color:#fff; border:0; cursor:pointer;">
                 🔎 Só RAGs
             </button>
+            <button type="button" id="btn-analisar-todas" class="btn btn-sm"
+                    style="background:#92400e; color:#fff; border:0; cursor:pointer;">
+                🔎 Analisar todas (devagar)
+            </button>
             <span id="rag-contador" style="font-size:11px; color:#6b7280;"></span>
+            <small style="color:#92400e;">
+                A análise da RAG é sob demanda para não bloquear o Projudi.
+            </small>
             <a class="btn" href="{% url 'projudi:certidao_impugnacao_embargos' %}">
                 📄 Certidão de impugnação/embargos
             </a>
@@ -86,10 +93,12 @@
                     </td>
                     <td>
                         <span class="sugestao-certidao"
+                              style="cursor:pointer; color:#0f766e;"
+                              title="Clique para analisar a RAG desta movimentação"
                               data-form-id="form-mov-{{ forloop.counter }}"
                               data-processo="{{ m.processo }}"
                               data-documento="{{ m.link_documento|default:'' }}"
-                              data-url="{{ m.link_processo|default:'' }}">analisando…</span>
+                              data-url="{{ m.link_processo|default:'' }}">🔎 Analisar RAG</span>
                     </td>
                     <td>
                         <a class="btn btn-sm link-form-completo"
@@ -489,6 +498,11 @@ document.querySelectorAll('form.fila-mov-form').forEach(function (form) {
 });
 
 async function carregarSugestao(el, ragId) {
+    if (el.dataset.analisando === '1') return;
+    el.dataset.analisando = '1';
+    el.dataset.analisado = '';
+    el.dataset.erro = '';
+    el.textContent = 'analisando…';
     const params = new URLSearchParams({
         processo: el.dataset.processo || '',
         documento: el.dataset.documento || '',
@@ -501,6 +515,7 @@ async function carregarSugestao(el, ragId) {
             params.toString()
         );
         const dados = await resposta.json();
+        el.dataset.analisado = '1';
         const linha = el.closest('tr.mov-row');
         if (linha) {
             linha.dataset.temRag = dados.rag_encontrada ? '1' : '0';
@@ -720,6 +735,7 @@ async function carregarSugestao(el, ragId) {
             el.appendChild(link);
         }
     } catch (erro) {
+        el.dataset.erro = '1';
         const linha = el.closest('tr.mov-row');
         if (linha) {
             linha.dataset.temRag = '0';
@@ -729,13 +745,56 @@ async function carregarSugestao(el, ragId) {
                 window.aplicarFiltroRag();
             }
         }
-        el.textContent = 'não foi possível analisar';
+        el.textContent = '⚠️ não foi possível analisar — aguarde e tente de novo';
+    } finally {
+        el.dataset.analisando = '';
     }
 }
 
+// A análise é sob demanda: NÃO dispara uma requisição para cada linha ao
+// abrir a página. O excesso de PDFs simultâneos faz o Projudi bloquear o IP.
 document.querySelectorAll('.sugestao-certidao').forEach(function (el) {
-    carregarSugestao(el);
+    el.addEventListener('click', function () {
+        carregarSugestao(el);
+    });
 });
+
+const btnAnalisarTodas = document.getElementById('btn-analisar-todas');
+if (btnAnalisarTodas) {
+    btnAnalisarTodas.addEventListener('click', async function () {
+        const spans = Array.from(
+            document.querySelectorAll('.sugestao-certidao'));
+        if (!spans.length) return;
+        if (!confirm(
+                'Analisar a RAG de ' + spans.length +
+                ' movimentações? Vai devagar, com 2 segundos entre cada ' +
+                'uma, para não bloquear o Projudi.')) {
+            return;
+        }
+        btnAnalisarTodas.disabled = true;
+        try {
+            for (let i = 0; i < spans.length; i++) {
+                const el = spans[i];
+                if (el.dataset.analisado === '1') continue;
+                btnAnalisarTodas.textContent =
+                    'Analisando ' + (i + 1) + '/' + spans.length + '...';
+                await carregarSugestao(el);
+                if (el.dataset.erro === '1') {
+                    alert(
+                        'O Projudi recusou a análise. Pare por aqui e ' +
+                        'aguarde alguns minutos antes de tentar novamente.');
+                    break;
+                }
+                await new Promise(function (resolve) {
+                    setTimeout(resolve, 2000);
+                });
+            }
+        } finally {
+            btnAnalisarTodas.disabled = false;
+            btnAnalisarTodas.textContent = '🔎 Analisar todas (devagar)';
+        }
+    });
+}
 </script>
 </body>
 </html>
