@@ -492,6 +492,7 @@ class RAGExample(TimeStampedModel):
          'Decurso de Prazo para Cumprimento de Decisão Liminar'),
         ('impugnacao_embargos_execucao',
          'Impugnação/Embargos à Execução'),
+        ('transito_julgado', 'Trânsito em Julgado'),
     ]
     tipo_certidao = models.CharField(
         'Certidão sugerida', max_length=40, blank=True,

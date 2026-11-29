@@ -124,6 +124,8 @@ def _tipo_por_texto(texto):
         return 'contrarrazoes_inominado'
     if 'RECURSO INOMINADO' in alvo:
         return 'inominado'
+    if 'TRANSITO' in alvo and 'JULGADO' in alvo:
+        return 'transito_julgado'
     if 'LIMINAR' in alvo and (
             'DECURSO' in alvo or 'CUMPRIMENTO' in alvo):
         return 'decurso_cumprimento_liminar'
@@ -377,4 +379,9 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
         resultado['url_form'] = (
             reverse('projudi:certidao_impugnacao_embargos')
             + '?' + urlencode(params))
+    elif tipo == 'transito_julgado':
+        from django.urls import reverse
+        resultado['url_form'] = (
+            reverse('projudi:transito_julgado')
+            + '?' + urlencode({'processo': processo}))
     return resultado

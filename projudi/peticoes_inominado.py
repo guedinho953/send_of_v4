@@ -164,6 +164,11 @@ TIPOS_CERTIDAO = [
         'label': 'Impugnação/Embargos à Execução',
         'dias': 15,
     },
+    {
+        'valor': 'transito_julgado',
+        'label': 'Trânsito em Julgado (geral ou por parte)',
+        'dias': 0,
+    },
 ]
 
 
@@ -177,6 +182,8 @@ def _sugerir_tipo(tipo, documentos):
         return 'contrarrazoes_inominado'
     if 'RECURSO INOMINADO' in alvo:
         return 'inominado'
+    if 'TRANSITO' in alvo and 'JULGADO' in alvo:
+        return 'transito_julgado'
     if 'LIMINAR' in alvo and (
             'DECURSO' in alvo or 'CUMPRIMENTO' in alvo):
         return 'decurso_cumprimento_liminar'

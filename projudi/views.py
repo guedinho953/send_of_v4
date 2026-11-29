@@ -116,6 +116,7 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             'decurso_manifestacao_adjudicacao',
             'decurso_cumprimento_liminar',
             'impugnacao_embargos_execucao',
+            'transito_julgado',
         }
         context['tipos_certidao'] = [
             tipo for tipo in TIPOS_CERTIDAO

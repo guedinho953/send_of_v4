@@ -14,6 +14,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views import View
 from django.views.generic import TemplateView
 
@@ -200,6 +201,16 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 'Use "Gerar certidão" por enquanto.',
             )
             return voltar
+
+        if tipo_prazo == 'transito_julgado':
+            from urllib.parse import urlencode
+            messages.info(
+                request,
+                'Análise de trânsito em julgado: confira as partes e escolha '
+                'a Mov848 geral, por polo ou por parte.')
+            return redirect(
+                reverse('projudi:transito_julgado') + '?' + urlencode(
+                    {'processo': processo}))
 
         if intimacoes_rag:
             return self._gerar_multiplas(
