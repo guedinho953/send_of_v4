@@ -14,7 +14,8 @@ def _contexto_form(processo=''):
     return {'processo': processo}
 
 
-def _intro_certidao(processo, escopo, nome_parte='', papel=''):
+def _intro_certidao(processo, escopo, nome_parte='', papel='',
+                    ocorrido=True):
     """Abertura objetiva da certidão de trânsito."""
     if escopo == 'autores':
         alvo = 'as partes autoras'
@@ -28,11 +29,18 @@ def _intro_certidao(processo, escopo, nome_parte='', papel=''):
             alvo = f'o réu específico: {nome_parte}'
     else:
         alvo = 'todas as partes'
+    if ocorrido:
+        return (
+            'Certifico para os devidos fins o Trânsito em Julgado do '
+            f'Processo n° {processo}, tendo em vista o decurso do prazo de '
+            '10 (dez) dias úteis para '
+            f'{alvo}, conforme as observações a seguir:'
+        )
     return (
-        'Certifico para os devidos fins o Trânsito em Julgado do '
-        f'Processo n° {processo}, tendo em vista o decurso do prazo de '
-        '10 (dez) dias úteis para '
-        f'{alvo}, conforme as observações a seguir:'
+        'Certifico para os devidos fins que o Trânsito em Julgado do '
+        f'Processo n° {processo}, para {alvo}, ainda NÃO OCORREU, tendo '
+        'em vista o decurso do prazo de 10 (dez) dias úteis, conforme as '
+        'observações a seguir:'
     )
 
 
@@ -256,7 +264,7 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
             nomes_pendentes = ', '.join(
                 f"{p['nome']} ({p['status']})" for p in pendentes)
             observacao = _intro_certidao(
-                resultado['processo'], 'todos')
+                resultado['processo'], 'todos', ocorrido=False)
             observacao += (
                 f' O trânsito em julgado geral ocorrerá em '
                 f'{previsao.strftime("%d/%m/%Y")}, após o decurso do prazo '
@@ -331,7 +339,7 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
                 )
                 html = html_certidao_padrao(
                     observacao,
-                    titulo='CERTIDÃO DE TRÂNSITO EM JULGADO',
+                    titulo='CERTIDÃO DE PREVISÃO DE TRÂNSITO EM JULGADO',
                     detalhes=detalhes,
                 )
                 html = Template(html).render(Context({
