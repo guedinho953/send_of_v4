@@ -106,7 +106,7 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        from .assinantes_certidao import ASSINANTE_PADRAO, ASSINANTES
+        from .assinantes_certidao import ASSINANTE_PADRAO, ASSINANTES, CARGOS
         from .peticoes_inominado import TIPOS_CERTIDAO
 
         tipos_movimentacao = {
@@ -127,6 +127,7 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             for chave, dados in ASSINANTES.items()
         ]
         context['assinante_padrao'] = ASSINANTE_PADRAO
+        context['cargos'] = CARGOS
         context['session_active'] = ProjudiSession.objects.filter(
             user=self.request.user, 
             status='active'

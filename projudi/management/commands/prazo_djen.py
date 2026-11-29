@@ -474,9 +474,15 @@ class Command(BaseCommand):
         linhas.append(
             'Dias contados: ' + ', '.join(
                 d.strftime('%d/%m/%Y') for d in res.dias_contados))
+        excluidos_txt = []
+        for d in res.dias_excluidos:
+            motivo = (res.motivos_excluidos or {}).get(d, '')
+            texto = d.strftime('%d/%m/%Y')
+            if motivo:
+                texto += f' ({motivo})'
+            excluidos_txt.append(texto)
         linhas.append(
-            'Dias excluídos: ' + ', '.join(
-                d.strftime('%d/%m/%Y') for d in res.dias_excluidos))
+            'Dias excluídos: ' + ', '.join(excluidos_txt))
         return '\n'.join(linhas)
 
     def _registrar_log(

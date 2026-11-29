@@ -226,3 +226,20 @@ class CertidaoModelosTest(TestCase):
         modelo = rag.suggested_templates.get(
             name='Modelo criado pela tela')
         self.assertEqual(modelo.template_type, 'certidao')
+
+
+class AssinanteCargoTest(TestCase):
+    def test_cargo_pode_ser_escolhido_separadamente(self):
+        from projudi.assinantes_certidao import resolver_assinante
+
+        nome, cargo = resolver_assinante(
+            'mauro', '', 'Secretário em Substituição')
+        self.assertEqual(nome, 'MAURO EMÍLIO VIANA DA SILVA MOREIRA')
+        self.assertEqual(cargo, 'Secretário em Substituição')
+
+    def test_sem_cargo_usa_o_padrao_do_assinante(self):
+        from projudi.assinantes_certidao import resolver_assinante
+
+        nome, cargo = resolver_assinante('ivan', '', '')
+        self.assertEqual(nome, 'IVAN GUEDES DA SILVA')
+        self.assertEqual(cargo, 'Secretário em Substituição')

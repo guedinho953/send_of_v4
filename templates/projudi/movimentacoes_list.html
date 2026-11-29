@@ -260,18 +260,30 @@
                                     </div>
                                     <div class="campo">
                                         <label>Assinatura da certidão</label>
-                                        <select name="assinante" class="assinante-select">
-                                            {% for a in assinantes %}
-                                            <option value="{{ a.chave }}" {% if a.chave == assinante_padrao %}selected{% endif %}>{{ a.nome }} — {{ a.cargo }}</option>
-                                            {% endfor %}
-                                            <option value="outro">Outro (digitar)</option>
-                                        </select>
+                                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                            <select name="assinante" class="assinante-select">
+                                                {% for a in assinantes %}
+                                                <option value="{{ a.chave }}" {% if a.chave == assinante_padrao %}selected{% endif %}>{{ a.nome }} — {{ a.cargo }}</option>
+                                                {% endfor %}
+                                                <option value="outro">Outro (digitar)</option>
+                                            </select>
+                                            <select name="assinante_cargo" class="assinante-cargo-select"
+                                                    title="Cargo que assina">
+                                                <option value="">Mesmo cargo do assinante</option>
+                                                {% for cargo in cargos %}
+                                                <option value="{{ cargo }}">{{ cargo }}</option>
+                                                {% endfor %}
+                                                <option value="outro">Outro (digitar)</option>
+                                            </select>
+                                        </div>
                                     </div>
                                     <div class="campo campo-assinante-outro" style="display:none;">
                                         <label>Nome do assinante</label>
                                         <input name="assinante_nome" placeholder="Nome">
-                                        <label>Cargo</label>
-                                        <input name="assinante_cargo" placeholder="Cargo">
+                                    </div>
+                                    <div class="campo campo-assinante-cargo-outro" style="display:none;">
+                                        <label>Cargo do assinante</label>
+                                        <input name="assinante_cargo_outro" placeholder="Cargo">
                                     </div>
                                     <div class="campo" style="align-self:flex-end;">
                                         <button type="submit" class="btn"
@@ -349,6 +361,8 @@ document.querySelectorAll('form.fila-mov-form').forEach(function (form) {
     const protocolo = form.querySelector('.campo-protocolo');
     const assinante = form.querySelector('.assinante-select');
     const outro = form.querySelector('.campo-assinante-outro');
+    const cargoSel = form.querySelector('.assinante-cargo-select');
+    const cargoOutro = form.querySelector('.campo-assinante-cargo-outro');
     const mostrarTodas = form.querySelector('.mostrar-todas');
     const opcoesOriginais = tipo
         ? Array.from(tipo.options).map(function (opcao) {
@@ -417,14 +431,21 @@ document.querySelectorAll('form.fila-mov-form').forEach(function (form) {
     }
 
     function atualizarAssinante() {
-        if (!assinante || !outro) return;
-        outro.style.display = assinante.value === 'outro' ? 'flex' : 'none';
+        if (outro) {
+            outro.style.display = (
+                assinante && assinante.value === 'outro') ? 'flex' : 'none';
+        }
+        if (cargoOutro) {
+            cargoOutro.style.display = (
+                cargoSel && cargoSel.value === 'outro') ? 'flex' : 'none';
+        }
     }
 
     form.aplicarRag = aplicarRag;
     form.aplicarTipoFallback = aplicarTipoFallback;
     if (tipo) tipo.addEventListener('change', atualizarTipo);
     if (assinante) assinante.addEventListener('change', atualizarAssinante);
+    if (cargoSel) cargoSel.addEventListener('change', atualizarAssinante);
     atualizarTipo();
     atualizarAssinante();
 });

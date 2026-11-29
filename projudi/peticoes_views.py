@@ -19,7 +19,7 @@ from django.views import View
 from django.views.generic import TemplateView
 
 from projudi.assinantes_certidao import (
-    ASSINANTE_PADRAO, ASSINANTES, resolver_assinante,
+    ASSINANTE_PADRAO, ASSINANTES, CARGOS, resolver_assinante,
 )
 from projudi.decurso_certidao import gerar_e_registrar
 from projudi.decurso_pagamento_service import DecursoPagamentoService
@@ -75,6 +75,7 @@ class CertidaoPeticaoFilaView(LoginRequiredMixin, TemplateView):
                 for chave, dados in ASSINANTES.items()
             ],
             'assinante_padrao': ASSINANTE_PADRAO,
+            'cargos': CARGOS,
         })
         return context
 
@@ -125,6 +126,9 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
             request.POST.get('assinante_nome') or '').strip()
         assinante_cargo = (
             request.POST.get('assinante_cargo') or '').strip()
+        if assinante_cargo == 'outro':
+            assinante_cargo = (
+                request.POST.get('assinante_cargo_outro') or '').strip()
         servidor, servidor_cargo = resolver_assinante(
             assinante, assinante_nome, assinante_cargo)
         tipo_localizador = (

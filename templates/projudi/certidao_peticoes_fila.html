@@ -214,16 +214,27 @@
                     </div>
                     <div>
                         <label style="display:block; font-size:11px; font-weight:600; color:#5b21b6; margin-bottom:3px;">Assinatura da certidão</label>
-                        <select name="assinante" class="assinante-select"
-                                style="padding:6px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
-                            {% for a in assinantes %}
-                                <option value="{{ a.chave }}" {% if a.chave == assinante_padrao %}selected{% endif %}>{{ a.nome }} — {{ a.cargo }}</option>
-                            {% endfor %}
-                            <option value="outro">Outro (digitar)</option>
-                        </select>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                            <select name="assinante" class="assinante-select"
+                                    style="padding:6px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
+                                {% for a in assinantes %}
+                                    <option value="{{ a.chave }}" {% if a.chave == assinante_padrao %}selected{% endif %}>{{ a.nome }} — {{ a.cargo }}</option>
+                                {% endfor %}
+                                <option value="outro">Outro (digitar)</option>
+                            </select>
+                            <select name="assinante_cargo" class="assinante-cargo-select"
+                                    title="Cargo que assina"
+                                    style="padding:6px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
+                                <option value="">Mesmo cargo do assinante</option>
+                                {% for cargo in cargos %}
+                                    <option value="{{ cargo }}">{{ cargo }}</option>
+                                {% endfor %}
+                                <option value="outro">Outro (digitar)</option>
+                            </select>
+                        </div>
                         <input name="assinante_nome" class="assinante-nome" placeholder="Nome"
                                style="display:none; padding:6px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px; min-width:200px;">
-                        <input name="assinante_cargo" class="assinante-cargo" placeholder="Cargo"
+                        <input name="assinante_cargo_outro" class="assinante-cargo-outro" placeholder="Cargo"
                                style="display:none; padding:6px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px; min-width:160px;">
                     </div>
                 </div>
@@ -250,7 +261,8 @@ document.querySelectorAll('form.fila-peticao-form').forEach(function (form) {
     const intimacao = form.querySelectorAll('.campo-intimacao');
     const sel = form.querySelector('.assinante-select');
     const nome = form.querySelector('.assinante-nome');
-    const cargo = form.querySelector('.assinante-cargo');
+    const cargoSel = form.querySelector('.assinante-cargo-select');
+    const cargoOutro = form.querySelector('.assinante-cargo-outro');
 
     function atualizarTipo() {
         const valor = tipo ? tipo.value : '';
@@ -274,12 +286,16 @@ document.querySelectorAll('form.fila-peticao-form').forEach(function (form) {
     }
     function atualizarAssinante() {
         const outro = sel && sel.value === 'outro';
+        const outroCargo = cargoSel && cargoSel.value === 'outro';
         if (nome) nome.style.display = outro ? 'inline-block' : 'none';
-        if (cargo) cargo.style.display = outro ? 'inline-block' : 'none';
+        if (cargoOutro) {
+            cargoOutro.style.display = outroCargo ? 'inline-block' : 'none';
+        }
     }
 
     if (tipo) tipo.addEventListener('change', atualizarTipo);
     if (sel) sel.addEventListener('change', atualizarAssinante);
+    if (cargoSel) cargoSel.addEventListener('change', atualizarAssinante);
     atualizarTipo();
     atualizarAssinante();
 });

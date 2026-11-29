@@ -1091,6 +1091,23 @@ class CertidaoDetailView(LoginRequiredMixin, DetailView):
         info = reg.prazo_info or {}
         context['dias_contados_br'] = _datas_br(info.get('dias_contados'))
         context['dias_excluidos_br'] = _datas_br(info.get('dias_excluidos'))
+        detalhes = info.get('dias_excluidos_detalhes') or []
+        if not detalhes:
+            detalhes = [
+                {'data': data, 'motivo': ''}
+                for data in (info.get('dias_excluidos') or [])
+            ]
+        context['dias_excluidos_detalhes'] = [
+            {
+                'data': _datas_br([
+                    item.get('data') if isinstance(item, dict) else item
+                ])[0],
+                'motivo': (
+                    item.get('motivo') or ''
+                    if isinstance(item, dict) else ''),
+            }
+            for item in detalhes
+        ]
         context['prazo_info_pretty'] = json.dumps(
             info, indent=2, ensure_ascii=False, default=str)
         context['preview_disponivel'] = bool(reg.certidao_path)

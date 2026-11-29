@@ -112,6 +112,9 @@ class ResultadoPrazo:
     data_decurso: date         # dia seguinte ao vencimento
     dias_contados: List[date] = field(default_factory=list)
     dias_excluidos: List[date] = field(default_factory=list)
+    # Motivo de cada exclusão (sábado, domingo, feriado, recesso,
+    # sem expediente, dia da intimação etc.).
+    motivos_excluidos: Dict[date, str] = field(default_factory=dict)
     modo: str = 'uteis'
     djen: bool = False
     # Preenchidos pelo fluxo DJEN (disponibilização -> publicação -> início).
@@ -146,6 +149,13 @@ class ResultadoPrazo:
             'data_decurso': self.data_decurso.isoformat(),
             'dias_contados': [d.isoformat() for d in self.dias_contados],
             'dias_excluidos': [d.isoformat() for d in self.dias_excluidos],
+            'dias_excluidos_detalhes': [
+                {
+                    'data': d.isoformat(),
+                    'motivo': self.motivos_excluidos.get(d, ''),
+                }
+                for d in self.dias_excluidos
+            ],
             'vencido': self.vencido,
             'data_disponibilizacao': (
                 self.data_disponibilizacao.isoformat()
@@ -196,7 +206,10 @@ class ResultadoPrazo:
         if self.dias_excluidos:
             linhas.append('')
             for d in self.dias_excluidos:
-                linhas.append(f' não contado {d.strftime("%d/%m/%Y")}')
+                motivo = self.motivos_excluidos.get(d, '')
+                sufixo = f' — {motivo}' if motivo else ''
+                linhas.append(
+                    f' não contado {d.strftime("%d/%m/%Y")}{sufixo}')
         linhas.append('')
         linhas.append(f'O decurso do prazo ocorre em {self.data_decurso.strftime("%d/%m/%Y")}.')
         linhas.append(f'O último dia do prazo é {self.ultimo_dia.strftime("%d/%m/%Y")}.')
@@ -220,15 +233,22 @@ class PrazoService:
         incluir_nacionais: bool = True,
         recesso_inicio: Optional[Tuple[int, int]] = RECESSO_INICIO,
         recesso_fim: Optional[Tuple[int, int]] = RECESSO_FIM,
-        suspensoes: Optional[List[Tuple[date, date]]] = None,
+        suspensoes: Optional[List[Tuple]] = None,
     ):
         self.feriados_extra = feriados_extra or {}
         self.incluir_nacionais = incluir_nacionais
         self.recesso_inicio = recesso_inicio
         self.recesso_fim = recesso_fim
         # Períodos [início, fim] (inclusive) onde NENHUM prazo corre.
-        # Afeta tanto dias úteis quanto corridos.
-        self.suspensoes: List[Tuple[date, date]] = suspensoes or []
+        # Afeta tanto dias úteis quanto corridos. Cada item pode ser
+        # (início, fim) ou (início, fim, motivo).
+        self.suspensoes: List[Tuple[date, date, str]] = []
+        for item in suspensoes or []:
+            if len(item) >= 3:
+                self.suspensoes.append((item[0], item[1], item[2]))
+            else:
+                self.suspensoes.append(
+                    (item[0], item[1], 'sem expediente'))
         self._feriados_cache: Dict[int, set] = {}
 
     # ------------------------------------------------------------------
@@ -249,10 +269,32 @@ class PrazoService:
 
     def _eh_suspensao(self, data: date) -> bool:
         """True se a data cai em um período de suspensão de prazos."""
-        for ini, fim in self.suspensoes:
+        for ini, fim, _motivo in self.suspensoes:
             if ini <= data <= fim:
                 return True
         return False
+
+    def motivo_suspensao(self, data: date) -> str:
+        """Motivo da suspensão que atinge a data (se houver)."""
+        for ini, fim, motivo in self.suspensoes:
+            if ini <= data <= fim:
+                return motivo or 'sem expediente'
+        return ''
+
+    def motivo_nao_util(self, data: date) -> str:
+        """Descreve por que a data não é útil."""
+        if data.weekday() == 5:
+            return 'sábado'
+        if data.weekday() == 6:
+            return 'domingo'
+        motivo = self.motivo_suspensao(data)
+        if motivo:
+            return motivo
+        if data in self._feriados_do_ano(data.year):
+            return 'feriado'
+        if self._eh_recesso(data):
+            return 'recesso forense'
+        return ''
 
     def _eh_recesso(self, data: date) -> bool:
         if self.recesso_inicio is None or self.recesso_fim is None:
@@ -337,11 +379,13 @@ class PrazoService:
 
         contados: List[date] = []
         excluidos: List[date] = []
+        motivos: Dict[date, str] = {}
         # Dia da intimação: por padrão não conta (começa no dia + 1).
         atual = data_inicio if incluir_dia_inicio else data_inicio + timedelta(days=1)
         if not incluir_dia_inicio:
             # Registra o dia da intimação como não contado (para o relatório).
             excluidos.append(data_inicio)
+            motivos[data_inicio] = 'dia da intimação (não conta)'
         # DJEN: ainda não pulamos o 1º dia útil após a intimação.
         pulou_primeiro_util_djen = not djen
 
@@ -358,6 +402,7 @@ class PrazoService:
             # local). Feriado, em modo 'corridos', CONTA (prazo contínuo).
             if self._eh_suspensao(atual):
                 excluidos.append(atual)
+                motivos[atual] = self.motivo_suspensao(atual)
                 atual += timedelta(days=1)
                 continue
             elegivel = (modo == 'corridos') or self.is_dia_util(atual)
@@ -366,10 +411,13 @@ class PrazoService:
                     # Pula o 1º dia útil após a intimação (DJEN).
                     pulou_primeiro_util_djen = True
                     excluidos.append(atual)
+                    motivos[atual] = (
+                        '1º dia útil após a intimação (DJEN)')
                 else:
                     contados.append(atual)
             else:
                 excluidos.append(atual)
+                motivos[atual] = self.motivo_nao_util(atual)
             atual += timedelta(days=1)
 
         ultimo = contados[-1]
@@ -380,6 +428,7 @@ class PrazoService:
             data_decurso=ultimo + timedelta(days=1),
             dias_contados=contados,
             dias_excluidos=excluidos,
+            motivos_excluidos=motivos,
             modo=modo,
             djen=djen,
         )
@@ -437,12 +486,14 @@ class PrazoService:
 
         contados: List[date] = []
         excluidos: List[date] = []
+        motivos: Dict[date, str] = {}
         atual = inicio
         while len(contados) < prazo_dias:
             if self.is_dia_util(atual):
                 contados.append(atual)
             else:
                 excluidos.append(atual)
+                motivos[atual] = self.motivo_nao_util(atual)
             atual += timedelta(days=1)
 
         ultimo = contados[-1]
@@ -457,6 +508,13 @@ class PrazoService:
         while cursor < inicio:
             if cursor not in excluidos and cursor not in contados:
                 excluidos.append(cursor)
+                if cursor == publicacao:
+                    motivos[cursor] = 'publicação (não conta)'
+                elif cursor == disponibilizacao_efetiva:
+                    motivos[cursor] = 'disponibilização (não conta)'
+                else:
+                    motivos[cursor] = (
+                        self.motivo_nao_util(cursor) or 'não contado')
             cursor += timedelta(days=1)
         excluidos = sorted(set(excluidos))
 
@@ -467,6 +525,7 @@ class PrazoService:
             data_decurso=decurso,
             dias_contados=contados,
             dias_excluidos=excluidos,
+            motivos_excluidos=motivos,
             modo='uteis',
             djen=True,
             data_disponibilizacao=data_disponibilizacao,
@@ -548,11 +607,22 @@ class PrazoService:
                         feriados_extra.setdefault(dta.year, []).append(dta)
 
         # ── Suspensões de prazo + recesso (cadastrados no banco) ──
-        suspensoes: List[Tuple[date, date]] = []
+        rotulos_suspensao = {
+            'recesso_local': 'recesso forense',
+            'ponto_facultativo': 'ponto facultativo (sem expediente)',
+            'greve': 'greve/paralisação (sem expediente)',
+            'baixa': 'semana de baixa (sem expediente)',
+            'outro': 'sem expediente',
+        }
+        suspensoes: List[Tuple[date, date, str]] = []
         recesso_do_banco = False
         q_susp = SuspensaoPrazo.objects.filter(tenant=tenant, is_active=True)
         for s in q_susp:
-            suspensoes.append((s.data_inicio, s.data_fim))
+            motivo = rotulos_suspensao.get(
+                s.tipo, 'sem expediente')
+            if s.nome:
+                motivo = f'{motivo}: {s.nome}'
+            suspensoes.append((s.data_inicio, s.data_fim, motivo))
             if s.tipo == 'recesso_local':
                 recesso_do_banco = True
 

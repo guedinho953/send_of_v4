@@ -152,7 +152,7 @@
     <h3 style="margin-top:0; color:#1e3a5f;">Dias contados</h3>
     {% for d in dias_contados_br %}<span class="dia">{{ d }}</span>{% empty %}<span style="color:#6b7280;">—</span>{% endfor %}
     <h3 style="color:#1e3a5f; margin-bottom:6px;">Dias excluídos</h3>
-    {% for d in dias_excluidos_br %}<span class="dia excluido">{{ d }}</span>{% empty %}<span style="color:#6b7280;">—</span>{% endfor %}
+    {% for d in dias_excluidos_detalhes %}<span class="dia excluido"{% if d.motivo %} title="{{ d.motivo }}"{% endif %}>{{ d.data }}{% if d.motivo %} — {{ d.motivo }}{% endif %}</span>{% empty %}<span style="color:#6b7280;">—</span>{% endfor %}
 </div>
 
 <div class="box">
