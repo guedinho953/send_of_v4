@@ -3,7 +3,7 @@
 Fase 1: prévia/leitura. A emissão da Mov848 é feita em etapa separada.
 """
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from bs4 import BeautifulSoup
 
@@ -204,11 +204,34 @@ class TransitoJulgadoService:
         except Exception:
             return set()
 
+    @staticmethod
+    def _alvos_nome(nome):
+        compacto = _nome_compacto(nome)
+        if not compacto:
+            return set()
+        alvos = {compacto}
+        partes = compacto.split()
+        if len(partes) >= 2:
+            alvos.add(partes[0] + partes[-1])
+            alvos.add(partes[0] + (partes[1] if len(partes) > 1 else ''))
+        return {a for a in alvos if len(a) >= 6}
+
+    @staticmethod
+    def _ultimo_dia_no_texto(texto):
+        achados = re.findall(
+            r'(?:[uú]ltimo dia|termo final)[^\d]{0,40}'
+            r'(\d{1,2}/\d{1,2}/\d{2,4})',
+            texto or '', re.I,
+        )
+        datas = [_data_br(a) for a in achados]
+        datas = [d for d in datas if d]
+        return max(datas) if datas else None
+
     def _intimacao_da_parte(self, movs, nome_parte, sentenca):
         if not sentenca:
             return None
-        alvo = _nome_compacto(nome_parte)
-        if not alvo:
+        alvos = self._alvos_nome(nome_parte)
+        if not alvos:
             return None
         candidatas = []
         for mov in movs:
@@ -217,7 +240,8 @@ class TransitoJulgadoService:
             up = _norm(mov['texto'])
             if not any(k in up for k in ('INTIMA', 'DISPONIBILIZ')):
                 continue
-            if alvo not in _nome_compacto(mov['texto']):
+            compacto = _nome_compacto(mov['texto'])
+            if not any(alvo in compacto for alvo in alvos):
                 continue
             data_base = _data_disponibilizacao(mov['texto']) or mov['data']
             if not data_base:
@@ -267,6 +291,30 @@ class TransitoJulgadoService:
                 }
 
         if not intima:
+            # Alguns eventos do Projudi já registram "Decorrido prazo de
+            # Advogados de X" com o último dia. Usa isso quando o DJEN
+            # não foi localizado pelo nome exato da parte.
+            alvos = self._alvos_nome(nome)
+            for mov in movs:
+                up = _norm(mov['texto'])
+                if 'DECORRIDO PRAZO' not in up:
+                    continue
+                compacto = _nome_compacto(mov['texto'])
+                if not any(alvo in compacto for alvo in alvos):
+                    continue
+                ultimo = self._ultimo_dia_no_texto(mov['texto'])
+                if not ultimo:
+                    continue
+                decurso = ultimo + timedelta(days=1)
+                info = {
+                    'evento_intimacao': mov['evento'],
+                    'ultimo_dia': ultimo,
+                    'decurso': decurso,
+                    'meio': 'decurso registrado',
+                }
+                if decurso <= date.today():
+                    return 'TRANSITADO', info
+                return 'PRAZO EM CURSO', info
             return 'INTIMAÇÃO NÃO LOCALIZADA', {}
 
         try:
