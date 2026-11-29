@@ -450,9 +450,19 @@ Este é o fluxo validado em **29/11/2026** no processo
   "prazo_intimacao": "4",
   "motivo_intimacao": "3",
   "tipo_intimacao": "geral",
-  "intimacao_individual": true
+  "intimacao_individual": true,
+  "observacao": "Intimem-se o(a)(s) executado(a)(s) na pessoa de seu advogado(a) ou, não o tendo, pessoalmente, para, querendo, no prazo de 15 (quinze) dias, apresentar(em) manifestação/impugnação/embargos à execução acerca do(a) bloqueio/indisponibilidade efetivado(a), por meio eletrônico (SISBAJUD)."
 }
 ```
+
+O campo `observacao` é o texto que vai para o campo `#observacao` do
+Projudi. Se ele não existir no passo, o executor usa o texto da
+movimentação/documento como fallback. O texto é limitado a **500
+caracteres** no formulário.
+
+> O prazo do texto (`15 (quinze) dias`) e o código
+> `"prazo_intimacao": "4"` precisam estar coerentes: `4` = 15 dias no
+> painel do Projudi.
 
 **Configurar em outro PC (RAG #37 ou pelo processo):**
 
@@ -466,14 +476,25 @@ python manage.py configurar_rag_intimacao_simples --rag-id 37
 
 python manage.py configurar_rag_intimacao_simples `
   --processo 0002522-86.2026.8.05.0191
+
+# Com observação própria (15 dias)
+python manage.py configurar_rag_intimacao_simples `
+  --rag-id 37 --prazo 4 `
+  --observacao "Intimem-se o(a)(s) executado(a)(s) ... no prazo de 15 (quinze) dias ..."
+
+# Ou, para texto longo/acentuado, salvar em um .txt e passar o arquivo
+python manage.py configurar_rag_intimacao_simples `
+  --rag-id 37 --observacao-arquivo .\observacao_intimacao.txt
 ```
 
-O comando substitui a sequência da RAG por **um passo** de intimação,
-preservando a observação/despacho atual. Ele aceita:
+O comando substitui a sequência da RAG por **um passo** de intimação.
+Sem `--observacao`/`--observacao-arquivo`, ele preserva a observação atual
+da RAG. Ele aceita:
 
 - `--polo res|autores|todos` (default `res`);
 - `--prazo 4` (15 dias), `--motivo 3`;
 - `--fluxo movimentar|analisar` (default `movimentar`);
+- `--observacao "texto"` ou `--observacao-arquivo .\arquivo.txt`;
 - `--sem-individual` (marca o polo inteiro, sem seleção individual);
 - `--dry-run`.
 

@@ -14,6 +14,7 @@ O comando substitui a sequência da RAG por UM passo de intimação. Use
 --dry-run primeiro para conferir.
 """
 import json
+from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 
@@ -40,6 +41,14 @@ class Command(BaseCommand):
         parser.add_argument('--descricao', default='Intimação')
         parser.add_argument('--tipo-intimacao', default='geral')
         parser.add_argument(
+            '--observacao', default=None,
+            help=('Texto da observação da intimação. Se omitido, preserva '
+                  'a observação atual da RAG.'))
+        parser.add_argument(
+            '--observacao-arquivo', default='',
+            help=('Arquivo .txt com a observação (melhor para textos longos '
+                  'ou com muitos acentos).'))
+        parser.add_argument(
             '--sem-individual', action='store_true',
             help='Não marcar intimacao_individual (marca o polo inteiro).')
         parser.add_argument('--dry-run', action='store_true')
@@ -57,13 +66,24 @@ class Command(BaseCommand):
         if not rag:
             raise CommandError('RAG não encontrada.')
 
-        observacao = ''
-        for passo in rag.sequencia_cumprimento or []:
-            if isinstance(passo, dict) and passo.get('observacao'):
-                observacao = str(passo['observacao'])
-                break
-        if not observacao:
-            observacao = rag.despacho_observacao or ''
+        if options['observacao_arquivo']:
+            caminho = Path(options['observacao_arquivo']).expanduser()
+            if not caminho.is_file():
+                raise CommandError(f'Arquivo não encontrado: {caminho}')
+            try:
+                observacao = caminho.read_text(encoding='utf-8')
+            except UnicodeDecodeError:
+                observacao = caminho.read_text(encoding='latin-1')
+        elif options['observacao'] is not None:
+            observacao = options['observacao']
+        else:
+            observacao = ''
+            for passo in rag.sequencia_cumprimento or []:
+                if isinstance(passo, dict) and passo.get('observacao'):
+                    observacao = str(passo['observacao'])
+                    break
+            if not observacao:
+                observacao = rag.despacho_observacao or ''
 
         passo = {
             'tipo': 'intimacao_eletronica',
