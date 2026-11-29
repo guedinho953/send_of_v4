@@ -94,6 +94,27 @@
 </div>
 {% endfor %}
 
+<div class="sentenca-box" style="margin-top:16px;">
+    <strong>Renúncia ao prazo de recurso</strong>
+    <form method="post" action="{% url 'projudi:transito_julgado' %}" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px;">
+        {% csrf_token %}
+        <input type="hidden" name="acao" value="renuncia">
+        <input type="hidden" name="processo" value="{{ resultado.processo }}">
+        <select name="parte_nome" required style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+            <option value="">Selecione a parte...</option>
+            {% for p in resultado.partes %}
+            <option value="{{ p.nome }}">{{ p.nome }}</option>
+            {% endfor %}
+        </select>
+        <input type="date" name="data" value="{{ hoje|date:'Y-m-d' }}"
+               style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+        <button type="submit" class="btn btn-outline"
+                onclick="return confirm('Registrar renúncia ao prazo de recurso para esta parte?');">
+            Registrar renúncia
+        </button>
+    </form>
+</div>
+
 <div class="actions">
     {% if not pode_todos %}
     <form method="post" action="{% url 'projudi:transito_julgado_criar' %}">

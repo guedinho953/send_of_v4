@@ -881,3 +881,27 @@ class PrazoDjenRecord(models.Model):
         if self.tempestivo is False:
             return 'INTEMPESTIVO'
         return 'SEM PROTOCOLO'
+
+
+class TransitoRenuncia(models.Model):
+    """Renúncia/dispensa manual ao prazo de recurso, por parte."""
+
+    process = models.ForeignKey(
+        'processes.Process', on_delete=models.CASCADE,
+        related_name='transito_renuncias')
+    parte_nome = models.CharField('Parte', max_length=300)
+    data = models.DateField('Data da renúncia')
+    observacao = models.TextField('Observação', blank=True)
+    user = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='transito_renuncias')
+    created_at = models.DateTimeField('Criado em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Renúncia ao prazo de recurso'
+        verbose_name_plural = 'Renúncias ao prazo de recurso'
+        ordering = ['-created_at']
+        unique_together = ('process', 'parte_nome')
+
+    def __str__(self):
+        return f'{self.parte_nome} — {self.data:%d/%m/%Y}'

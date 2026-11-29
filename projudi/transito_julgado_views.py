@@ -1,4 +1,6 @@
 """Prévia e criação da movimentação 848 — Trânsito em Julgado."""
+from datetime import datetime
+
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import redirect, render
@@ -47,6 +49,38 @@ class TransitoJulgadoView(LoginRequiredMixin, View):
         if not processo:
             messages.error(request, 'Informe o número do processo.')
             return redirect('projudi:transito_julgado')
+
+        if request.POST.get('acao') == 'renuncia':
+            parte_nome = (request.POST.get('parte_nome') or '').strip()
+            data_txt = (request.POST.get('data') or '').strip()
+            if not parte_nome:
+                messages.error(request, 'Informe a parte que renunciou.')
+                return redirect('projudi:transito_julgado')
+            try:
+                data_renuncia = (
+                    datetime.strptime(data_txt, '%Y-%m-%d').date()
+                    if data_txt else datetime.now().date())
+            except ValueError:
+                messages.error(request, 'Data da renúncia inválida.')
+                return redirect('projudi:transito_julgado')
+            from processes.models import Process
+            from .models import TransitoRenuncia
+            proc = Process.objects.filter(number__iexact=processo).first()
+            if not proc:
+                messages.error(request, 'Processo não cadastrado no sistema.')
+                return redirect('projudi:transito_julgado')
+            TransitoRenuncia.objects.update_or_create(
+                process=proc, parte_nome=parte_nome,
+                defaults={
+                    'data': data_renuncia,
+                    'user': request.user,
+                    'observacao': 'Renúncia ao prazo de recurso.',
+                },
+            )
+            messages.success(
+                request,
+                f'Renúncia ao prazo de recurso registrada para {parte_nome}.')
+
         resultado = TransitoJulgadoService(request.user).analisar(processo)
         if resultado.get('erro'):
             messages.error(request, resultado['erro'])
@@ -84,6 +118,7 @@ class TransitoJulgadoView(LoginRequiredMixin, View):
                 'partes_transitadas': [
                     p for p in partes if p['status'] in transited
                 ],
+                'hoje': datetime.now().date(),
             },
         )
 

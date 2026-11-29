@@ -115,6 +115,25 @@ class TransitoJulgadoService:
             session, recurso, partes
         ) if recurso else set()
 
+        from .models import TransitoRenuncia
+        renuncias = {
+            _nome_compacto(r.parte_nome): r
+            for r in TransitoRenuncia.objects.filter(
+                process__number__iexact=localizado['numero'])
+        }
+        # Também procura renúncia/dispensa no texto das petições juntadas
+        # depois da sentença. O formulário manual continua como fallback.
+        for nome_renuncia, evento in self._renuncias_nos_documentos(
+                movs, sentenca, partes).items():
+            renuncias.setdefault(
+                _nome_compacto(nome_renuncia),
+                type('RenunciaAuto', (), {
+                    'parte_nome': nome_renuncia,
+                    'data': None,
+                    'evento': evento,
+                })(),
+            )
+
         resultado_partes = []
         for parte in partes:
             nome = (parte.get('nome') or '').strip()
@@ -122,7 +141,8 @@ class TransitoJulgadoService:
                 continue
             intima = self._intimacao_da_parte(movs, nome, sentenca)
             status, info = self._status_parte(
-                parte, intima, recurso, recorrentes, movs, sentenca
+                parte, intima, recurso, recorrentes, movs, sentenca,
+                renuncias.get(_nome_compacto(nome)),
             )
             resultado_partes.append({
                 'nome': nome,
@@ -253,6 +273,59 @@ class TransitoJulgadoService:
         datas = [d for d in datas if d]
         return max(datas) if datas else None
 
+    def _renuncias_nos_documentos(self, movs, sentenca, partes):
+        """Varre petições juntadas depois da sentença por renúncia/dispensa.
+
+        É uma varredura limitada (até 30 documentos) para não tornar a
+        análise lenta. O formulário manual continua disponível como fallback.
+        """
+        if not sentenca:
+            return {}
+        session = self._sessao()
+        if not session:
+            return {}
+        try:
+            from projudi.certidao_sugestao import _texto_documento
+        except Exception:
+            return {}
+
+        alvos = {
+            p['nome']: self._alvos_nome(p['nome'])
+            for p in partes if p.get('nome')
+        }
+        achados = {}
+        limite = 30
+        for mov in movs:
+            if limite <= 0:
+                break
+            if int(mov['evento']) < int(sentenca['evento']):
+                continue
+            up = _norm(mov['texto'])
+            if not any(k in up for k in (
+                    'PETICAO', 'JUNTADA', 'RENUNCIA', 'DISPENSA')):
+                continue
+            for link in (mov.get('links') or [])[:3]:
+                if limite <= 0:
+                    break
+                if link.startswith('/'):
+                    link = 'https://projudi.tjba.jus.br' + link
+                limite -= 1
+                try:
+                    texto = _texto_documento(session, link)
+                except Exception:
+                    continue
+                if not texto:
+                    continue
+                norm = _norm(texto)
+                if not (('RENUNCIA' in norm or 'DISPENSA' in norm)
+                        and 'RECURSO' in norm):
+                    continue
+                compacto = _nome_compacto(texto)
+                for nome, nomes in alvos.items():
+                    if any(alvo in compacto for alvo in nomes):
+                        achados[nome] = mov['evento']
+        return achados
+
     def _intimacao_da_parte(self, movs, nome_parte, sentenca):
         if not sentenca:
             return None
@@ -304,8 +377,26 @@ class TransitoJulgadoService:
         return lista[0]
 
     def _status_parte(self, parte, intima, recurso, recorrentes, movs,
-                      sentenca=None):
+                      sentenca=None, renuncia=None):
         nome = parte.get('nome') or ''
+        if renuncia:
+            data_ren = getattr(renuncia, 'data', None)
+            evento_ren = getattr(renuncia, 'evento', None)
+            if data_ren:
+                explicacao = (
+                    'Renúncia/dispensa ao prazo de recurso registrada '
+                    f'manualmente em {data_ren:%d/%m/%Y}.')
+                evento_info = 'manual'
+            else:
+                explicacao = (
+                    'Renúncia/dispensa ao prazo de recurso identificada '
+                    f'na petição do evento {evento_ren or "?"}.')
+                evento_info = evento_ren or 'petição'
+            return 'RENÚNCIA/DISPENSA', {
+                'evento_renuncia': evento_info,
+                'data_renuncia': data_ren,
+                'explicacao': explicacao,
+            }
         if nome in recorrentes:
             return 'RECURSO PENDENTE', {
                 'evento_recurso': recurso['evento'] if recurso else '',
