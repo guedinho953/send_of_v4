@@ -347,9 +347,24 @@ class TransitoJulgadoService:
                     info = {
                         'evento_intimacao': sentenca['evento'],
                         'data_intimacao': publicacao,
+                        'data_publicacao': publicacao,
+                        'data_inicio_contagem': getattr(
+                            prazo, 'data_inicio', None),
                         'ultimo_dia': prazo.ultimo_dia,
                         'decurso': prazo.data_decurso,
                         'meio': 'publicação da sentença no Projudi',
+                        'explicacao': (
+                            f"Réu revel sem advogado. Sentença no evento "
+                            f"{sentenca['evento']} em "
+                            f"{sentenca['data']:%d/%m/%Y}; publicação no "
+                            f"Projudi em {publicacao:%d/%m/%Y} (primeiro dia "
+                            f"útil); início "
+                            f"{(getattr(prazo, 'data_inicio', None) or publicacao):%d/%m/%Y}; "
+                            f"10 dias úteis; último dia "
+                            f"{prazo.ultimo_dia:%d/%m/%Y}; trânsito "
+                            f"{prazo.data_decurso:%d/%m/%Y} "
+                            f"(art. 436 do CPC)."
+                        ),
                     }
                     if prazo.data_decurso <= date.today():
                         return 'TRANSITADO', info
@@ -377,11 +392,20 @@ class TransitoJulgadoService:
                     'ultimo_dia': ultimo,
                     'decurso': decurso,
                     'meio': 'decurso registrado',
+                    'explicacao': (
+                        f"Evento {mov['evento']} registra o prazo decorrido; "
+                        f"último dia {ultimo:%d/%m/%Y}; trânsito "
+                        f"{decurso:%d/%m/%Y} (art. 436 do CPC)."
+                    ),
                 }
                 if decurso <= date.today():
                     return 'TRANSITADO', info
                 return 'PRAZO EM CURSO', info
-            return 'INTIMAÇÃO NÃO LOCALIZADA', {}
+            return 'INTIMAÇÃO NÃO LOCALIZADA', {
+                'explicacao': (
+                    'Não foi localizada a intimação da sentença para esta '
+                    'parte, nem evento de prazo decorrido.'),
+            }
 
         try:
             prazo = self.cumprimento.contar_prazo_por_fluxo(
@@ -391,12 +415,36 @@ class TransitoJulgadoService:
         except Exception as exc:
             return 'ERRO NO PRAZO', {'observacao': str(exc)}
 
+        publicacao = getattr(prazo, 'data_publicacao', None)
+        inicio = getattr(prazo, 'data_inicio_contagem', None)
+        if intima['meio'] == 'eletronico':
+            explicacao = (
+                f"Sentença no evento {sentenca['evento']} em "
+                f"{sentenca['data']:%d/%m/%Y}. DJEN: disponibilização "
+                f"{intima['data']:%d/%m/%Y}"
+                + (f", publicação {publicacao:%d/%m/%Y}"
+                   if publicacao else '')
+                + (f", início {inicio:%d/%m/%Y}" if inicio else '')
+                + f"; 10 dias úteis; último dia "
+                f"{prazo.ultimo_dia:%d/%m/%Y}; trânsito "
+                f"{prazo.data_decurso:%d/%m/%Y} (art. 436 do CPC)."
+            )
+        else:
+            explicacao = (
+                f"Intimação pelo meio {intima['meio']}; início "
+                f"{intima['data']:%d/%m/%Y}; 10 dias úteis; último dia "
+                f"{prazo.ultimo_dia:%d/%m/%Y}; trânsito "
+                f"{prazo.data_decurso:%d/%m/%Y} (art. 436 do CPC)."
+            )
         info = {
             'evento_intimacao': intima['evento'],
             'data_intimacao': intima['data'],
+            'data_publicacao': publicacao,
+            'data_inicio_contagem': inicio,
             'ultimo_dia': prazo.ultimo_dia,
             'decurso': prazo.data_decurso,
             'meio': intima['meio'],
+            'explicacao': explicacao,
         }
         if prazo.data_decurso <= date.today():
             return 'TRANSITADO', info

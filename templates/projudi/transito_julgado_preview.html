@@ -83,6 +83,11 @@
                 {% if p.ultimo_dia %}| Último dia: {{ p.ultimo_dia|date:"d/m/Y" }}{% endif %}
                 {% if p.decurso %}| Decurso: {{ p.decurso|date:"d/m/Y" }}{% endif %}
             </div>
+            {% if p.explicacao %}
+            <div class="party-meta" style="margin-top:3px;">
+                <strong>Como foi calculado:</strong> {{ p.explicacao }}
+            </div>
+            {% endif %}
             {% if p.observacao %}
             <div class="party-meta">{{ p.observacao|truncatechars:200 }}</div>
             {% endif %}
