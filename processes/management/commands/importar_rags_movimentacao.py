@@ -5,10 +5,12 @@ Uso no PC que tem o banco do master:
     python manage.py importar_rags_movimentacao \
         --sqlite C:\\caminho\\db.sqlite3 --tenant-id 1 --dry-run
 
-Depois, sem --dry-run, para gravar:
+Ou usando o JSON exportado no outro PC:
 
     python manage.py importar_rags_movimentacao \
-        --sqlite C:\\caminho\\db.sqlite3 --tenant-id 1
+        --json rags_movimentacao.json --tenant-id 1 --dry-run
+
+Depois, sem --dry-run, para gravar.
 
 Filtro aplicado:
 - a RAG precisa ter sequência de cumprimento;
@@ -143,8 +145,11 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument(
-            '--sqlite', required=True,
+            '--sqlite',
             help='Caminho do db.sqlite3 do master.')
+        parser.add_argument(
+            '--json', dest='json_path',
+            help='JSON gerado por exportar_rags_movimentacao_json.py.')
         parser.add_argument(
             '--tenant-id', type=int, default=None,
             help='ID do tenant local. Default: primeiro tenant cadastrado.')
@@ -166,25 +171,62 @@ class Command(BaseCommand):
             help='Quantas RAGs mostrar no resumo (default 20).')
 
     def handle(self, *args, **options):
-        caminho = Path(options['sqlite']).expanduser()
-        if not caminho.is_file():
-            raise CommandError(f'Banco não encontrado: {caminho}')
+        origem_sqlite = options.get('sqlite')
+        origem_json = options.get('json_path')
+        if not origem_sqlite and not origem_json:
+            raise CommandError(
+                'Informe --sqlite (banco do master) ou --json '
+                '(exportação do master).')
+        if origem_sqlite and origem_json:
+            raise CommandError(
+                'Use apenas um: --sqlite ou --json.')
 
         tenant = self._tenant(options.get('tenant_id'))
-        conn = sqlite3.connect(f'file:{caminho.as_posix()}?mode=ro', uri=True)
-        conn.row_factory = sqlite3.Row
-        try:
-            cols = {
-                row['name'] for row in conn.execute(
-                    'PRAGMA table_info(processes_ragexample)')
-            }
-            if not cols:
-                raise CommandError(
-                    'A tabela processes_ragexample não existe nesse banco.')
-            rows = list(conn.execute(
-                'SELECT * FROM processes_ragexample ORDER BY id'))
-        finally:
-            conn.close()
+        caminho = None
+        if origem_json:
+            caminho_json = Path(origem_json).expanduser()
+            if not caminho_json.is_file():
+                raise CommandError(f'JSON não encontrado: {caminho_json}')
+            try:
+                payload = json.loads(
+                    caminho_json.read_text(encoding='utf-8'))
+            except Exception as exc:
+                raise CommandError(f'JSON inválido: {exc}')
+            itens = (
+                payload.get('rags')
+                if isinstance(payload, dict) else payload
+            ) or []
+            rows = []
+            for item in itens:
+                dados = dict(item.get('rag') or item)
+                proc = dict(item.get('process') or {})
+                proc['partes'] = (
+                    item.get('parties')
+                    or proc.get('partes')
+                    or []
+                )
+                dados['_proc_info'] = proc
+                rows.append(dados)
+        else:
+            caminho = Path(origem_sqlite).expanduser()
+            if not caminho.is_file():
+                raise CommandError(f'Banco não encontrado: {caminho}')
+            conn = sqlite3.connect(
+                f'file:{caminho.as_posix()}?mode=ro', uri=True)
+            conn.row_factory = sqlite3.Row
+            try:
+                cols = {
+                    row['name'] for row in conn.execute(
+                        'PRAGMA table_info(processes_ragexample)')
+                }
+                if not cols:
+                    raise CommandError(
+                        'A tabela processes_ragexample não existe nesse '
+                        'banco.')
+                rows = list(conn.execute(
+                    'SELECT * FROM processes_ragexample ORDER BY id'))
+            finally:
+                conn.close()
 
         if options.get('limite'):
             rows = rows[:options['limite']]
@@ -212,8 +254,10 @@ class Command(BaseCommand):
                     ignoradas += 1
                     continue
 
-                proc_info = self._processo_master(
-                    caminho, dados.get('process_id'))
+                proc_info = dados.get('_proc_info')
+                if not proc_info and caminho:
+                    proc_info = self._processo_master(
+                        caminho, dados.get('process_id'))
                 if not proc_info:
                     ignoradas += 1
                     continue

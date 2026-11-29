@@ -289,18 +289,39 @@ As RAGs de movimentação simples executam apenas passos `movimentacao`
 (581/11383) ou `localizar` (altera o localizador do processo), sem
 certidão, mandado, ofício, solicitação/expedição ou AR.
 
-### Importar do banco do master
+### Exportar do PC do master para JSON
+
+No PC onde está o banco do master, rodar (não precisa de Django):
+
+```powershell
+python exportar_rags_movimentacao_json.py `
+  --sqlite "C:\caminho\do\master\db.sqlite3" `
+  --output rags_movimentacao.json
+```
+
+O JSON leva os despachos, textos de matching, documentos, partes e a
+`sequencia_cumprimento` intacta. Copiar o `rags_movimentacao.json` para
+este PC.
+
+### Importar o JSON
 
 ```powershell
 # Simulação (não grava)
 python manage.py importar_rags_movimentacao `
-  --sqlite "C:\caminho\do\master\db.sqlite3" `
-  --tenant-id 1 --dry-run
+  --json rags_movimentacao.json --tenant-id 1 --dry-run
 
 # Importação real
 python manage.py importar_rags_movimentacao `
+  --json rags_movimentacao.json --tenant-id 1 `
+  --incluir-intimacao-eletronica
+```
+
+### Importar direto do SQLite (se o banco estiver acessível)
+
+```powershell
+python manage.py importar_rags_movimentacao `
   --sqlite "C:\caminho\do\master\db.sqlite3" `
-  --tenant-id 1
+  --tenant-id 1 --dry-run
 ```
 
 O comando lê `processes_ragexample` e `processes_process` do SQLite do
