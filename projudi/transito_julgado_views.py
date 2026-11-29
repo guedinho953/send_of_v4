@@ -86,6 +86,50 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
         partes = resultado['partes']
         transited = {'TRANSITADO', 'RENÚNCIA/DISPENSA'}
 
+        if escopo == 'previsao_geral':
+            pendentes = [
+                p for p in partes
+                if p['status'] not in transited
+            ]
+            datas = [
+                p.get('decurso') for p in pendentes
+                if p.get('decurso')
+            ]
+            if not datas:
+                messages.error(
+                    request,
+                    'Não há data de decurso suficiente para prever o '
+                    'trânsito geral. Confira as intimações das partes.')
+                return redirect('projudi:transito_julgado')
+            previsao = max(datas)
+            nomes_pendentes = ', '.join(
+                f"{p['nome']} ({p['status']})" for p in pendentes)
+            observacao = (
+                'Certifico que o trânsito em julgado geral ocorrerá em '
+                f'{previsao.strftime("%d/%m/%Y")}, após o decurso do prazo '
+                'da última parte intimada.'
+            )
+            if nomes_pendentes:
+                observacao += f' Partes pendentes: {nomes_pendentes}.'
+            record = MovimentacaoService(request.user).importar(
+                processo_numero=resultado['processo'],
+                act_verb='certifique-se',
+                observacao=observacao,
+                categoria='registro',
+                origem='movimentacao',
+                processo_cnj=resultado['processo'],
+                parte_papel='todos',
+                url_processo=resultado['url'],
+                codigo_movimentacao='11383',
+                descricao_movimentacao='Trânsito em Julgado',
+            )
+            messages.success(
+                request,
+                '✅ Observação de previsão do trânsito geral criada na '
+                f'fila (movimentação #{record.id}).',
+            )
+            return redirect('projudi:movimentacao_detail', pk=record.id)
+
         if escopo == 'todos':
             if resultado['status_geral'] != 'TRANSITADO':
                 messages.error(

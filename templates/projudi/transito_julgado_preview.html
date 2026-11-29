@@ -95,6 +95,18 @@
 {% endfor %}
 
 <div class="actions">
+    {% if not pode_todos %}
+    <form method="post" action="{% url 'projudi:transito_julgado_criar' %}">
+        {% csrf_token %}
+        <input type="hidden" name="processo" value="{{ resultado.processo }}">
+        <input type="hidden" name="escopo" value="previsao_geral">
+        <button type="submit" class="btn" style="background:#d97706; color:white;"
+                onclick="return confirm('Criar observação com a previsão do trânsito em julgado geral?');">
+            📝 Observação — previsão do trânsito geral
+        </button>
+    </form>
+    {% endif %}
+
     <form method="post" action="{% url 'projudi:transito_julgado_criar' %}">
         {% csrf_token %}
         <input type="hidden" name="processo" value="{{ resultado.processo }}">

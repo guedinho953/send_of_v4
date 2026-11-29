@@ -10,7 +10,9 @@ from bs4 import BeautifulSoup
 from base.utils import normalize_process_number
 from projudiProcessNavigator import ProcessoParser
 from .cumprimento_service import CumprimentoService
-from .intimacao_service import _norm, _nome_compacto
+from .intimacao_service import (
+    carregar_movimentacoes, _norm, _nome_compacto, _texto_mov,
+)
 from .processo_lookup import localizar_processo
 from .services import ProjudiService
 
@@ -86,7 +88,26 @@ class TransitoJulgadoService:
             )[0].strip()
             parte['nome'] = nome
 
-        movs = self._movimentacoes(soup)
+        # Usa a leitura rica de movimentações: data_djen, categoria e
+        # destinatário são essenciais para separar a sentença da intimação.
+        movs_ricas = carregar_movimentacoes(self.user, localizado['url'])
+        movs = []
+        for mov in movs_ricas:
+            movs.append({
+                'evento': str(mov.get('evento') or ''),
+                'texto': _texto_mov(mov),
+                'data': (
+                    mov.get('data_djen') or mov.get('data_obj')),
+                'data_djen': mov.get('data_djen'),
+                'categoria': (mov.get('categoria') or '').lower(),
+                'destinatario': mov.get('destinatario') or '',
+                'links': [
+                    d.get('url') for d in (mov.get('documentos') or [])
+                    if d.get('url')
+                ],
+            })
+        movs = [m for m in movs if m['evento'].isdigit()]
+        movs.sort(key=lambda m: int(m['evento']))
 
         sentenca = self._sentenca(movs)
         recurso = self._recurso(movs, sentenca)
@@ -101,7 +122,7 @@ class TransitoJulgadoService:
                 continue
             intima = self._intimacao_da_parte(movs, nome, sentenca)
             status, info = self._status_parte(
-                parte, intima, recurso, recorrentes, movs
+                parte, intima, recurso, recorrentes, movs, sentenca
             )
             resultado_partes.append({
                 'nome': nome,
@@ -157,15 +178,20 @@ class TransitoJulgadoService:
         return movs
 
     def _sentenca(self, movs):
-        candidatas = [
-            mov for mov in movs
-            if any(k in _norm(mov['texto']) for k in (
-                'JULGADA', 'SENTENCA', 'HOMOLOG', 'ACORDAO',
-            ))
-            and not any(k in _norm(mov['texto']) for k in (
-                'INTIMA', 'DISPONIBILIZ',
-            ))
-        ]
+        candidatas = []
+        for mov in movs:
+            up = _norm(mov['texto'])
+            if mov.get('categoria') == 'sentenca':
+                candidatas.append(mov)
+                continue
+            if not any(k in up for k in (
+                    'JULGADA', 'SENTENCA', 'HOMOLOG', 'ACORDAO')):
+                continue
+            if any(k in up for k in (
+                    'DECORRIDO PRAZO', 'INTIMA', 'DISPONIBILIZ',
+                    'JUNTADA', 'ATO ORDINATORIO')):
+                continue
+            candidatas.append(mov)
         return candidatas[-1] if candidatas else None
 
     def _recurso(self, movs, sentenca):
@@ -240,16 +266,23 @@ class TransitoJulgadoService:
             up = _norm(mov['texto'])
             if not any(k in up for k in ('INTIMA', 'DISPONIBILIZ')):
                 continue
-            compacto = _nome_compacto(mov['texto'])
+            compacto = _nome_compacto(
+                f"{mov['texto']} {mov.get('destinatario') or ''}")
             if not any(alvo in compacto for alvo in alvos):
                 continue
-            data_base = _data_disponibilizacao(mov['texto']) or mov['data']
+            data_base = (
+                mov.get('data_djen')
+                or _data_disponibilizacao(mov['texto'])
+                or mov['data'])
             if not data_base:
                 continue
             if 'AGUARDANDO DISPONIBILIZACAO' in up:
                 # "Juntada de intimação aguardando DJEN" ≠ publicação no DJEN.
                 meio = 'intimacao'
-            elif 'DISPONIBILIZACAO NO DIARIO' in up or 'DJEN' in up:
+            elif (mov.get('data_djen')
+                    or mov.get('categoria') == 'disponibilizado no djen'
+                    or 'DISPONIBILIZACAO NO DIARIO' in up
+                    or 'DJEN' in up):
                 meio = 'eletronico'
             else:
                 meio = 'intimacao'
@@ -270,7 +303,8 @@ class TransitoJulgadoService:
         lista.sort(key=lambda c: c['data'])
         return lista[0]
 
-    def _status_parte(self, parte, intima, recurso, recorrentes, movs):
+    def _status_parte(self, parte, intima, recurso, recorrentes, movs,
+                      sentenca=None):
         nome = parte.get('nome') or ''
         if nome in recorrentes:
             return 'RECURSO PENDENTE', {
@@ -291,6 +325,27 @@ class TransitoJulgadoService:
                 }
 
         if not intima:
+            # Réu revel sem advogado: conta da publicação da sentença
+            # registrada no Projudi, não do DJEN.
+            if 'REVEL' in _norm(nome) and sentenca and sentenca.get('data'):
+                try:
+                    prazo = self.cumprimento.calcular_prazo(
+                        sentenca['data'], 10, incluir_dia_inicio=False,
+                        modo='uteis', tenant=getattr(self.user, 'tenant', None),
+                    )
+                    info = {
+                        'evento_intimacao': sentenca['evento'],
+                        'data_intimacao': sentenca['data'],
+                        'ultimo_dia': prazo.ultimo_dia,
+                        'decurso': prazo.data_decurso,
+                        'meio': 'publicação da sentença no Projudi',
+                    }
+                    if prazo.data_decurso <= date.today():
+                        return 'TRANSITADO', info
+                    return 'PRAZO EM CURSO', info
+                except Exception:
+                    pass
+
             # Alguns eventos do Projudi já registram "Decorrido prazo de
             # Advogados de X" com o último dia. Usa isso quando o DJEN
             # não foi localizado pelo nome exato da parte.
