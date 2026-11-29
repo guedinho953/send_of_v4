@@ -516,6 +516,13 @@ async function carregarSugestao(el, ragId) {
                         '📄 RAG #' + dados.rag_id + ' — ' +
                         (dados.tipo_label || 'certidão')
                     );
+                } else {
+                    sugestao.textContent = (
+                        '⚠️ ' + (dados.mensagem ||
+                                  'Nenhuma RAG encontrada para esta '
+                                  + 'movimentação.')
+                    );
+                    sugestao.style.color = '#92400e';
                 }
             }
             const execRag = linha.querySelector('.form-exec-rag');
