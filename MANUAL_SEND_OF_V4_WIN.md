@@ -708,6 +708,8 @@ git push origin feature/fila-peticoes-acoes
 
 | Commit | Assunto |
 | --- | --- |
+| `741b2e1` | Adiciona RAG de contadoria (11383) e pagina toda a fila de movimentações |
+| `63b07cf` | Permite observação e prazo 15 dias na RAG de intimação |
 | `0ad3622` | Usa fluxo de intimação do inominado (581 + Intimação + individual) em movimentação simples |
 | `74676c8` | Mostra mensagem de sessão e atalho para RAG na fila |
 | `93cced7` | Primeira adaptação da movimentação simples para intimação com codAnalise |
