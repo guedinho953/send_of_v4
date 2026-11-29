@@ -309,6 +309,10 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
                         record,
                         intimar=(
                             request.POST.get('intimar') == 'on'),
+                        partes_intimar=[
+                            p['nome'] for p in partes
+                            if p.get('eletronico')
+                        ],
                         polo_intimacao=(
                             request.POST.get('polo_intimacao')
                             or 'todos'),

@@ -631,7 +631,8 @@ class MovimentacaoService:
                            intimar: bool = False,
                            polo_intimacao: str = 'todos',
                            prazo_intimacao: str = '3',
-                           motivo_intimacao: str = '3') -> bool:
+                           motivo_intimacao: str = '3',
+                           partes_intimar=None) -> bool:
         """Executa movimentação via Playwright headless + submit via JavaScript.
 
         Args:
@@ -1498,6 +1499,42 @@ class MovimentacaoService:
                             print('   ✅ Painel intimação: Rés')
                     except Exception as e:
                         print(f'   ⚠️ Painel intimação: {e}')
+
+                    # Ajuste individual: o painel marca por polo; aqui
+                    # desmarca os não eletrônicos e mantém só as partes
+                    # informadas pelo chamador.
+                    if partes_intimar is not None:
+                        try:
+                            page.evaluate(
+                                """(nomes) => {
+                                    var alvos = nomes.map(
+                                        n => n.toUpperCase());
+                                    var caixas = document.querySelectorAll(
+                                        'input[name="partesAutora"],'
+                                        + 'input[name="partesRe"]');
+                                    caixas.forEach(function (cb) {
+                                        var tr = cb.closest('tr');
+                                        var txt = (tr ? tr.innerText : '')
+                                            .toUpperCase();
+                                        var marcar = alvos.some(
+                                            n => n && txt.indexOf(n) >= 0);
+                                        cb.disabled = false;
+                                        cb.checked = marcar;
+                                    });
+                                    var todas = document.querySelectorAll(
+                                        'input[name="Autoras"],'
+                                        + 'input[name="Res"]');
+                                    todas.forEach(function (cb) {
+                                        cb.checked = false;
+                                    });
+                                }""",
+                                [str(n) for n in partes_intimar if n],
+                            )
+                            print(
+                                '   ✅ Intimação individual: '
+                                f'{len(partes_intimar)} parte(s)')
+                        except Exception as e:
+                            print(f'   ⚠️ Intimação individual: {e}')
 
                 # Conclusão (11383): expandir painel, marcar o tipo e o juiz.
                 # Sem isso o formulário envia a conclusão sem tipo/juiz.

@@ -535,6 +535,7 @@ class TransitoJulgadoService:
             'ultimo_dia': prazo.ultimo_dia,
             'decurso': prazo.data_decurso,
             'meio': intima['meio'],
+            'eletronico': intima['meio'] == 'eletronico',
             'explicacao': explicacao,
         }
         if prazo.data_decurso <= date.today():
