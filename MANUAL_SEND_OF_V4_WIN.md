@@ -291,13 +291,29 @@ certidão, mandado, ofício, solicitação/expedição ou AR.
 
 ### Exportar do PC do master para JSON
 
-No PC onde está o banco do master, rodar (não precisa de Django):
+Se o master tiver **SQLite**, rodar (não precisa de Django):
 
 ```powershell
 python exportar_rags_movimentacao_json.py `
   --sqlite "C:\caminho\do\master\db.sqlite3" `
   --output rags_movimentacao.json
 ```
+
+Se o master tiver só **dump PostgreSQL** (`.sql.gz`):
+
+```powershell
+python exportar_rags_movimentacao_dump.py `
+  --dump "F:\Ivan Guedes\send_of_v4_backup_2026-08-21\backups\sendof_20260821_194802.sql.gz" `
+  --output rags_movimentacao_simples.json
+```
+
+O exportador de dump extrai somente sequências de movimentação/localizador
+(sem certidão, mandado, ofício, intimação ou AR, por padrão).
+
+No backup `sendof_20260821_194802.sql.gz` foram encontradas **108 RAGs**;
+destas, **9** são de movimentação/localizador simples e já foram importadas
+para o banco local. As demais envolvem intimação, mandado, ofício, certidão,
+solicitação de expedição ou sequência vazia.
 
 O JSON leva os despachos, textos de matching, documentos, partes e a
 `sequencia_cumprimento` intacta. Copiar o `rags_movimentacao.json` para
