@@ -129,7 +129,8 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
         ]
         context['assinante_padrao'] = ASSINANTE_PADRAO
         context['cargos'] = CARGOS
-        context['rags_movimentacao'] = rags_movimentacao_simples()[:50]
+        context['rags_movimentacao'] = rags_movimentacao_simples(
+            incluir_intimacao=True)[:50]
         context['session_active'] = ProjudiSession.objects.filter(
             user=self.request.user, 
             status='active'

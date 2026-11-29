@@ -285,9 +285,14 @@ diretamente.
 
 ## 7.1 RAGs de movimentação simples
 
-As RAGs de movimentação simples executam apenas passos `movimentacao`
-(581/11383) ou `localizar` (altera o localizador do processo), sem
-certidão, mandado, ofício, solicitação/expedição ou AR.
+As RAGs de movimentação simples executam passos `movimentacao`
+(581/11383), `localizar` (altera o localizador do processo) e, quando
+necessário, `intimacao_eletronica` sem AR/mandado/ofício/certidão.
+
+Para a intimação eletrônica funcionar pela fila, a RAG precisa do passo
+`intimacao_eletronica` e a execução precisa receber o link
+`MovimentarAnalise?codAnalise=...` da movimentação. O código usa esse
+link para abrir o fluxo de análise e concluir a intimação.
 
 ### Exportar do PC do master para JSON
 

@@ -1,4 +1,4 @@
-"""Sugestão de certidão para uma movimentação, a partir da RAG.
+﻿"""Sugestão de certidão para uma movimentação, a partir da RAG.
 
 A fila de movimentações baixa o documento do despacho, procura o exemplo RAG
 mais próximo e devolve o tipo de certidão configurado no campo
@@ -237,7 +237,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
             continue
         # RAG de certidão OU RAG de movimentação simples (sem certidão).
         if (not candidata.tipo_certidao
-                and not rag_movimentacao_simples(candidata)):
+                and not rag_movimentacao_simples(candidata, incluir_intimacao=True)):
             continue
         todas.append((similar, candidata))
         minima = candidata.similaridade_minima or 40
@@ -274,7 +274,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
             pk=rag_id, active=True).first()
         if forcada and (
                 forcada.tipo_certidao
-                or rag_movimentacao_simples(forcada)):
+                or rag_movimentacao_simples(forcada, incluir_intimacao=True)):
             rag = forcada
             tipo = forcada.tipo_certidao
             origem = 'rag'
@@ -295,7 +295,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
     )
     alternativas = []
     for similar, candidata in todas[:3]:
-        if rag_movimentacao_simples(candidata):
+        if rag_movimentacao_simples(candidata, incluir_intimacao=True):
             label_alt = 'Movimentação simples'
         else:
             label_alt = next(
@@ -310,7 +310,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
                 similar.get('jaccard', 0) * 100),
         })
 
-    rag_mov = bool(rag and rag_movimentacao_simples(rag))
+    rag_mov = bool(rag and rag_movimentacao_simples(rag, incluir_intimacao=True))
     if not tipo and not rag_mov:
         tipo = _tipo_por_texto(texto)
         if tipo:
@@ -415,3 +415,4 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
             reverse('projudi:transito_julgado')
             + '?' + urlencode({'processo': processo}))
     return resultado
+

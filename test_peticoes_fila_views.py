@@ -378,6 +378,14 @@ class PeticaoFilaViewsTest(TestCase):
         self.assertFalse(sequencia_movimentacao_simples([{
             'tipo': 'movimentacao', 'fallback_ar': True,
         }]))
+        intima = [{
+            'tipo': 'intimacao_eletronica',
+            'polo': 'res',
+            'codigo_mov': '581',
+        }]
+        self.assertFalse(sequencia_movimentacao_simples(intima))
+        self.assertTrue(sequencia_movimentacao_simples(
+            intima, incluir_intimacao=True))
 
     def test_intimacao_eletronica_avalia_polo_destinatario(self):
         from processes.management.commands.importar_rags_movimentacao import (
@@ -695,3 +703,34 @@ class ExecutarRagMovimentacaoTest(TestCase):
         executar.assert_called_once()
         self.assertEqual(
             executar.call_args.args[0], self.rag.sequencia_cumprimento)
+
+    @patch('expedir_rapido._executar_sequencia_rapido')
+    @patch('projudi.services.ProjudiService._get_session_from_cookies',
+           return_value=(object(), {}))
+    def test_executa_intimacao_com_movimentar(self, _sessao, executar):
+        executar.return_value = {'intimacao_falhou': False}
+        self.rag.sequencia_cumprimento = [{
+            'tipo': 'intimacao_eletronica',
+            'polo': 'res',
+            'codigo_mov': '581',
+            'prazo_intimacao': '4',
+            'motivo_intimacao': '3',
+        }]
+        self.rag.save(update_fields=['sequencia_cumprimento'])
+        resposta = self.client.post(
+            reverse('projudi:executar_rag_movimentacao'),
+            {
+                'rag_id': str(self.rag.id),
+                'processo': self.processo.number,
+                'link_processo': 'https://projudi/processo',
+                'movimentar': (
+                    'https://projudi/MovimentarAnalise?codAnalise=999'),
+                'texto_movimentacao': 'Intime-se o executado.',
+            },
+        )
+        self.assertEqual(resposta.status_code, 302)
+        executar.assert_called_once()
+        mov = executar.call_args.args[1]
+        self.assertEqual(
+            mov['movimentar'],
+            'https://projudi/MovimentarAnalise?codAnalise=999')

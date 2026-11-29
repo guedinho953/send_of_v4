@@ -605,6 +605,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
     from types import SimpleNamespace
 
     print(f'   📋 Sequência de {len(sequencia)} passo(s):')
+    intimacao_falhou = False
 
     # Contexto de prazo calculado no passo 'movimentacao' (certidão de prazo),
     # compartilhado para preencher placeholders de passos seguintes.
@@ -1023,6 +1024,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                             print('   ⚠️ Fluxo \'analisar\' sem codAnalise e sem '
                                   '\'fluxo_fallback\' no JSON — pulando a intimação '
                                   '(não há análise pendente p/ este processo).')
+                            intimacao_falhou = True
                             continue
 
                 # Número Projudi INTERNO do processo (link_processo) — as páginas
@@ -1077,6 +1079,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     print('   ✅ Intimação eletrônica concluída')
                 else:
                     print('   ⚠️ Intimação eletrônica pode ter falhado')
+                    intimacao_falhou = True
 
             elif tipo == 'intimacao_completa':
                 """UMA movimentação: intimação eletrônica (+AR assinado) +
@@ -1115,6 +1118,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                             print('   ⚠️ Fluxo \'analisar\' sem codAnalise e sem '
                                   '\'fluxo_fallback\' no JSON — pulando a intimação '
                                   '(não há análise pendente p/ este processo).')
+                            intimacao_falhou = True
                             continue
 
                 proc_projudi = None
@@ -1176,6 +1180,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     print('   ✅ Intimação completa concluída (intimação + MP + ofício)')
                 else:
                     print('   ⚠️ Intimação completa pode ter falhado')
+                    intimacao_falhou = True
 
             elif tipo == 'intimacao_correio':
                 """Intimação PELOS CORREIOS (AR digital) — quando o FluxoDecisor
@@ -1479,6 +1484,8 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
         except Exception as e:
             print(f'erro: {e}')
             import traceback; traceback.print_exc()
+
+    return {'intimacao_falhou': intimacao_falhou}
 
 
 def _criar_processo(session, mov, proc_num, user):

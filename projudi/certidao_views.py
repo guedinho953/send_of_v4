@@ -197,6 +197,8 @@ class ExecutarRagMovimentacaoView(LoginRequiredMixin, View):
         processo = (request.POST.get('processo') or '').strip()
         link_processo = (
             request.POST.get('link_processo') or '').strip()
+        link_movimentar = (
+            request.POST.get('movimentar') or '').strip()
         texto = (request.POST.get('texto_movimentacao') or '').strip()
         voltar = HttpResponseRedirect(reverse('projudi:movimentacoes'))
         if not rag_id.isdigit() or not processo:
@@ -216,12 +218,14 @@ class ExecutarRagMovimentacaoView(LoginRequiredMixin, View):
                 f'RAG #{rag.id} está inativa. Ative-a no admin antes de '
                 'executar.')
             return voltar
-        if not rag_movimentacao_simples(rag):
+        if not rag_movimentacao_simples(
+                rag, incluir_intimacao=True):
             messages.error(
                 request,
                 f'RAG #{rag.id} não é de movimentação simples. Confira: '
                 'tipo de certidão deve estar vazio e a sequência deve '
-                'usar apenas "movimentacao" ou "localizar".')
+                'usar apenas "movimentacao", "localizar" ou '
+                '"intimacao_eletronica" sem AR/mandado/ofício.')
             return voltar
         sessao = ProjudiService(
             request.user)._get_session_from_cookies()
@@ -234,9 +238,11 @@ class ExecutarRagMovimentacaoView(LoginRequiredMixin, View):
 
             mov = {
                 'processo': processo,
-                'link_processo': link_processo or rag.process.projudi_url,
+                'link_processo': (
+                    link_processo or rag.process.projudi_url),
+                'movimentar': link_movimentar,
             }
-            _executar_sequencia_rapido(
+            resultado = _executar_sequencia_rapido(
                 rag.sequencia_cumprimento,
                 mov,
                 processo,
@@ -246,11 +252,18 @@ class ExecutarRagMovimentacaoView(LoginRequiredMixin, View):
                 request.user,
                 rag,
             )
-            messages.success(
-                request,
-                f'✅ RAG de movimentação #{rag.id} executada para '
-                f'{processo}. Confira os logs e o Projudi.',
-            )
+            if resultado and resultado.get('intimacao_falhou'):
+                messages.warning(
+                    request,
+                    f'⚠️ A RAG #{rag.id} foi processada, mas a intimação '
+                    'eletrônica NÃO foi confirmada. Confira os logs e o '
+                    'Projudi antes de repetir.')
+            else:
+                messages.success(
+                    request,
+                    f'✅ RAG de movimentação #{rag.id} executada para '
+                    f'{processo}. Confira os logs e o Projudi.',
+                )
         except Exception as exc:
             messages.error(
                 request, f'Erro ao executar RAG #{rag.id}: {exc}')
@@ -289,7 +302,8 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
             )
             base = _RAG.objects.filter(
                 id=int(rag_base_id), active=True).first()
-            if base and rag_movimentacao_simples(base):
+            if base and rag_movimentacao_simples(
+                    base, incluir_intimacao=True):
                 rag_base = base
 
         voltar = HttpResponseRedirect(reverse('projudi:movimentacoes'))
