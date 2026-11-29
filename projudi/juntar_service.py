@@ -670,6 +670,8 @@ def executar_intimacao(registro, user, plano):
             prazo_intimacao=plano.get('prazo_codigo') or '4',
             motivo_intimacao=plano.get('motivo_intimacao') or '3',
             polo_intimacao=plano.get('polo') or 'autores',
+            partes_intimar=plano.get('partes_intimar'),
+            intimacao_individual=True,
             tipo_localizador=plano.get('tipo_localizador') or '',
             localizador=plano.get('localizador') or '',
             envia_mp=bool(plano.get('enviar_mp')),

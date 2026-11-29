@@ -153,8 +153,8 @@ python manage.py migrate
 # Rodar o servidor
 python manage.py runserver 127.0.0.1:8000
 
-# Testes principais
-python manage.py test test_juntar_intimar test_peticoes_fila_views test_certidao_modelos
+# Testes principais (29/11/2026: 56 testes OK)
+python manage.py test test_juntar_intimar test_peticoes_fila_views test_certidao_modelos test_cumprimento_simples
 python test_prazo_djen.py
 
 # Shell do Django
@@ -174,6 +174,9 @@ python manage.py shell
 | `projudi/juntar_service.py` | Monta o plano de juntada, observação, intimação e conclusão. |
 | `projudi/juntar_views.py` | Tela Juntar/Intimar, ações e confirmação. |
 | `projudi/acoes_agendadas.py` | Ações pós-intimação (localizador, contadoria, conclusão). |
+| `expedir_rapido.py` | Executa a sequência da RAG (movimentação, localizador, intimação) e escolhe o fluxo do inominado. |
+| `processes/rag_movimentacao.py` | Define o que é RAG de movimentação simples (sem certidão/mandado/ofício/AR). |
+| `processes/management/commands/configurar_rag_intimacao_simples.py` | Grava a configuração da RAG de intimação no banco de outro PC. |
 
 ### 5.2 Certidões, prazos e RAGs
 
@@ -210,10 +213,15 @@ python manage.py shell
 
 | Código | Uso |
 | --- | --- |
-| `581` | TD / Tipo Documental. Usado para juntar certidão, intimação e certas observações. |
+| `581` | TD / Tipo Documental. Para **intimação**, o Tipo de Documento no grid precisa ser **`Intimação`** (valor `5` no select `codTipoDocumento`). Para certidão/observação, usar o tipo correspondente. |
 | `11383` | Cumprimento de Ofício / observação direta. Usado na previsão de trânsito e conclusão/contadoria. |
 | `848` | Trânsito em Julgado (Mov848), por parte ou por polo. |
 | `493` | Vistas ao Ministério Público. |
+
+> **Regra prática do 581:** 581 com Tipo de Documento diferente de
+> `Intimação` não intima; ele só registra a movimentação. No fluxo automático,
+> use o passo `intimacao_eletronica` (ele abre o grid, seleciona `Intimação`,
+> abre o painel Autoras/Rés e conclui).
 
 ### 6.2 Conclusão
 
@@ -233,6 +241,37 @@ python manage.py shell
   `#codPrazoReu`.
 - Partes individuais: `input[name="partesAutora"]` e
   `input[name="partesRe"]`.
+- Tipo de Documento no grid do 581: `select[name="codTipoDocumento"]`
+  (selecionar pelo rótulo **`Intimação`**, não por valor fixo).
+- Botão Concluir: `#Concluir` (input type=image; clicar com
+  `position={'x':5,'y':5}` e ter fallback de `form.submit()`).
+
+**Fluxo genérico da intimação (o mesmo do recurso inominado):**
+
+1. Abrir `MovimentarProcesso?numeroProcesso=<interno>`.
+2. Clicar em **Movimentar Genericamente**.
+3. Injetar `581` em `#seqCategoriaMovimentacao`.
+4. Clicar em `#btnBuscaMovimentacao` e selecionar **Intimação** no
+   `codTipoDocumento`.
+5. Preencher `#observacao`.
+6. Abrir `#imgBotao_painelIntimacao`.
+7. Na aba do polo (`#Autoras`/`#Res`), preencher motivo e prazo.
+8. Se for intimação individual, desmarcar o polo inteiro e marcar só as
+   partes eletrônicas (`partesAutora`/`partesRe`).
+9. Clicar em `#Concluir` e conferir a mensagem
+   **“Processo movimentado com sucesso.”** ou o redirecionamento para
+   `DadosProcesso`/`Historico`.
+
+**Fluxo por análise (`MovimentarAnalise?codAnalise=...`):** continua
+disponível para RAGs que precisam retirar a análise da fila. Para
+movimentação simples, o padrão é o fluxo genérico acima, porque é o que
+seleciona corretamente o Tipo de Documento = Intimação e é o mesmo usado
+no recurso inominado.
+
+**Não confundir:** clicar em “Concluir” não é prova de sucesso. O sistema
+só deve marcar sucesso quando `_intimacao_confirmada` encontrar
+“Processo movimentado com sucesso” ou navegação para
+`DadosProcesso`/`Historico`.
 
 ### 6.4 Conclusão na tela
 
@@ -290,9 +329,14 @@ As RAGs de movimentação simples executam passos `movimentacao`
 necessário, `intimacao_eletronica` sem AR/mandado/ofício/certidão.
 
 Para a intimação eletrônica funcionar pela fila, a RAG precisa do passo
-`intimacao_eletronica` e a execução precisa receber o link
-`MovimentarAnalise?codAnalise=...` da movimentação. O código usa esse
-link para abrir o fluxo de análise e concluir a intimação.
+`intimacao_eletronica`. Em **movimentação simples**, usar
+`"fluxo": "movimentar"`: o código abre o `MovimentarProcesso` genérico,
+seleciona `581` + Tipo de Documento = `Intimação`, abre o painel
+Autoras/Rés e conclui — o mesmo caminho do recurso inominado.
+
+O fluxo `"analisar"` (link `MovimentarAnalise?codAnalise=...`) continua
+válido para RAGs que precisam remover a análise da fila, mas não é o
+padrão de movimentação simples.
 
 ### Exportar do PC do master para JSON
 
@@ -380,6 +424,105 @@ movimentação simples, aparece:
 
 A sugestão inclui RAGs sem certidão, desde que a sequência seja só de
 movimentação/localizador.
+
+## 7.2 Intimação em movimentação simples (modelo do recurso inominado)
+
+Este é o fluxo validado em **29/11/2026** no processo
+`0002522-86.2026.8.05.0191` (RAG #37):
+
+- movimentação `581`;
+- Tipo de Documento = **Intimação** (valor `5` no `codTipoDocumento`);
+- polo `res` (executado);
+- prazo 15 dias = código `4`;
+- motivo `3`;
+- `"fluxo": "movimentar"` (MovimentarProcesso genérico, sem `codAnalise`);
+- intimação individual: marca só as partes eletrônicas do polo.
+
+**JSON do passo:**
+
+```json
+{
+  "tipo": "intimacao_eletronica",
+  "fluxo": "movimentar",
+  "codigo_mov": "581",
+  "descricao_mov": "Intimação",
+  "polo": "res",
+  "prazo_intimacao": "4",
+  "motivo_intimacao": "3",
+  "tipo_intimacao": "geral",
+  "intimacao_individual": true
+}
+```
+
+**Configurar em outro PC (RAG #37 ou pelo processo):**
+
+```powershell
+# Conferir sem gravar
+python manage.py configurar_rag_intimacao_simples `
+  --rag-id 37 --dry-run
+
+# Gravar (o ID pode ser outro no outro PC; use --processo se necessário)
+python manage.py configurar_rag_intimacao_simples --rag-id 37
+
+python manage.py configurar_rag_intimacao_simples `
+  --processo 0002522-86.2026.8.05.0191
+```
+
+O comando substitui a sequência da RAG por **um passo** de intimação,
+preservando a observação/despacho atual. Ele aceita:
+
+- `--polo res|autores|todos` (default `res`);
+- `--prazo 4` (15 dias), `--motivo 3`;
+- `--fluxo movimentar|analisar` (default `movimentar`);
+- `--sem-individual` (marca o polo inteiro, sem seleção individual);
+- `--dry-run`.
+
+**Código envolvido:**
+
+| Arquivo/função | Papel |
+| --- | --- |
+| `expedir_rapido._fluxo_intimacao_padrao` | Em RAG simples sem `fluxo`, escolhe `movimentar` (inominado) em vez de `analisar`. |
+| `expedir_rapido._partes_intimar_do_passo` | Lê `partes_intimar`, `parte_especifica` ou `parte_nome`. |
+| `expedir_rapido._intimacao_individual_padrao` | Ativa intimação individual em RAG de movimentação simples. |
+| `movimentacao_service.executar_com_intimacao` | Fluxo 581 + tipo Intimação + painel + Concluir. |
+| `movimentacao_service._selecionar_partes_intimacao` | Desmarca o polo e marca só as partes eletrônicas. |
+| `movimentacao_service._intimacao_confirmada` | Confere “Processo movimentado com sucesso” ou `DadosProcesso`/`Historico`. |
+| `juntar_service.executar_intimacao` | Usa o mesmo fluxo nas contrarrazões do inominado. |
+| `transito_julgado_views._executar_fluxo_observacao` | Origem do modelo de intimação individual (trânsito). |
+
+**Resultado esperado no log:**
+
+```text
+✅ Tipo doc: "Intimação" → valor 5 (confirmado=5)
+✅ Painel de intimação aberto (FLUXO B)
+✅ Motivo=3, prazo=4 definidos ANTES do Concluir (FLUXO B)
+✅ Intimação individual: 1 parte(s)
+      Marcadas: ['UNIMED CNU - COOPERATIVA CENTRAL ...']
+✅ Intimação confirmada
+```
+
+**Cuidado com duplicidade:** se o Projudi já mostra `Juntada de Intimação`
+para aquele despacho, **não execute de novo**. Em 29/11/2026 as duas
+tentativas anteriores geraram os eventos 45 e 47 no processo
+`0002522-86` (duas juntadas de intimação). Antes de repetir, conferir a
+lista de movimentações e os `CumprimentoRecord`/`CumprimentoLog`.
+
+**Teste seco (não conclui):**
+
+```python
+MovimentacaoService(user).executar_com_intimacao(
+    processo_numero='0002522-86.2026.8.05.0191',
+    observacao='Intime-se o executado...',
+    descricao_mov='Intimação',
+    proc_projudi='41020263934458',
+    cod_analise=None,
+    prazo_intimacao='4',
+    motivo_intimacao='3',
+    polo_intimacao='res',
+    intimacao_individual=True,
+    nao_concluir=True,
+)
+```
 
 ## 8. Como implementar uma funcionalidade nova
 
@@ -470,6 +613,9 @@ git push origin feature/fila-peticoes-acoes
 
 | Commit | Assunto |
 | --- | --- |
+| `74676c8` | Mostra mensagem de sessão e atalho para RAG na fila |
+| `93cced7` | Primeira adaptação da movimentação simples para intimação com codAnalise |
+| `9d24c28` | Detalha erro ao executar RAG simples e valida RAG ativa |
 | `091b51a` | Evita falso positivo de renúncia em procuração no trânsito |
 | `af75a44` | Considera decisão dos embargos de declaração no trânsito em julgado |
 | `3546bc4` | Usa recorrente e corpo da certidão na observação da juntada do inominado |
@@ -507,6 +653,7 @@ $destinos = @(
 )
 
 $arquivos = @(
+    'expedir_rapido.py',
     'projudi\movimentacao_service.py',
     'projudi\movimentacao_views.py',
     'projudi\juntar_service.py',
@@ -516,7 +663,12 @@ $arquivos = @(
     'projudi\peticoes_views.py',
     'projudi\certidao_views.py',
     'projudi\prazo_service.py',
-    'projudi\models.py'
+    'projudi\models.py',
+    'processes\rag_movimentacao.py',
+    'processes\management\commands\configurar_rag_intimacao_simples.py',
+    'templates\projudi\movimentacoes_list.html',
+    'templates\projudi\movimentacao_fila.html',
+    'MANUAL_SEND_OF_V4_WIN.md'
 )
 
 foreach ($arquivo in $arquivos) {
@@ -552,6 +704,38 @@ python manage.py showmigrations
 Se houver buraco na cadeia, não sair aplicando migrations soltas. Corrigir a
 cadeia ou usar um banco novo/migrado do PC principal.
 
+### 10.2 RAG #37: dado do banco que não vai no Git
+
+A configuração da RAG #37 (sequência de intimação) fica no **banco**, não no
+código. No outro PC, depois de sincronizar o código e rodar as migrations:
+
+```powershell
+# 1) Conferir a RAG e a sequência atual
+python manage.py shell
+```
+
+```python
+from processes.models import RAGExample
+r = RAGExample.objects.filter(
+    despacho_ato__icontains='INTIMAÇÃO PARA O EXECUTADO CUMPRIR A SENTENÇA'
+).first()
+print(r.id if r else None)
+print(r.sequencia_cumprimento if r else None)
+```
+
+```powershell
+# 2) Gravar o fluxo do inominado (o ID pode ser outro)
+python manage.py configurar_rag_intimacao_simples --rag-id 37
+
+# ou localizando pelo processo
+python manage.py configurar_rag_intimacao_simples `
+  --processo 0002522-86.2026.8.05.0191
+```
+
+Depois conferir a sugestão na página **Movimentações Projudi** (não na
+“Fila de Movimentações”) e rodar a RAG #37. Se já existir
+`Juntada de Intimação` no Projudi para aquele despacho, **não repetir**.
+
 ---
 
 ## 11. Checklist antes de executar algo real no Projudi
@@ -563,8 +747,15 @@ cadeia ou usar um banco novo/migrado do PC principal.
 - [ ] Só partes eletrônicas marcadas na intimação.
 - [ ] Fluxo correto: só observação, + intimação, + conclusão ou ambos.
 - [ ] Nada de cumprimento na 11383.
+- [ ] Em 581 de intimação: Tipo de Documento = **Intimação** (valor 5).
+- [ ] Em movimentação simples: `fluxo: movimentar` (inominado), sem
+      `codAnalise` obrigatório.
+- [ ] Intimação individual conferida (`partesAutora`/`partesRe`).
+- [ ] O Projudi ainda **não** mostra `Juntada de Intimação` para este
+      despacho (evitar duplicidade).
 - [ ] Confirmação marcada na tela.
-- [ ] Após executar, conferir a movimentação e os logs.
+- [ ] Após executar, conferir “Processo movimentado com sucesso”, a
+      movimentação e os logs.
 
 ---
 
@@ -577,7 +768,11 @@ cadeia ou usar um banco novo/migrado do PC principal.
 | Número interno não encontrado | URL precisa ter `DadosProcesso?numeroProcesso=...` |
 | 11383 não preenche Ato Ordinatório | clicar `#btnBuscaMovimentacao` |
 | Painel de cumprimento aparecendo na 11383 | não abrir `divPanelCumprimento` |
-| Intimação marca todas as partes | conferir `partesAutora`/`partesRe` e duplicidades |
+| Intimação marca todas as partes | conferir `partesAutora`/`partesRe`, `intimacao_individual` e duplicidades |
+| 581 registra movimento mas não intima | usar `intimacao_eletronica` e Tipo de Documento = `Intimação` (valor 5) |
+| App diz “falhou”, mas Projudi mostra “Processo movimentado com sucesso” | `_intimacao_confirmada` precisa reconhecer essa mensagem (corrigido em 29/11/2026) |
+| Duas `Juntada de Intimação` no mesmo despacho | duas execuções; conferir eventos antes de repetir |
+| RAG não aparece na fila | confirmar que está em **Movimentações Projudi** (`/projudi/movimentacoes/`), não na Fila de Movimentações; sincronizar sessão e Ctrl+F5 |
 | Polo sugerido errado | conferir `Party.role` local e partes no `DadosProcesso` |
 | Cargo do assinante não muda | conferir `assinantes_certidao.py`, `resolver_assinante` e template |
 | Certidão antiga com texto antigo | gerar novamente; template no banco pode ter sido atualizado por migration |
@@ -604,6 +799,17 @@ r = TransitoJulgadoService(u).analisar('0000000-00.0000.8.05.0191')
 print(r['sentenca'])
 for p in r['partes']:
     print(p['nome'], p['status'], p.get('explicacao'))
+
+# Ver a configuração da RAG #37
+from processes.models import RAGExample
+import json
+r = RAGExample.objects.get(id=37)
+print(json.dumps(r.sequencia_cumprimento, ensure_ascii=False, indent=2))
+
+# Procurar Juntada de Intimação antes de repetir
+for m in carregar_movimentacoes(u, url):
+    if 'intima' in _texto_mov(m).lower():
+        print(m.get('evento'), _texto_mov(m)[:250])
 
 # Ver templates de certidão
 from processes.models import DocumentTemplate
@@ -641,3 +847,20 @@ python manage.py runserver 127.0.0.1:8000
 
 Antes de qualquer execução real: conferir prévia, polo, prazo, partes
 eletrônicas e marcar a confirmação.
+
+**Fluxo rápido da intimação em movimentação simples:**
+
+```text
+581 → Tipo de Documento = Intimação (5) → painel Autoras/Rés
+    → motivo 3 / prazo (4 = 15 dias) → intimação individual
+    → Concluir → "Processo movimentado com sucesso"
+```
+
+Se a RAG não estiver configurada no outro PC:
+
+```powershell
+python manage.py configurar_rag_intimacao_simples --rag-id 37
+# ou
+python manage.py configurar_rag_intimacao_simples `
+  --processo 0002522-86.2026.8.05.0191
+```

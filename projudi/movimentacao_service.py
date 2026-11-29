@@ -1943,6 +1943,80 @@ class MovimentacaoService:
     # =================================================================
     # EXECUTAR COM INTIMAÇÃO (2 fluxos: MovimentarAnalise + MovimentarProcesso)
     # =================================================================
+    def _intimacao_confirmada(self, page) -> bool:
+        """Confere se o Concluir realmente registrou a intimação."""
+        try:
+            page.wait_for_load_state('networkidle', timeout=10000)
+        except Exception:
+            pass
+        try:
+            url = page.url or ''
+            html = page.content().lower()
+        except Exception:
+            return False
+        if 'DadosProcesso' in url or 'Historico' in url:
+            return True
+        return any(k in html for k in (
+            'processo movimentado com sucesso',
+            'movimentação incluída', 'movimentacao incluida',
+            'movimentação cadastrada', 'movimentacao cadastrada',
+            'operação realizada', 'operacao realizada',
+            'dados gravados',
+        ))
+
+    def _selecionar_partes_intimacao(self, page, partes_intimar) -> None:
+        """Marca individualmente as partes no painel de intimação.
+
+        O painel do Projudi marca o polo inteiro (Autoras/Rés). Aqui
+        desmarcamos os não eletrônicos e mantemos só as partes informadas —
+        mesmo fluxo usado no trânsito em julgado.
+        """
+        if partes_intimar is None:
+            return
+        nomes = [str(n).strip() for n in partes_intimar if str(n).strip()]
+        if not nomes:
+            return
+        try:
+            page.evaluate(
+                """(nomes) => {
+                    var alvos = nomes.map(n => n.toUpperCase());
+                    var caixas = document.querySelectorAll(
+                        'input[name="partesAutora"],'
+                        + 'input[name="partesRe"]');
+                    caixas.forEach(function (cb) {
+                        var tr = cb.closest('tr');
+                        var txt = (tr ? tr.innerText : '').toUpperCase();
+                        var marcar = alvos.some(
+                            n => n && txt.indexOf(n) >= 0);
+                        cb.disabled = false;
+                        cb.checked = marcar;
+                    });
+                    var todas = document.querySelectorAll(
+                        'input[name="Autoras"],'
+                        + 'input[name="Res"]');
+                    todas.forEach(function (cb) {
+                        cb.checked = false;
+                    });
+                }""",
+                nomes,
+            )
+            marcadas = page.evaluate(
+                """() => Array.from(document.querySelectorAll(
+                    'input[name="partesAutora"],'
+                    + 'input[name="partesRe"]'
+                )).filter(cb => cb.checked).map(cb => {
+                    var tr = cb.closest('tr');
+                    return (tr ? tr.innerText : '').trim().slice(0, 100);
+                })"""
+            )
+            print(f'   ✅ Intimação individual: {len(nomes)} parte(s)')
+            if marcadas:
+                print(f'      Marcadas: {marcadas[:3]}')
+            else:
+                print('      ⚠️ Nenhuma caixa de parte ficou marcada!')
+        except Exception as e:
+            print(f'   ⚠️ Intimação individual: {e}')
+
     def executar_com_intimacao(
         self,
         processo_numero: str,
@@ -1987,6 +2061,11 @@ class MovimentacaoService:
         # Polo no painel de intimação: 'todos' (default, Autoras+Rés) |
         # 'autores' (só aba Autoras, não clica Réus) | 'res' (só aba Rés).
         polo_intimacao: str = 'todos',
+        # ── Intimação individual (mesmo fluxo do trânsito em julgado) ──
+        # Lista de nomes para marcar no painel. Se None e
+        # intimacao_individual=True, usa só as partes eletrônicas do polo.
+        partes_intimar=None,
+        intimacao_individual: bool = False,
         # ── Localizador aplicado na MESMA movimentação da intimação ──
         tipo_localizador: str = '',
         localizador: str = '',
@@ -2145,6 +2224,10 @@ class MovimentacaoService:
                 print('   ❌ Número Projudi não encontrado.')
                 return False
 
+        # Nomes das partes eletrônicas por polo (para intimação individual).
+        partes_eletronicas_autoras = []
+        partes_eletronicas_res = []
+
         # ── PRE-CHECK: como a parte recebe as comunicações (match do histórico) ──
         # Usa analisar_movimentacao/meio_comunicacao das movimentações do processo:
         #   'domicilio_cnj' (DJEN/advgs.) → intimação eletrônica (segue)
@@ -2211,10 +2294,30 @@ class MovimentacaoService:
                     # cai no fallback de mandado. ──
                     tem_eletronico = False
                     try:
-                        tem_eletronico = any(
-                            (p.get('domicilio_cnj') or p.get('recebe_intimacao_email'))
-                            for p in parser.extrair_partes(parser.soup)
+                        from projudi.partes_inominado import (
+                            extrair_partes_processo,
                         )
+
+                        for p in extrair_partes_processo(parser, parser.soup):
+                            if not (p.get('domicilio_cnj')
+                                    or p.get('recebe_intimacao_email')):
+                                continue
+                            nome = (p.get('nome') or '').strip()
+                            if not nome:
+                                continue
+                            papel = (
+                                p.get('papel') or p.get('tipo') or ''
+                            ).upper()
+                            if any(k in papel for k in (
+                                    'PROMOVENTE', 'AUTOR', 'EXEQUENTE')):
+                                partes_eletronicas_autoras.append(nome)
+                            elif any(k in papel for k in (
+                                    'PROMOVIDO', 'REU', 'RÉU',
+                                    'EXECUTADO')):
+                                partes_eletronicas_res.append(nome)
+                        tem_eletronico = bool(
+                            partes_eletronicas_autoras
+                            or partes_eletronicas_res)
                     except Exception:
                         tem_eletronico = False
                     if tem_eletronico:
@@ -2320,6 +2423,43 @@ class MovimentacaoService:
                                 return False
         except Exception as e:
             print(f'   ⚠️ Pre-check canal comunicação: {e}')
+
+        # ── Intimação individual automática (trânsito em julgado) ──
+        # Se o chamador pediu individual e não passou a lista, usa apenas
+        # as partes com domicílio eletrônico do polo escolhido.
+        if partes_intimar is None and intimacao_individual:
+            polo_norm = str(polo_intimacao or 'todos').lower()
+            marcar_autoras = polo_norm in (
+                'todos', 'ambos', 'todas', 'todas_as_partes',
+                'autores_e_res', 'autoreseres',
+                'autores', 'autoras', 'autor', 'autora', 'promovente',
+                'exequente', 'promoventes', 'exequentes',
+                'autor_especifico', 'autora_especifica',
+                'autora_especifico', 'especifico_autor',
+                'especifica_autora', 'author', 'authors',
+            )
+            marcar_res = polo_norm in (
+                'todos', 'ambos', 'todas', 'todas_as_partes',
+                'autores_e_res', 'autoreseres',
+                'res', 'réus', 'reus', 'réu', 'reu', 'promovido',
+                'executado', 'promovidos', 'executados',
+                'reu_especifico', 'reus_especificos', 'reu_especifica',
+                'executado_especifico', 'promovido_especifico',
+                'res_especifico', 'especifico_reu',
+                'especifico_executado',
+            )
+            if not marcar_autoras and not marcar_res:
+                marcar_autoras = marcar_res = True
+            nomes_auto = []
+            if marcar_autoras:
+                nomes_auto.extend(partes_eletronicas_autoras)
+            if marcar_res:
+                nomes_auto.extend(partes_eletronicas_res)
+            partes_intimar = list(
+                dict.fromkeys(n for n in nomes_auto if n))
+            if partes_intimar:
+                print('   🎯 Intimação individual: '
+                      f'{len(partes_intimar)} parte(s) eletrônica(s)')
 
         print(f'   🔷 Iniciando intimação eletrônica...')
         if cod_analise:
@@ -2595,6 +2735,9 @@ class MovimentacaoService:
                     else:
                         print('   ⏭️ Polo sem réus — aba Rés NÃO acionada')
 
+                    # Intimação individual (quando a RAG/plano informa nomes)
+                    self._selecionar_partes_intimacao(page, partes_intimar)
+
                     # ── Vistas ao MP + solicitação de ofício (mêsma movimentação)
                     #    preenchidos ANTES do Concluir. ──
                     if envia_mp:
@@ -2678,6 +2821,8 @@ class MovimentacaoService:
                             print('   ⏭️ Polo sem réus — aba Rés NÃO acionada (FLUXO B)')
                         time.sleep(0.3)
                         print(f'   ✅ Motivo={motivo_intimacao}, prazo={prazo_intimacao} definidos ANTES do Concluir (FLUXO B)')
+                        self._selecionar_partes_intimacao(
+                            page, partes_intimar)
                     except Exception as e:
                         print(f'   ⚠️ Painel/motivo (FLUXO B): {e}')
 
@@ -2704,7 +2849,12 @@ class MovimentacaoService:
                         page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
                         time.sleep(0.5)
                         try:
-                            page.click('#Concluir', timeout=10000)
+                            btn = page.locator('#Concluir')
+                            if btn.count():
+                                btn.click(position={'x': 5, 'y': 5},
+                                          timeout=10000)
+                            else:
+                                page.click('#Concluir', timeout=10000)
                             time.sleep(4)
                             try:
                                 alert = page.wait_for_event('dialog', timeout=5000)
@@ -2727,6 +2877,58 @@ class MovimentacaoService:
                     assinou = self._assinar_intimacao_se_pendente(page)
                     if assinou is False:
                         print('   ⚠️ Assinatura da intimação ficou pendente.')
+                    if (not self._intimacao_confirmada(page)
+                            and assinou is not False):
+                        # Fallback: o clique na imagem pode não submeter.
+                        print('   🔄 Fallback: submit via JS do Concluir...')
+                        try:
+                            page.evaluate('''() => {
+                                var c = document.getElementById('Concluir');
+                                if (c && c.form) {
+                                    var f = c.form;
+                                    var x = document.createElement('input');
+                                    x.type = 'hidden';
+                                    x.name = 'Concluir.x';
+                                    x.value = '10';
+                                    f.appendChild(x);
+                                    var y = document.createElement('input');
+                                    y.type = 'hidden';
+                                    y.name = 'Concluir.y';
+                                    y.value = '10';
+                                    f.appendChild(y);
+                                    f.submit();
+                                }
+                            }''')
+                            time.sleep(4)
+                            try:
+                                alert = page.wait_for_event(
+                                    'dialog', timeout=5000)
+                                print(f'   ⚠️ Alerta: {alert.message}')
+                                alert.accept()
+                                time.sleep(3)
+                            except Exception:
+                                pass
+                        except Exception as e:
+                            print(f'   ⚠️ Fallback Concluir: {e}')
+                    if not self._intimacao_confirmada(page):
+                        print('   ⚠️ Intimação NÃO confirmada no Projudi '
+                              '(Concluir não registrou/navegou).')
+                        sucesso = False
+                        try:
+                            print(f'   🔎 URL pós-Concluir: {page.url}')
+                            print(f'   🔎 Título: {page.title()}')
+                            corpo = page.inner_text('body')
+                            print('   🔎 Texto: '
+                                  + ' '.join(corpo.split())[:700])
+                        except Exception as diag_e:
+                            print(f'   ⚠️ Diagnóstico: {diag_e}')
+                        try:
+                            _shot = str(temp_file(
+                                'intimacao_nao_confirmada.png'))
+                            page.screenshot(path=_shot, full_page=True)
+                            print(f'   📸 Screenshot: {_shot}')
+                        except Exception:
+                            pass
 
                 # ═══════════════════════════════════════════════════
                 # EXPEDIÇÃO PELOS CORREIOS (AR DIGITAL) — 2º clique

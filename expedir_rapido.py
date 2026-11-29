@@ -596,6 +596,72 @@ def _preencher_obs_prazo(obs, ctx) -> str:
     return obs
 
 
+def _fluxo_intimacao_padrao(passo, rag):
+    """Escolhe o fluxo da intimação.
+
+    Preserva o ``fluxo`` explícito do RAG. Quando ele não existe e a RAG é
+    de movimentação simples, usa o mesmo fluxo do recurso inominado
+    (MovimentarProcesso genérico): é o caminho que seleciona o Tipo de
+    Documento = Intimação e abre o painel Autoras/Rés.
+    """
+    fluxo = str(passo.get('fluxo') or '').strip().lower()
+    if fluxo:
+        return fluxo
+    try:
+        from processes.rag_movimentacao import sequencia_movimentacao_simples
+
+        seq = getattr(rag, 'sequencia_cumprimento', None)
+        if seq is None and isinstance(rag, dict):
+            seq = rag.get('sequencia_cumprimento')
+        if seq and sequencia_movimentacao_simples(
+                seq, incluir_intimacao=True):
+            return 'movimentar'
+    except Exception:
+        pass
+    return 'analisar'
+
+
+def _partes_intimar_do_passo(passo):
+    """Nomes explícitos para intimação individual no painel do Projudi."""
+    bruto = passo.get('partes_intimar')
+    if bruto is None:
+        bruto = passo.get('parte_especifica')
+    if bruto is None:
+        bruto = passo.get('parte_nome')
+    if isinstance(bruto, str):
+        bruto = re.split(r'\s*[;/]\s*', bruto)
+    if isinstance(bruto, (list, tuple)):
+        nomes = [str(n).strip() for n in bruto if str(n).strip()]
+        return nomes or None
+    return None
+
+
+def _intimacao_individual_padrao(passo, rag):
+    """Movimentação simples usa a intimação individual do trânsito.
+
+    Mantém o comportamento de RAGs que trazem ``intimacao_individual``
+    explícito. Sem a chave, ativa só para RAG de movimentação simples
+    (ex.: 581 sem AR/mandado/ofício).
+    """
+    valor = passo.get('intimacao_individual')
+    if valor is not None:
+        return bool(valor)
+    try:
+        from processes.rag_movimentacao import (
+            sequencia_movimentacao_simples,
+        )
+
+        seq = getattr(rag, 'sequencia_cumprimento', None)
+        if seq is None and isinstance(rag, dict):
+            seq = rag.get('sequencia_cumprimento')
+        return bool(
+            seq and sequencia_movimentacao_simples(
+                seq, incluir_intimacao=True)
+        )
+    except Exception:
+        return False
+
+
 def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                                 session, cookies_dict, user, rag=None):
     """Executa cada passo da sequencia_cumprimento."""
@@ -999,7 +1065,9 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                 # Default 'analisar'. Só existe fallback de fluxo
                 # analisar → movimentar (quando não há codAnalise e
                 # 'fluxo_fallback' está true no JSON). NUNCA o contrário.
-                fluxo = str(passo.get('fluxo', 'analisar')).lower()
+                # Em movimentação simples sem fluxo explícito, usa o
+                # caminho genérico do recurso inominado.
+                fluxo = _fluxo_intimacao_padrao(passo, rag)
                 fluxo_fallback = bool(passo.get('fluxo_fallback', False))
                 fluxo_forced = bool(passo.get('fluxo_processo', False))  # compat
 
@@ -1064,6 +1132,9 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     natureza_override=passo.get('natureza'),
                     assinar_ar=passo.get('assinar_ar', False),
                     polo_intimacao=passo.get('polo', 'todos'),
+                    partes_intimar=_partes_intimar_do_passo(passo),
+                    intimacao_individual=_intimacao_individual_padrao(
+                        passo, rag),
                     fallback_template_id=passo.get('fallback_template_id'),
                     fallback_subtipo=passo.get('fallback_subtipo'),
                     fallback_prazo=passo.get('fallback_prazo'),
@@ -1096,7 +1167,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                 print('  ▶️ Executando intimação completa (intimação + MP + ofício)...')
 
                 # FLUXO analisar/movimentar (igual ao intimacao_eletronica)
-                fluxo = str(passo.get('fluxo', 'analisar')).lower()
+                fluxo = _fluxo_intimacao_padrao(passo, rag)
                 fluxo_fallback = bool(passo.get('fluxo_fallback', False))
                 fluxo_forced = bool(passo.get('fluxo_processo', False))
 
@@ -1156,6 +1227,9 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     natureza_override=passo.get('natureza'),
                     assinar_ar=passo.get('assinar_ar', False),
                     polo_intimacao=passo.get('polo', 'todos'),
+                    partes_intimar=_partes_intimar_do_passo(passo),
+                    intimacao_individual=_intimacao_individual_padrao(
+                        passo, rag),
                     fallback_template_id=passo.get('fallback_template_id'),
                     fallback_subtipo=passo.get('fallback_subtipo'),
                     fallback_prazo=passo.get('fallback_prazo'),
