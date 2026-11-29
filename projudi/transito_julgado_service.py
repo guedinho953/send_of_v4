@@ -329,13 +329,24 @@ class TransitoJulgadoService:
             # registrada no Projudi, não do DJEN.
             if 'REVEL' in _norm(nome) and sentenca and sentenca.get('data'):
                 try:
-                    prazo = self.cumprimento.calcular_prazo(
-                        sentenca['data'], 10, incluir_dia_inicio=False,
-                        modo='uteis', tenant=getattr(self.user, 'tenant', None),
+                    from .prazo_service import PrazoService
+                    tenant = getattr(self.user, 'tenant', None)
+                    svc = (
+                        PrazoService.from_db(tenant=tenant)
+                        if tenant else PrazoService()
+                    )
+                    # Sentença em domingo/feriado: a publicação é o
+                    # primeiro dia útil seguinte; a contagem começa no
+                    # dia útil seguinte à publicação.
+                    publicacao = svc._proximo_dia_util(
+                        sentenca['data'], incluir=False)
+                    prazo = svc.contar_prazo(
+                        publicacao, 10, incluir_dia_inicio=False,
+                        modo='uteis',
                     )
                     info = {
                         'evento_intimacao': sentenca['evento'],
-                        'data_intimacao': sentenca['data'],
+                        'data_intimacao': publicacao,
                         'ultimo_dia': prazo.ultimo_dia,
                         'decurso': prazo.data_decurso,
                         'meio': 'publicação da sentença no Projudi',
