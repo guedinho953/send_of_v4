@@ -1029,13 +1029,33 @@ class MovimentacaoService:
                 time.sleep(0.5)
 
                 if cod_mov in ('11383', '493'):
-                    # Estes códigos não usam grid nem tipo documental — apenas
-                    # a descrição. (493 = Vistas ao MP; 11383 = Cumprimento de
-                    # Ofício / direto.)
-                    page.evaluate(f'''() => {{
-                        var desc = document.getElementById('descCategoriaMovimentacao');
-                        if (desc) {{ desc.value = '{desc_mov}'; desc.dispatchEvent(new Event('change', {{bubbles:true}})); }}
-                    }}''')
+                    # Estes códigos não usam grid nem tipo documental.
+                    # Na observação de previsão de trânsito, o Projudi deve
+                    # preencher "Ato Ordinatório" sozinho via busca.
+                    from projudi.intimacao_service import _norm
+                    if 'PREVISAO' in _norm(desc_mov):
+                        try:
+                            page.click('#btnBuscaMovimentacao', timeout=5000)
+                            time.sleep(2)
+                            try:
+                                alert = page.wait_for_event(
+                                    'dialog', timeout=5000)
+                                alert.accept()
+                                time.sleep(1)
+                            except Exception:
+                                pass
+                            print('   ✅ Busca movimentação: Ato Ordinatório')
+                        except Exception as e:
+                            print(f'   ⚠️ Busca movimentação: {e}')
+                            page.evaluate(f'''() => {{
+                                var desc = document.getElementById('descCategoriaMovimentacao');
+                                if (desc) {{ desc.value = '{desc_mov}'; desc.dispatchEvent(new Event('change', {{bubbles:true}})); }}
+                            }}''')
+                    else:
+                        page.evaluate(f'''() => {{
+                            var desc = document.getElementById('descCategoriaMovimentacao');
+                            if (desc) {{ desc.value = '{desc_mov}'; desc.dispatchEvent(new Event('change', {{bubbles:true}})); }}
+                        }}''')
                     time.sleep(0.5)
                 else:
                     # btnBuscaMovimentacao + seleciona Tipo Documento
