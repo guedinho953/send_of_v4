@@ -136,6 +136,42 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
             if nomes_pendentes:
                 observacao += f' Partes pendentes: {nomes_pendentes}.'
 
+            if request.POST.get('juntar_observacao') == 'on':
+                record = MovimentacaoService(request.user).importar(
+                    processo_numero=resultado['processo'],
+                    act_verb='certifique-se',
+                    observacao=observacao,
+                    categoria='registro',
+                    origem='movimentacao',
+                    processo_cnj=resultado['processo'],
+                    parte_papel='todos',
+                    url_processo=resultado['url'],
+                    codigo_movimentacao='11383',
+                    descricao_movimentacao='Trânsito em Julgado',
+                )
+                try:
+                    ok = MovimentacaoService(request.user).executar_requests(
+                        record)
+                except Exception as exc:
+                    messages.error(
+                        request,
+                        f'Observação criada (#{record.id}), mas a execução '
+                        f'falhou: {exc}')
+                    return redirect(
+                        'projudi:movimentacao_detail', pk=record.id)
+                if ok:
+                    messages.success(
+                        request,
+                        '✅ Observação de previsão do trânsito juntada no '
+                        f'Projudi (movimentação #{record.id}).')
+                else:
+                    messages.warning(
+                        request,
+                        'A observação foi criada, mas a execução não foi '
+                        f'confirmada (#{record.id}).')
+                return redirect(
+                    'projudi:movimentacao_detail', pk=record.id)
+
             if request.POST.get('juntar') == 'on':
                 from datetime import datetime
                 from pathlib import Path
