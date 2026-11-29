@@ -115,6 +115,30 @@
     </form>
 </div>
 
+{% if partes_renunciadas %}
+<div class="sentenca-box" style="margin-top:12px; border-left:4px solid #7c3aed;">
+    <strong>Certidão de renúncia ao prazo recursal</strong>
+    <form method="post" action="{% url 'projudi:transito_julgado_criar' %}"
+          style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px;">
+        {% csrf_token %}
+        <input type="hidden" name="processo" value="{{ resultado.processo }}">
+        <input type="hidden" name="escopo" value="certidao_renuncia">
+        <select name="parte_nome" required
+                style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+            {% for p in partes_renunciadas %}
+            <option value="{{ p.nome }}">{{ p.nome }}</option>
+            {% endfor %}
+        </select>
+        <input type="date" name="data" value="{{ hoje|date:'Y-m-d' }}"
+               style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+        <button type="submit" class="btn" style="background:#7c3aed; color:white;"
+                onclick="return confirm('Gerar certidão de renúncia desta parte?');">
+            Gerar certidão de renúncia
+        </button>
+    </form>
+</div>
+{% endif %}
+
 <div class="actions">
     {% if not pode_todos %}
     <form method="post" action="{% url 'projudi:transito_julgado_criar' %}">

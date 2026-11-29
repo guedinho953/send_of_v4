@@ -118,6 +118,10 @@ class TransitoJulgadoView(LoginRequiredMixin, View):
                 'partes_transitadas': [
                     p for p in partes if p['status'] in transited
                 ],
+                'partes_renunciadas': [
+                    p for p in partes
+                    if p['status'] == 'RENÚNCIA/DISPENSA'
+                ],
                 'hoje': datetime.now().date(),
             },
         )
@@ -142,6 +146,96 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
 
         partes = resultado['partes']
         transited = {'TRANSITADO', 'RENÚNCIA/DISPENSA'}
+
+        if escopo == 'certidao_renuncia':
+            parte = next(
+                (p for p in partes if p['nome'] == parte_nome), None)
+            if not parte:
+                messages.error(request, 'Selecione a parte renunciante.')
+                return redirect('projudi:transito_julgado')
+            if parte['status'] != 'RENÚNCIA/DISPENSA':
+                messages.error(
+                    request,
+                    'A parte selecionada não está marcada como '
+                    'renúncia/dispensa.')
+                return redirect('projudi:transito_julgado')
+            data_txt = (request.POST.get('data') or '').strip()
+            try:
+                data_ren = (
+                    datetime.strptime(data_txt, '%Y-%m-%d').date()
+                    if data_txt else datetime.now().date())
+            except ValueError:
+                data_ren = datetime.now().date()
+
+            from pathlib import Path
+            from django.conf import settings
+            from django.template import Context, Template
+            from projudi.arquivo_texto import escrever_certidao
+            from projudi.certidao_layout import html_certidao_padrao
+            from projudi.models import PrazoDjenRecord
+
+            intro = (
+                'Certifico para os devidos fins que a parte '
+                f'{parte["nome"]} renunciou ao prazo de recurso no '
+                f'Processo n° {resultado["processo"]}, em '
+                f'{data_ren:%d/%m/%Y}, conforme registro nos autos.'
+            )
+            detalhes = (
+                '<div style="font-size:10pt;font-family:Courier New,monospace;'
+                'margin:22px 0 30px;">'
+                f'<strong>PARTE:</strong> {parte["nome"]}<br>'
+                f'<strong>DATA DA RENÚNCIA:</strong> '
+                f'{data_ren:%d/%m/%Y}<br>'
+                '<strong>ASSINATURA DA PARTE:</strong> '
+                '________________________________________'
+                '</div>'
+            )
+            html = html_certidao_padrao(
+                intro,
+                titulo='CERTIDÃO DE RENÚNCIA AO PRAZO RECURSAL',
+                detalhes=detalhes,
+            )
+            html = Template(html).render(Context({
+                'processo': resultado['processo'],
+                'data': datetime.now().strftime('%d/%m/%Y'),
+                'servidor': (
+                    request.user.get_full_name() or request.user.email),
+                'servidor_cargo': 'Servidor',
+            }))
+            pasta = Path(settings.BASE_DIR) / 'var'
+            pasta.mkdir(parents=True, exist_ok=True)
+            saida = pasta / (
+                'certidao_renuncia_prazo_'
+                f'{datetime.now().strftime("%Y%m%d_%H%M%S")}.html')
+            escrever_certidao(
+                saida,
+                '<!doctype html><html><head><meta charset="iso-8859-1">'
+                f'</head><body><div class="folha">{html}</div></body></html>',
+            )
+            record = PrazoDjenRecord.objects.create(
+                processo=resultado['processo'],
+                processo_url=resultado['url'],
+                parte=parte['nome'],
+                origem='movimentacao',
+                tipo_prazo='renuncia_prazo',
+                texto_certidao=intro,
+                prazo_info={
+                    'renuncia': {
+                        'parte': parte['nome'],
+                        'data': str(data_ren),
+                    },
+                },
+                certidao_path=str(saida),
+                servidor=(
+                    request.user.get_full_name() or request.user.email),
+            )
+            messages.success(
+                request,
+                f'✅ Certidão de renúncia criada (#{record.id}). '
+                'Confira e decida se vai juntar.',
+            )
+            return redirect(
+                'projudi:certidao_juntar_intimar', pk=record.id)
 
         if escopo == 'previsao_geral':
             pendentes = [
