@@ -167,7 +167,9 @@ class MovimentacaoSyncView(LoginRequiredMixin, View):
     def post(self, request):
         from projudi_client import ProjudiClient
         from bs4 import BeautifulSoup
-        from .movimentacao_utils import filtrar_hoje, parse_data_mov
+        from .movimentacao_utils import (
+            filtrar_hoje, ordenar_por_data_recente, parse_data_mov,
+        )
 
         service = MovimentacaoService(request.user)
         somente_hoje = request.POST.get('hoje') == '1'
@@ -210,7 +212,7 @@ class MovimentacaoSyncView(LoginRequiredMixin, View):
                     continue
                 vistos.add(chave)
                 unicos.append(mov)
-            movs = unicos
+            movs = ordenar_por_data_recente(unicos)
 
             if somente_hoje:
                 movs = filtrar_hoje(movs)

@@ -555,7 +555,8 @@ da lista `AnalisarMovimentacao`. Agora:
 - `projudi_client.obter_paginas_movimentacoes()` descobre a última página
   (`goToPage(n)`) e devolve `1..última`;
 - `ProjudiService.list_movimentacoes()` percorre todas as páginas via POST
-  (`pagina`, `loginJuiz`), deduplica e retorna a lista completa;
+  (`pagina`, `loginJuiz`), deduplica, ordena da **data mais recente para a
+  mais antiga** (sem data vai para o fim) e retorna a lista completa;
 - a sincronização da fila (`MovimentacaoSyncView`) também percorre todas as
   páginas, não só as 3 últimas.
 

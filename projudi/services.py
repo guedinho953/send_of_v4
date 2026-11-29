@@ -124,6 +124,10 @@ class ProjudiService:
             vistos.add(chave)
             unicos.append(mov)
 
+        # Começa pelas movimentações mais recentes.
+        from projudi.movimentacao_utils import ordenar_por_data_recente
+
+        unicos = ordenar_por_data_recente(unicos)
         print(f'[INFO] {len(unicos)} movimentação(ões) em {ultima} página(s).')
         return unicos
 
