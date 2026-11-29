@@ -399,6 +399,8 @@ class MovimentacaoService:
 
                 # PASSO 3.2: Adicionar cumprimento (obrigatório para Concluir)
                 try:
+                    if cod_mov == '11383':
+                        raise RuntimeError('11383 sem cumprimento')
                     page.locator("a:text('Cumprimento')").first.click()
                     time.sleep(0.5)
                     # Solicitar expedição: configurar linha de MANDADO antes do
@@ -829,6 +831,8 @@ class MovimentacaoService:
                 # visível — clicar direto. No MovimentarProcesso (fluxo B) pode
                 # precisar expandir via link "Cumprimento" antes.
                 try:
+                    if cod_mov == '11383':
+                        raise RuntimeError('11383 sem cumprimento')
                     if cod_analise:
                         # fluxo A: botão já visível
                         page.click('#btnAddCumprimento', timeout=5000)
