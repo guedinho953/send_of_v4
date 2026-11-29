@@ -125,6 +125,8 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
             request.POST.get('assinante_nome') or '').strip()
         assinante_cargo = (
             request.POST.get('assinante_cargo') or '').strip()
+        servidor, servidor_cargo = resolver_assinante(
+            assinante, assinante_nome, assinante_cargo)
         tipo_localizador = (
             request.POST.get('tipo_localizador') or '').strip()
         localizador = (request.POST.get('localizador') or '').strip()
@@ -304,6 +306,8 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                     peticao_documento=peticao_documento or None,
                     data_protocolo=data_protocolo.strftime('%d/%m/%Y'),
                     parte=parte,
+                    servidor=servidor,
+                    servidor_cargo=servidor_cargo,
                 )
             else:
                 data_intimacao_final = self._data(data_intimacao)
@@ -424,6 +428,8 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                     juiz_conclusao=juiz_conclusao,
                     template_id=template_id,
                     prazo=prazo_dias,
+                    servidor=servidor,
+                    servidor_cargo=servidor_cargo,
                 )
         except CommandError as exc:
             messages.error(request, str(exc))

@@ -85,6 +85,7 @@ class PeticaoFilaViewsTest(TestCase):
                 'data_envio': '25/11/2026',
                 'tipo_prazo': 'inominado',
                 'preparo': 'completo',
+                'assinante': 'ivan',
                 'acao': 'gerar',
             },
         )
@@ -99,6 +100,7 @@ class PeticaoFilaViewsTest(TestCase):
         self.assertEqual(args[0], 'certidao_inominado')
         self.assertEqual(kwargs['preparo'], 'completo')
         self.assertEqual(kwargs['data_protocolo'], '25/11/2026')
+        self.assertEqual(kwargs['servidor_cargo'], 'Secretário em Substituição')
 
     @patch('projudi.peticoes_views.call_command')
     def test_inominado_sem_preparo_nao_gera(self, comando):
@@ -133,6 +135,7 @@ class PeticaoFilaViewsTest(TestCase):
                 'tipo_prazo': 'contrarrazoes_inominado',
                 'evento_origem': '55',
                 'parte': 'FULANO DE TAL',
+                'assinante': 'ivan',
                 'acao': 'gerar',
             },
         )
@@ -143,6 +146,7 @@ class PeticaoFilaViewsTest(TestCase):
         self.assertEqual(kwargs['disponibilizacao'], '05/12/2026')
         self.assertEqual(kwargs['evento_intimacao'], '56')
         self.assertEqual(kwargs['evento_recurso'], '55')
+        self.assertEqual(kwargs['servidor_cargo'], 'Secretário em Substituição')
         localizar.assert_called_once()
 
     @patch('projudi.peticoes_views.call_command')

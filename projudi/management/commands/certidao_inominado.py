@@ -66,6 +66,9 @@ class Command(BaseCommand):
             '--parte',
             help='Sobrescreve a linha PARA (default: Recorrente: ...)')
         parser.add_argument('--servidor', default='IVAN GUEDES DA SILVA')
+        parser.add_argument(
+            '--servidor-cargo', default='Servidor Secretaria 2',
+            help='Cargo do servidor que assina')
         parser.add_argument('--habilitacao', choices=['regular', 'omitir'],
                             default='regular')
         parser.add_argument('--saida', help='Arquivo HTML de saída')
@@ -234,6 +237,7 @@ class Command(BaseCommand):
             peticao_documento=options.get('peticao_documento') or '',
             peticao_url=peticao_url or '',
             servidor=options['servidor'],
+            servidor_cargo=options['servidor_cargo'],
             habilitacao=options['habilitacao'],
             saida=options.get('saida') or None,
             sem_html=options['sem_html'],
