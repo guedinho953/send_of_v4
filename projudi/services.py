@@ -71,9 +71,31 @@ class ProjudiService:
 
         from bs4 import BeautifulSoup
 
+        # Usa a sessão de cookies (requests) em vez de abrir o Selenium
+        # só para ler a lista. Isso deixa a página muito mais rápida.
+        sessao = self._get_session_from_cookies()
+        if not sessao:
+            print('[INFO] Sessão do Projudi indisponível para listar.')
+            return []
+        session, cookies = sessao
+
         client = self.get_client()
-        client.iniciar()
-        soup = client.get_sopa(client.URL_MOVIMENTACOES)
+        client.session = session
+        client.cookies = cookies
+        try:
+            resposta = session.get(client.URL_MOVIMENTACOES, timeout=20)
+        except Exception as exc:
+            print(f'[INFO] Falha ao buscar movimentações: {exc}')
+            return []
+        if resposta.status_code != 200:
+            print(f'[INFO] Projudi retornou HTTP {resposta.status_code}.')
+            return []
+        texto_resposta = resposta.text or ''
+        if ('access denied' in texto_resposta.lower()
+                or 'signature id' in texto_resposta.lower()):
+            print('[INFO] Projudi bloqueou a listagem (Access Denied).')
+            return []
+        soup = BeautifulSoup(texto_resposta, 'html.parser')
         movs = client.extrair_links_movimentacoes(soup)
         if not todas_paginas:
             return movs

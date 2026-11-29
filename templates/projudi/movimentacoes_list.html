@@ -68,6 +68,7 @@
             <a class="btn" href="{% url 'projudi:certidao_impugnacao_embargos' %}">
                 📄 Certidão de impugnação/embargos
             </a>
+            <a class="btn" href="{% url 'dashboard' %}">🏠 Dashboard</a>
         </div>
     </div>
 
@@ -82,6 +83,14 @@
             Nenhuma sessão ativa. <a href="{% url 'projudi:sync_session' %}">Sincronize primeiro</a>.
         </div>
     {% endif %}
+
+    <datalist id="rags-mov-list">
+        {% for r in rags_movimentacao %}
+        <option value="{{ r.id }}">
+            #{{ r.id }} — {{ r.despacho_ato|truncatechars:70 }}
+        </option>
+        {% endfor %}
+    </datalist>
 
     {% if movimentacoes %}
         <table>
@@ -170,10 +179,14 @@
                         <form method="post"
                               action="{% url 'projudi:executar_rag_movimentacao' %}"
                               class="form-exec-rag"
-                              style="display:none; margin-top:6px;"
-                              onsubmit="return confirm('Executar esta RAG de movimentação simples no Projudi?');">
+                              style="margin-top:6px;"
+                              onsubmit="if (!this.rag_id.value) { var v = prompt('ID da RAG de movimentação:'); if (!v) return false; this.rag_id.value = v.trim(); } return confirm('Executar esta RAG de movimentação simples no Projudi?');">
                             {% csrf_token %}
-                            <input type="hidden" name="rag_id" class="rag-id-mov">
+                            <input type="text" name="rag_id" class="rag-id-mov"
+                                   list="rags-mov-list" inputmode="numeric"
+                                   placeholder="RAG #"
+                                   oninput="this.dataset.manual = '1'"
+                                   style="width:82px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;">
                             <input type="hidden" name="processo" value="{{ m.processo }}">
                             <input type="hidden" name="link_processo" value="{{ m.link_processo|default:'' }}">
                             <input type="hidden" name="movimentar" value="{{ m.movimentar|default:'' }}">
@@ -181,8 +194,11 @@
                                    value="{{ m.tipo|default:'' }} {{ m.data|default:'' }}">
                             <button type="submit" class="btn btn-sm"
                                     style="background:#0f766e; color:#fff;">
-                                ⚙️ Executar RAG de movimentação
+                                ⚙️ Executar RAG
                             </button>
+                            <div style="font-size:10px; color:#6b7280; margin-top:2px;">
+                                Pode executar sem analisar antes; informe o ID da RAG.
+                            </div>
                         </form>
                     </td>
                 </tr>
@@ -564,12 +580,13 @@ async function carregarSugestao(el, ragId) {
             }
             const execRag = linha.querySelector('.form-exec-rag');
             if (execRag) {
-                if (dados.movimentacao_simples && dados.rag_id) {
-                    execRag.style.display = 'block';
-                    const campoRag = execRag.querySelector('.rag-id-mov');
-                    if (campoRag) campoRag.value = dados.rag_id;
-                } else {
-                    execRag.style.display = 'none';
+                // Fica sempre visível: o usuário pode abrir a URL, conferir
+                // a movimentação e informar o ID da RAG manualmente.
+                execRag.style.display = 'block';
+                const campoRag = execRag.querySelector('.rag-id-mov');
+                if (campoRag && !campoRag.value
+                        && dados.movimentacao_simples && dados.rag_id) {
+                    campoRag.value = dados.rag_id;
                 }
             }
             const criarRag = linha.querySelector('.form-criar-rag');
