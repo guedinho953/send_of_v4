@@ -174,7 +174,8 @@ python manage.py shell
 | `projudi/juntar_service.py` | Monta o plano de juntada, observação, intimação e conclusão. |
 | `projudi/juntar_views.py` | Tela Juntar/Intimar, ações e confirmação. |
 | `projudi/acoes_agendadas.py` | Ações pós-intimação (localizador, contadoria, conclusão). |
-| `expedir_rapido.py` | Executa a sequência da RAG (movimentação, localizador, intimação) e escolhe o fluxo do inominado. |
+| `expedir_rapido.py` | Executa a sequência da RAG (movimentação, localizador, contadoria, intimação) e escolhe o fluxo do inominado. |
+| `projudi_client.py` | Cliente HTTP/Selenium do Projudi; paginação de movimentações (`obter_paginas_movimentacoes`). |
 | `processes/rag_movimentacao.py` | Define o que é RAG de movimentação simples (sem certidão/mandado/ofício/AR). |
 | `processes/management/commands/configurar_rag_intimacao_simples.py` | Grava a configuração da RAG de intimação no banco de outro PC. |
 
@@ -325,8 +326,9 @@ diretamente.
 ## 7.1 RAGs de movimentação simples
 
 As RAGs de movimentação simples executam passos `movimentacao`
-(581/11383), `localizar` (altera o localizador do processo) e, quando
-necessário, `intimacao_eletronica` sem AR/mandado/ofício/certidão.
+(581/11383), `localizar` (altera o localizador do processo), `contadoria`
+(11383 + envio ao contador) e, quando necessário, `intimacao_eletronica`
+sem AR/mandado/ofício/certidão.
 
 Para a intimação eletrônica funcionar pela fila, a RAG precisa do passo
 `intimacao_eletronica`. Em **movimentação simples**, usar
@@ -544,6 +546,78 @@ MovimentacaoService(user).executar_com_intimacao(
     nao_concluir=True,
 )
 ```
+
+## 7.3 Paginação da fila de movimentações
+
+Antes, `ProjudiService.list_movimentacoes()` abria só a **primeira página**
+da lista `AnalisarMovimentacao`. Agora:
+
+- `projudi_client.obter_paginas_movimentacoes()` descobre a última página
+  (`goToPage(n)`) e devolve `1..última`;
+- `ProjudiService.list_movimentacoes()` percorre todas as páginas via POST
+  (`pagina`, `loginJuiz`), deduplica e retorna a lista completa;
+- a sincronização da fila (`MovimentacaoSyncView`) também percorre todas as
+  páginas, não só as 3 últimas.
+
+No log aparece:
+
+```text
+[INFO] 63 movimentação(ões) em 3 página(s).
+```
+
+Se a lista continuar trazendo só uma página, conferir no HTML do Projudi se
+existem links `javascript:goToPage(...)`; sem eles o sistema não consegue
+descobrir a paginação.
+
+## 7.4 RAG de contadoria (11383)
+
+Exemplo criado para o processo `0002237-30.2025.8.05.0191` (RAG #39):
+
+```json
+{
+  "tipo": "contadoria",
+  "observacao": "Remetam-se os autos à contadoria, para conferência das contas, tendo prazo de 5 dias para resposta. Apresentada a memória discriminada do cálculo, conceda-se vista às partes para manifestação no prazo comum de 05 dias.",
+  "codigo_mov": "11383",
+  "descricao_mov": "Remessa à Contadoria"
+}
+```
+
+- `contadoria` é aceito em `processes/rag_movimentacao.py` como
+  **movimentação simples** (sem certidão/mandado/ofício/AR).
+- `expedir_rapido._executar_sequencia_rapido` cria o record e chama
+  `executar_requests(record, enviar_contador=True)`.
+- A movimentação é **11383**; não usa painel de cumprimento.
+- Na página de movimentações, a sugestão testada foi:
+  **RAG #39, 100%, Movimentação simples**.
+
+Para gravar/atualizar em outro PC:
+
+```python
+from processes.models import RAGExample
+
+DESPACHO = 'DESPACHO ¹ Ante a inconsistência apontada no evento 237, ...'
+OBS = (
+    'Remetam-se os autos à contadoria, para conferência das contas, '
+    'tendo prazo de 5 dias para resposta. Apresentada a memória '
+    'discriminada do cálculo, conceda-se vista às partes para manifestação '
+    'no prazo comum de 05 dias.'
+)
+rag = RAGExample.objects.filter(
+    process__number__icontains='0002237-30.2025.8.05.0191').first()
+rag.despacho_ato = DESPACHO
+rag.despacho_observacao = DESPACHO
+rag.sequencia_cumprimento = [{
+    'tipo': 'contadoria',
+    'observacao': OBS,
+    'codigo_mov': '11383',
+    'descricao_mov': 'Remessa à Contadoria',
+}]
+rag.save(update_fields=[
+    'despacho_ato', 'despacho_observacao', 'sequencia_cumprimento'])
+```
+
+Se a RAG ainda não existir no outro PC, criar antes pelo admin ou importar
+a RAG do master e depois aplicar o bloco acima.
 
 ## 8. Como implementar uma funcionalidade nova
 
@@ -795,6 +869,9 @@ Depois conferir a sugestão na página **Movimentações Projudi** (não na
 | App diz “falhou”, mas Projudi mostra “Processo movimentado com sucesso” | `_intimacao_confirmada` precisa reconhecer essa mensagem (corrigido em 29/11/2026) |
 | Duas `Juntada de Intimação` no mesmo despacho | duas execuções; conferir eventos antes de repetir |
 | RAG não aparece na fila | confirmar que está em **Movimentações Projudi** (`/projudi/movimentacoes/`), não na Fila de Movimentações; sincronizar sessão e Ctrl+F5 |
+| Fila mostra só a 1ª página | `ProjudiService.list_movimentacoes` e `obter_paginas_movimentacoes`; conferir links `goToPage(...)` no HTML |
+| Contadoria não marca envio ao contador | conferir `enviar_contador=True` no passo `contadoria` de `expedir_rapido.py` |
+| Página de movimentações demora | agora busca todas as páginas; reduzir com um limite de páginas se necessário |
 | Polo sugerido errado | conferir `Party.role` local e partes no `DadosProcesso` |
 | Cargo do assinante não muda | conferir `assinantes_certidao.py`, `resolver_assinante` e template |
 | Certidão antiga com texto antigo | gerar novamente; template no banco pode ter sido atualizado por migration |

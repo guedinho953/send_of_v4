@@ -80,7 +80,7 @@ def _norm(texto):
     return re.sub(r'[^A-Z0-9]+', ' ', texto).strip()
 
 
-PERMITIDOS = {'movimentacao', 'localizar'}
+PERMITIDOS = {'movimentacao', 'localizar', 'contadoria'}
 BLOQUEADOS = {
     'mandado', 'oficio', 'certidao', 'solicitar_expedicao',
     'solicitar_mandado', 'solicitar_oficio', 'expedir_ar',

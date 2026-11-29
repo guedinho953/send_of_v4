@@ -59,11 +59,69 @@ class ProjudiService:
     # ------------------------------------------------------------------
     # MOVIMENTACOES
     # ------------------------------------------------------------------
-    def list_movimentacoes(self):
+    def list_movimentacoes(self, todas_paginas=True):
+        """Lista as movimentações da fila do Projudi.
+
+        Por padrão percorre TODAS as páginas da paginação. Antes trazia
+        somente a primeira página, escondendo as movimentações antigas da
+        fila.
+        """
+        from bs4 import BeautifulSoup
+
         client = self.get_client()
         client.iniciar()
         soup = client.get_sopa(client.URL_MOVIMENTACOES)
-        return client.extrair_links_movimentacoes(soup)
+        movs = client.extrair_links_movimentacoes(soup)
+        if not todas_paginas:
+            return movs
+
+        ultima = client.obter_ultima_pagina(soup)
+        if ultima <= 1:
+            return movs
+
+        for pagina in range(2, ultima + 1):
+            resposta = None
+            # Mesmo POST usado pela sincronização da fila. Alguns
+            # ambientes exigem também o campo acao; tenta os dois.
+            for dados in (
+                {'pagina': str(pagina), 'loginJuiz': ''},
+                {'pagina': str(pagina), 'acao': 'AnalisarMovimentacao'},
+            ):
+                try:
+                    resposta = client.session.post(
+                        client.URL_MOVIMENTACOES,
+                        data=dados,
+                        timeout=20,
+                    )
+                except Exception as exc:
+                    print(f'[INFO] Página {pagina} falhou: {exc}')
+                    resposta = None
+                if resposta is not None and len(resposta.text) > 1000:
+                    break
+            if resposta is None or len(resposta.text) <= 1000:
+                print(f'[INFO] Página {pagina} sem conteúdo; parando.')
+                break
+            soup_pagina = BeautifulSoup(resposta.text, 'html.parser')
+            movs.extend(client.extrair_links_movimentacoes(soup_pagina))
+
+        # A paginação pode repetir a mesma linha; remove duplicatas.
+        vistos = set()
+        unicos = []
+        for mov in movs:
+            chave = (
+                mov.get('processo'),
+                mov.get('tipo'),
+                mov.get('data'),
+                mov.get('link_documento'),
+                mov.get('movimentar'),
+            )
+            if chave in vistos:
+                continue
+            vistos.add(chave)
+            unicos.append(mov)
+
+        print(f'[INFO] {len(unicos)} movimentação(ões) em {ultima} página(s).')
+        return unicos
 
     # ------------------------------------------------------------------
     # OFICIOS  (usa cookies salvos no Django -> acesso direto via requests)

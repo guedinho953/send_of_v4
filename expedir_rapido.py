@@ -849,6 +849,32 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                 else:
                     print(f'   ⚠️ Falha ao alterar localizador')
 
+            elif tipo == 'contadoria':
+                """Remessa dos autos à contadoria (11383 + envio ao contador)."""
+                service = MovimentacaoService(user)
+                desc_mov = passo.get(
+                    'descricao_mov', 'Remessa à Contadoria')
+                record = service.importar(
+                    processo_numero=proc_num,
+                    act_verb='contadoria',
+                    observacao=(
+                        _preencher_observacao_eventos(obs or '', texto)
+                        or desc_mov),
+                    categoria='outro',
+                    processo_cnj=proc_num,
+                    url_processo=mov.get('link_processo', ''),
+                    codigo_movimentacao=str(
+                        passo.get('codigo_mov', '11383')),
+                    descricao_movimentacao=desc_mov,
+                )
+                print('  ▶️ Remetendo os autos à contadoria...')
+                ok = service.executar_requests(
+                    record, enviar_contador=True)
+                if ok:
+                    print('   ✅ Remessa à contadoria concluída')
+                else:
+                    print('   ⚠️ Falha na remessa à contadoria')
+
             elif tipo == 'vistas_mp':
                 """Vistas ao Ministério Público (Mov 493 + enviaMP).
                 NÃO usa tipo documental (só observação)."""

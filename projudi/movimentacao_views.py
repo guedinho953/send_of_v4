@@ -182,8 +182,8 @@ class MovimentacaoSyncView(LoginRequiredMixin, View):
             client.session = session
             client.cookies = cookies_dict
 
-            # Varre movimentações
-            pages = client.obter_paginas_finais_movimentacoes(quantidade=3)
+            # Varre TODAS as páginas da fila (antes eram só as 3 últimas).
+            pages = client.obter_paginas_movimentacoes()
             movs = []
             for p in pages:
                 data = {'pagina': str(p), 'loginJuiz': ''}
@@ -191,6 +191,23 @@ class MovimentacaoSyncView(LoginRequiredMixin, View):
                 if len(rp.text) > 1000:
                     sp = BeautifulSoup(rp.text, 'html.parser')
                     movs.extend(client.extrair_links_movimentacoes(sp))
+
+            # Evita duplicatas quando a paginação repete linhas.
+            vistos = set()
+            unicos = []
+            for mov in movs:
+                chave = (
+                    mov.get('processo'),
+                    mov.get('tipo'),
+                    mov.get('data'),
+                    mov.get('link_documento'),
+                    mov.get('movimentar'),
+                )
+                if chave in vistos:
+                    continue
+                vistos.add(chave)
+                unicos.append(mov)
+            movs = unicos
 
             if somente_hoje:
                 movs = filtrar_hoje(movs)

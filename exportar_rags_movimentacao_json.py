@@ -41,7 +41,9 @@ def _norm(texto):
                    for c in texto).strip()
 
 
-PERMITIDOS = {'movimentacao', 'localizar', 'intimacao_eletronica'}
+PERMITIDOS = {
+    'movimentacao', 'localizar', 'contadoria', 'intimacao_eletronica',
+}
 BLOQUEADOS = {
     'mandado', 'oficio', 'certidao', 'solicitar_expedicao',
     'solicitar_mandado', 'solicitar_oficio', 'expedir_ar',

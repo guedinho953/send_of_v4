@@ -187,6 +187,15 @@ class ProjudiClient:
 
         ultima = self.obter_ultima_pagina(soup)
         return self.gerar_paginas_finais(ultima, quantidade)
+
+    def obter_paginas_movimentacoes(self, quantidade=None):
+        """Retorna TODAS as páginas (ou as N últimas, se quantidade)."""
+        response = self.session.get(self.URL_MOVIMENTACOES)
+        soup = BeautifulSoup(response.text, 'html.parser')
+        ultima = self.obter_ultima_pagina(soup)
+        if quantidade:
+            return self.gerar_paginas_finais(ultima, quantidade)
+        return list(range(1, ultima + 1))
     
     def extrair_links_movimentacoes(self, soup):
 
