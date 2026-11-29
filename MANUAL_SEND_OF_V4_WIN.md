@@ -283,6 +283,49 @@ diretamente.
 
 ---
 
+## 7.1 RAGs de movimentação simples
+
+As RAGs de movimentação simples executam apenas passos `movimentacao`
+(581/11383), sem certidão, mandado, ofício, solicitação/expedição ou AR.
+
+### Importar do banco do master
+
+```powershell
+# Simulação (não grava)
+python manage.py importar_rags_movimentacao `
+  --sqlite "C:\caminho\do\master\db.sqlite3" `
+  --tenant-id 1 --dry-run
+
+# Importação real
+python manage.py importar_rags_movimentacao `
+  --sqlite "C:\caminho\do\master\db.sqlite3" `
+  --tenant-id 1
+```
+
+O comando lê `processes_ragexample` e `processes_process` do SQLite do
+master, cria/atualiza os processos locais e importa só as RAGs cuja
+sequência é 100% de movimentação simples. RAGs com mandado, ofício,
+certidão, AR ou sequência vazia ficam de fora.
+
+Opções úteis:
+
+- `--atualizar`: atualiza RAGs já existentes.
+- `--incluir-intimacao-eletronica`: inclui passos de intimação eletrônica,
+  desde que sem AR/mandado/ofício/certidão.
+- `--limite N`: limita a leitura.
+
+### Criar uma RAG nova a partir de uma RAG base
+
+Na lista de movimentações:
+
+1. Escolha uma RAG no campo **“Nova RAG simples (sem base)”**.
+2. Clique em **⚙️ Nova RAG de movimentação**.
+
+Se escolher uma RAG base, o sistema copia o `sequencia_cumprimento` dela
+para a nova RAG. O texto de matching (`despacho_observacao`) vem da
+movimentação atual. Se não escolher base, ele cria uma RAG simples com um
+único passo de movimentação.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual

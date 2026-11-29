@@ -356,6 +356,23 @@ class PeticaoFilaViewsTest(TestCase):
         self.assertEqual(kwargs['localizador'], '1')
         self.assertEqual(kwargs['prazo'], 7)
 
+    def test_filtro_rag_movimentacao_simples(self):
+        from processes.rag_movimentacao import (
+            sequencia_movimentacao_simples,
+        )
+
+        self.assertTrue(sequencia_movimentacao_simples([{
+            'tipo': 'movimentacao',
+            'observacao': 'Certifique-se o decurso.',
+            'codigo_mov': '581',
+        }]))
+        self.assertFalse(sequencia_movimentacao_simples([{
+            'tipo': 'mandado', 'template_id': 9,
+        }]))
+        self.assertFalse(sequencia_movimentacao_simples([{
+            'tipo': 'movimentacao', 'fallback_ar': True,
+        }]))
+
     def test_limpar_texto_despacho_remove_cabecalho_e_assinatura(self):
         from projudi.certidao_sugestao import limpar_texto_despacho
 
@@ -405,6 +422,58 @@ class PeticaoFilaViewsTest(TestCase):
         self.assertEqual(
             rag.tipo_certidao, 'impugnacao_embargos_execucao')
         self.assertIn('Certifique-se', rag.despacho_observacao)
+
+    @patch('projudi.services.ProjudiService._get_session_from_cookies',
+           return_value=(object(), {}))
+    @patch('projudi.certidao_sugestao._texto_documento', return_value=(
+        'DESPACHO Intimem-se as partes para manifestação no prazo legal.'))
+    def test_criar_rag_movimentacao_com_base(self, _texto, _sessao):
+        from accounts.models import Tenant
+        from processes.models import Process, RAGExample
+
+        tenant = Tenant.objects.create(
+            name='Tenant RAG base movimento',
+            cnpj='55.555.555/0001-55')
+        process = Process.objects.create(
+            number='0000555-55.2026.8.05.0191',
+            number_normalized='00005555520268050191',
+            tenant=tenant,
+            status='analyzing',
+        )
+        base = RAGExample.objects.create(
+            process=process,
+            tenant=tenant,
+            despacho_ato='Despacho antigo',
+            despacho_observacao='Texto antigo da RAG base.',
+            sequencia_cumprimento=[{
+                'tipo': 'movimentacao',
+                'observacao': 'Certifique-se o decurso.',
+                'codigo_mov': '581',
+            }],
+            active=True,
+        )
+        self.user.tenant = tenant
+        self.user.save(update_fields=['tenant'])
+        resposta = self.client.post(
+            reverse('projudi:movimentacao_criar_rag'),
+            {
+                'processo': process.number,
+                'tipo': 'Mero expediente',
+                'data': '28/11/2026',
+                'link_documento': 'https://projudi/despacho.pdf',
+                'texto_movimentacao': 'Mero expediente 28/11/2026',
+                'modo': 'movimentacao',
+                'rag_base_id': str(base.id),
+            },
+        )
+        self.assertEqual(resposta.status_code, 302)
+        nova = RAGExample.objects.exclude(id=base.id).get(
+            process=process)
+        self.assertEqual(nova.tipo_certidao, '')
+        self.assertEqual(
+            nova.sequencia_cumprimento, base.sequencia_cumprimento)
+        self.assertEqual(nova.suggested_templates.count(), 0)
+        self.assertIn('Intimem-se', nova.despacho_observacao)
 
     @patch('projudi.services.ProjudiService._get_session_from_cookies',
            return_value=(object(), {}))

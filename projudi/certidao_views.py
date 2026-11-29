@@ -1,5 +1,6 @@
 """Dashboard de certidões/prazos DJEN (controle interno)."""
 
+import copy
 import json
 from datetime import datetime
 from pathlib import Path
@@ -202,7 +203,22 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
         link_documento = (request.POST.get('link_documento') or '').strip()
         texto_movimentacao = (
             request.POST.get('texto_movimentacao') or '').strip()
+        evento = (request.POST.get('evento') or '').strip()
         forcar = request.POST.get('forcar') == '1'
+        modo = (request.POST.get('modo') or 'certidao').strip().lower()
+        if modo not in ('certidao', 'movimentacao'):
+            modo = 'certidao'
+        rag_base_id = (request.POST.get('rag_base_id') or '').strip()
+        rag_base = None
+        if modo == 'movimentacao' and rag_base_id.isdigit():
+            from processes.models import RAGExample as _RAG
+            from processes.rag_movimentacao import (
+                rag_movimentacao_simples,
+            )
+            base = _RAG.objects.filter(
+                id=int(rag_base_id), active=True).first()
+            if base and rag_movimentacao_simples(base):
+                rag_base = base
 
         voltar = HttpResponseRedirect(reverse('projudi:movimentacoes'))
         if not processo:
@@ -259,12 +275,27 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
                 projudi_url=link_processo,
             )
 
+        documentos = []
+        if link_documento:
+            documentos.append({
+                'nome': f'Documento — {data or tipo or "movimentação"}',
+                'url': link_documento,
+            })
+
         existente = None
         if not forcar:
-            existente = RAGExample.objects.filter(
+            candidatas = RAGExample.objects.filter(
                 process=proc,
                 despacho_observacao=texto,
-            ).first()
+            )
+            if modo == 'movimentacao':
+                candidatas = candidatas.filter(tipo_certidao='')
+                if rag_base:
+                    # A própria RAG base não impede criar uma cópia.
+                    candidatas = candidatas.exclude(id=rag_base.id)
+            else:
+                candidatas = candidatas.exclude(tipo_certidao='')
+            existente = candidatas.first()
         if existente:
             messages.info(
                 request,
@@ -278,13 +309,65 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
                 ))
             return voltar
 
+        if modo == 'movimentacao':
+            if rag_base:
+                sequencia = copy.deepcopy(
+                    rag_base.sequencia_cumprimento or [])
+            else:
+                sequencia = [{
+                    'tipo': 'movimentacao',
+                    'observacao': texto[:500],
+                    'codigo_mov': '581',
+                    'descricao_mov': (
+                        tipo or 'Cumprimento de Decisão')[:100],
+                }]
+            rag = RAGExample.objects.create(
+                process=proc,
+                tenant=tenant,
+                despacho_ato=(
+                    tipo
+                    or (rag_base.despacho_ato if rag_base else '')
+                    or 'Movimentação'
+                )[:200],
+                despacho_observacao=texto,
+                despacho_data=data,
+                evento_despacho=evento,
+                documentos=documentos,
+                tipo_certidao='',
+                sequencia_cumprimento=sequencia,
+                tipo_localizador=(
+                    rag_base.tipo_localizador if rag_base else ''),
+                localizador=rag_base.localizador if rag_base else '',
+                tipo_conclusao=(
+                    rag_base.tipo_conclusao if rag_base else ''),
+                juiz_conclusao=(
+                    rag_base.juiz_conclusao if rag_base else ''),
+                seguranca_juizo=(
+                    rag_base.seguranca_juizo if rag_base else ''),
+                similaridade_minima=(
+                    rag_base.similaridade_minima if rag_base else None),
+                frases_bloqueio=(
+                    copy.deepcopy(rag_base.frases_bloqueio or [])
+                    if rag_base else []),
+                exigir_todas_frases=(
+                    rag_base.exigir_todas_frases
+                    if rag_base else False),
+                active=True,
+            )
+            origem = (
+                f'fluxo da RAG base #{rag_base.id}'
+                if rag_base else 'movimentação simples')
+            messages.success(
+                request,
+                f'✅ RAG de movimentação #{rag.id} criada a partir do '
+                f'{origem}. Revise a observação e os passos no admin.',
+            )
+            if request.user.is_staff:
+                return HttpResponseRedirect(reverse(
+                    'admin:processes_ragexample_change', args=[rag.id]))
+            return voltar
+
         tipo_certidao = _tipo_por_texto(texto)
-        documentos = []
-        if link_documento:
-            documentos.append({
-                'nome': f'Documento — {data or tipo or "movimentação"}',
-                'url': link_documento,
-            })
         rag = RAGExample.objects.create(
             process=proc,
             tenant=tenant,

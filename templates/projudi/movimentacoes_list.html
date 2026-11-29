@@ -107,15 +107,36 @@
                             <input type="hidden" name="processo" value="{{ m.processo }}">
                             <input type="hidden" name="tipo" value="{{ m.tipo|default:'' }}">
                             <input type="hidden" name="data" value="{{ m.data|default:'' }}">
+                            <input type="hidden" name="evento" value="{{ m.evento|default:'' }}">
                             <input type="hidden" name="link_processo" value="{{ m.link_processo|default:'' }}">
                             <input type="hidden" name="link_documento" value="{{ m.link_documento|default:'' }}">
                             <input type="hidden" name="texto_movimentacao"
                                    value="{{ m.tipo|default:'' }} {{ m.data|default:'' }}">
                             <input type="hidden" name="forcar" class="forcar-rag" value="">
-                            <button type="submit" class="btn btn-sm"
+                            <select name="rag_base_id"
+                                    style="max-width:260px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;">
+                                <option value="">Nova RAG simples (sem base)</option>
+                                {% for r in rags_movimentacao %}
+                                <option value="{{ r.id }}">
+                                    #{{ r.id }} — {{ r.despacho_ato|truncatechars:55 }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" name="modo" value="certidao"
+                                    class="btn btn-sm"
                                     style="background:#7c3aed; color:#fff;">
-                                🧠 Gerar RAG
+                                🧠 RAG de certidão
                             </button>
+                            <button type="submit" name="modo" value="movimentacao"
+                                    class="btn btn-sm"
+                                    style="background:#0f766e; color:#fff;"
+                                    title="Cria uma RAG só de movimentação, sem certidão, mandado ou ofício.">
+                                ⚙️ Nova RAG de movimentação
+                            </button>
+                            <div style="font-size:10px; color:#6b7280; margin-top:3px;">
+                                A RAG de movimentação usa só passos simples.
+                                Escolha uma RAG base para copiar o fluxo.
+                            </div>
                         </form>
                     </td>
                 </tr>

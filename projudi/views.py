@@ -108,6 +108,7 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
         context = super().get_context_data(**kwargs)
         from .assinantes_certidao import ASSINANTE_PADRAO, ASSINANTES, CARGOS
         from .peticoes_inominado import TIPOS_CERTIDAO
+        from processes.rag_movimentacao import rags_movimentacao_simples
 
         tipos_movimentacao = {
             'cumprimento_sentenca',
@@ -128,6 +129,7 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
         ]
         context['assinante_padrao'] = ASSINANTE_PADRAO
         context['cargos'] = CARGOS
+        context['rags_movimentacao'] = rags_movimentacao_simples()[:50]
         context['session_active'] = ProjudiSession.objects.filter(
             user=self.request.user, 
             status='active'
