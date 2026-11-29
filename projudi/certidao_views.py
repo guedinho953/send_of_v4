@@ -203,13 +203,25 @@ class ExecutarRagMovimentacaoView(LoginRequiredMixin, View):
             messages.error(
                 request, 'RAG ou processo não informado.')
             return voltar
-        rag = RAGExample.objects.filter(
-            id=int(rag_id), active=True).first()
-        if not rag or not rag_movimentacao_simples(rag):
+        rag = RAGExample.objects.filter(id=int(rag_id)).first()
+        if not rag:
             messages.error(
                 request,
-                'Esta RAG não é de movimentação simples (ou não está '
-                'ativa). Nada foi executado.')
+                f'RAG #{rag_id} não encontrada. Ela pode ter sido '
+                'excluída; atualize a fila de movimentações.')
+            return voltar
+        if not rag.active:
+            messages.error(
+                request,
+                f'RAG #{rag.id} está inativa. Ative-a no admin antes de '
+                'executar.')
+            return voltar
+        if not rag_movimentacao_simples(rag):
+            messages.error(
+                request,
+                f'RAG #{rag.id} não é de movimentação simples. Confira: '
+                'tipo de certidão deve estar vazio e a sequência deve '
+                'usar apenas "movimentacao" ou "localizar".')
             return voltar
         sessao = ProjudiService(
             request.user)._get_session_from_cookies()
