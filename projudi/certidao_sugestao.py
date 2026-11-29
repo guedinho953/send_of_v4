@@ -167,6 +167,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
     """Retorna o tipo de certidão e os localizadores sugeridos pela RAG."""
     from processes.models import RAGExample
     from processes.movimentacoes_service import buscar_cumprimentos_similares
+    from processes.rag_movimentacao import rag_movimentacao_simples
     from projudi.peticoes_inominado import TIPOS_CERTIDAO
     from projudi.services import ProjudiService
 
@@ -232,7 +233,11 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
     todas = []
     for similar in similares:
         candidata = RAGExample.objects.filter(id=similar['id']).first()
-        if not candidata or not candidata.tipo_certidao:
+        if not candidata:
+            continue
+        # RAG de certidão OU RAG de movimentação simples (sem certidão).
+        if (not candidata.tipo_certidao
+                and not rag_movimentacao_simples(candidata)):
             continue
         todas.append((similar, candidata))
         minima = candidata.similaridade_minima or 40
@@ -267,7 +272,9 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
     if rag_id:
         forcada = RAGExample.objects.filter(
             pk=rag_id, active=True).first()
-        if forcada and forcada.tipo_certidao:
+        if forcada and (
+                forcada.tipo_certidao
+                or rag_movimentacao_simples(forcada)):
             rag = forcada
             tipo = forcada.tipo_certidao
             origem = 'rag'
@@ -288,10 +295,13 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
     )
     alternativas = []
     for similar, candidata in todas[:3]:
-        label_alt = next(
-            (t['label'] for t in TIPOS_CERTIDAO
-             if t['valor'] == candidata.tipo_certidao),
-            candidata.tipo_certidao)
+        if rag_movimentacao_simples(candidata):
+            label_alt = 'Movimentação simples'
+        else:
+            label_alt = next(
+                (t['label'] for t in TIPOS_CERTIDAO
+                 if t['valor'] == candidata.tipo_certidao),
+                candidata.tipo_certidao)
         alternativas.append({
             'id': candidata.id,
             'nome': f'RAG #{candidata.id} — {label_alt}',
@@ -299,23 +309,29 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
             'similaridade_pct': round(
                 similar.get('jaccard', 0) * 100),
         })
-    if not tipo:
+
+    rag_mov = bool(rag and rag_movimentacao_simples(rag))
+    if not tipo and not rag_mov:
         tipo = _tipo_por_texto(texto)
         if tipo:
             origem = 'texto'
 
-    if not tipo:
+    if not tipo and not rag_mov:
         resultado['mensagem'] = 'Nenhuma RAG com certidão configurada.'
         return resultado
 
-    label = next(
-        (t['label'] for t in TIPOS_CERTIDAO if t['valor'] == tipo),
-        tipo,
+    label = (
+        'Movimentação simples'
+        if rag_mov else
+        next(
+            (t['label'] for t in TIPOS_CERTIDAO if t['valor'] == tipo),
+            tipo,
+        )
     )
     tipo_localizador, localizador = (
         _localizadores_da_rag(rag) if rag else ('', ''))
     template = None
-    if rag:
+    if rag and not rag_mov:
         template = rag.suggested_templates.filter(
             template_type='certidao', active=True).first()
 
@@ -350,9 +366,6 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
             if rag else []),
         'prazo_dias': (
             getattr(rag, 'prazo_dias', None) if rag else None),
-        'modo_saida': (
-            getattr(rag, 'modo_saida', '') or 'certidao'
-            if rag else 'certidao'),
         'seguranca_juizo': (
             getattr(rag, 'seguranca_juizo', '') if rag else ''),
         'intimacoes': (
@@ -363,8 +376,25 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
         'observacao_intempestiva': (
             getattr(rag, 'observacao_intempestiva', '') if rag else ''),
         'template_id': template.id if template else None,
-        'template_nome': template.name if template else '',
+        'template_nome': (
+            'Movimentação simples'
+            if rag_mov else (template.name if template else '')),
+        'movimentacao_simples': rag_mov,
+        'passos_movimentacao': (
+            len(rag.sequencia_cumprimento or []) if rag_mov else 0),
+        'sequencia_cumprimento': (
+            list(rag.sequencia_cumprimento or []) if rag_mov else []),
+        'modo_saida': (
+            'movimentacao_simples' if rag_mov else
+            (getattr(rag, 'modo_saida', '') or 'certidao'
+             if rag else 'certidao')),
     })
+
+    if rag_mov:
+        resultado['mensagem'] = (
+            f'RAG de movimentação simples #{rag.id} encontrada '
+            f'({len(rag.sequencia_cumprimento or [])} passo(s)).')
+        return resultado
 
     if tipo == 'impugnacao_embargos_execucao':
         from django.urls import reverse

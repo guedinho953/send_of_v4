@@ -646,3 +646,52 @@ class PeticaoFilaViewsTest(TestCase):
         self.assertEqual(kwargs['categoria'], 'intimacao')
         self.assertEqual(kwargs['observacao'],
                          'Intime-se da observação.')
+
+
+class ExecutarRagMovimentacaoTest(TestCase):
+    def setUp(self):
+        from accounts.models import Tenant
+        from processes.models import Process, RAGExample
+
+        self.tenant = Tenant.objects.create(
+            name='Tenant exec RAG', cnpj='44.444.444/0001-44')
+        self.user = get_user_model().objects.create_user(
+            email='teste-exec-rag@local', password='x',
+            first_name='Teste', tenant=self.tenant)
+        self.client.force_login(self.user)
+        self.processo = Process.objects.create(
+            number='0000444-44.2026.8.05.0191',
+            number_normalized='00004444420268050191',
+            tenant=self.tenant,
+            status='analyzing',
+        )
+        self.rag = RAGExample.objects.create(
+            process=self.processo,
+            tenant=self.tenant,
+            despacho_ato='Mero expediente',
+            despacho_observacao='Certifique-se o decurso.',
+            sequencia_cumprimento=[{
+                'tipo': 'movimentacao',
+                'observacao': 'Certifique-se o decurso.',
+                'codigo_mov': '581',
+            }],
+            active=True,
+        )
+
+    @patch('expedir_rapido._executar_sequencia_rapido')
+    @patch('projudi.services.ProjudiService._get_session_from_cookies',
+           return_value=(object(), {}))
+    def test_executa_rag_movimentacao_simples(self, _sessao, executar):
+        resposta = self.client.post(
+            reverse('projudi:executar_rag_movimentacao'),
+            {
+                'rag_id': str(self.rag.id),
+                'processo': self.processo.number,
+                'link_processo': 'https://projudi/processo',
+                'texto_movimentacao': 'Mero expediente',
+            },
+        )
+        self.assertEqual(resposta.status_code, 302)
+        executar.assert_called_once()
+        self.assertEqual(
+            executar.call_args.args[0], self.rag.sequencia_cumprimento)

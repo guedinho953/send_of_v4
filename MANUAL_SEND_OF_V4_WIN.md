@@ -366,6 +366,16 @@ para a nova RAG. O texto de matching (`despacho_observacao`) vem da
 movimentação atual. Se não escolher base, ele cria uma RAG simples com um
 único passo de movimentação.
 
+Na própria fila de movimentações, quando o despacho casa com uma RAG de
+movimentação simples, aparece:
+
+- o rótulo **⚙️ RAG de movimentação**;
+- o botão **⚙️ Executar RAG de movimentação** para rodar aquela RAG
+  específica no processo.
+
+A sugestão inclui RAGs sem certidão, desde que a sequência seja só de
+movimentação/localizador.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual

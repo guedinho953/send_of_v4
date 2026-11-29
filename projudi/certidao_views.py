@@ -185,6 +185,66 @@ class CertidaoSugestaoMovimentacaoView(LoginRequiredMixin, View):
             rag_id=rag_id))
 
 
+class ExecutarRagMovimentacaoView(LoginRequiredMixin, View):
+    """Executa uma RAG de movimentação simples encontrada na fila."""
+
+    def post(self, request):
+        from processes.models import RAGExample
+        from processes.rag_movimentacao import rag_movimentacao_simples
+        from projudi.services import ProjudiService
+
+        rag_id = (request.POST.get('rag_id') or '').strip()
+        processo = (request.POST.get('processo') or '').strip()
+        link_processo = (
+            request.POST.get('link_processo') or '').strip()
+        texto = (request.POST.get('texto_movimentacao') or '').strip()
+        voltar = HttpResponseRedirect(reverse('projudi:movimentacoes'))
+        if not rag_id.isdigit() or not processo:
+            messages.error(
+                request, 'RAG ou processo não informado.')
+            return voltar
+        rag = RAGExample.objects.filter(
+            id=int(rag_id), active=True).first()
+        if not rag or not rag_movimentacao_simples(rag):
+            messages.error(
+                request,
+                'Esta RAG não é de movimentação simples (ou não está '
+                'ativa). Nada foi executado.')
+            return voltar
+        sessao = ProjudiService(
+            request.user)._get_session_from_cookies()
+        if not sessao:
+            messages.error(request, 'Sessão do Projudi não disponível.')
+            return voltar
+        session, cookies = sessao
+        try:
+            from expedir_rapido import _executar_sequencia_rapido
+
+            mov = {
+                'processo': processo,
+                'link_processo': link_processo or rag.process.projudi_url,
+            }
+            _executar_sequencia_rapido(
+                rag.sequencia_cumprimento,
+                mov,
+                processo,
+                texto or rag.despacho_observacao,
+                session,
+                cookies,
+                request.user,
+                rag,
+            )
+            messages.success(
+                request,
+                f'✅ RAG de movimentação #{rag.id} executada para '
+                f'{processo}. Confira os logs e o Projudi.',
+            )
+        except Exception as exc:
+            messages.error(
+                request, f'Erro ao executar RAG #{rag.id}: {exc}')
+        return voltar
+
+
 class CriarRagMovimentacaoView(LoginRequiredMixin, View):
     """Cria uma RAG a partir do documento/texto de uma movimentação."""
 

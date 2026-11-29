@@ -29,6 +29,11 @@ urlpatterns = [
         certidao_views.CriarRagMovimentacaoView.as_view(),
         name='movimentacao_criar_rag',
     ),
+    path(
+        'movimentacoes/rag/executar/',
+        certidao_views.ExecutarRagMovimentacaoView.as_view(),
+        name='executar_rag_movimentacao',
+    ),
     path('oficios/', views.OficiosListView.as_view(), name='oficios'),
 
     # Aba Oficios (ENVIO)
