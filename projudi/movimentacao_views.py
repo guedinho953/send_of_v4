@@ -183,6 +183,7 @@ class MovimentacaoSyncView(LoginRequiredMixin, View):
             client.cookies = cookies_dict
 
             # Varre TODAS as páginas da fila (antes eram só as 3 últimas).
+            import random
             import time
             pages = client.obter_paginas_movimentacoes()
             movs = []
@@ -192,7 +193,7 @@ class MovimentacaoSyncView(LoginRequiredMixin, View):
                 if len(rp.text) > 1000:
                     sp = BeautifulSoup(rp.text, 'html.parser')
                     movs.extend(client.extrair_links_movimentacoes(sp))
-                time.sleep(0.5)
+                time.sleep(random.uniform(0.8, 2.0))
 
             # Evita duplicatas quando a paginação repete linhas.
             vistos = set()
@@ -225,7 +226,7 @@ class MovimentacaoSyncView(LoginRequiredMixin, View):
             importados = 0
             for mov in movs:
                 # Evita rajada de downloads de PDF e bloqueio do Projudi.
-                time.sleep(0.35)
+                time.sleep(random.uniform(1.2, 3.0))
                 proc_num = mov.get('processo', '')
                 doc_url = mov.get('link_documento', '')
                 if not proc_num or not doc_url:

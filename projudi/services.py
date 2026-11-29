@@ -66,6 +66,7 @@ class ProjudiService:
         somente a primeira página, escondendo as movimentações antigas da
         fila.
         """
+        import random
         import time
 
         from bs4 import BeautifulSoup
@@ -105,6 +106,7 @@ class ProjudiService:
                 break
             soup_pagina = BeautifulSoup(resposta.text, 'html.parser')
             movs.extend(client.extrair_links_movimentacoes(soup_pagina))
+            time.sleep(random.uniform(0.8, 2.0))
 
         # A paginação pode repetir a mesma linha; remove duplicatas.
         vistos = set()

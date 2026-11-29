@@ -638,10 +638,11 @@ Regras implementadas em 29/11/2026:
 - a página **Movimentações Projudi** não analisa mais a RAG de todas as
   linhas ao abrir; cada linha tem **🔎 Analisar RAG** e só baixa o PDF
   quando clicada;
-- o botão **🔎 Analisar todas (devagar)** espera **2 segundos** entre uma
-  linha e outra e para no primeiro erro;
-- a sincronização espera **0,5 s** entre páginas e **0,35 s** entre
-  documentos;
+- o botão **🔎 Analisar 5 (devagar)** analisa no máximo **5 linhas por
+  vez**, com intervalo **aleatório de 4 a 9 segundos**, e para no primeiro
+  erro;
+- a sincronização usa intervalo **aleatório** (0,8–2 s entre páginas e
+  1,2–3 s entre documentos) para não parecer rajada de robô;
 - a paginação continua buscando todas as páginas, mas sem rajada de PDFs.
 
 Se acontecer Access Denied:

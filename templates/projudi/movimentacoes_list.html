@@ -43,8 +43,9 @@
                 🔎 Só RAGs
             </button>
             <button type="button" id="btn-analisar-todas" class="btn btn-sm"
-                    style="background:#92400e; color:#fff; border:0; cursor:pointer;">
-                🔎 Analisar todas (devagar)
+                    style="background:#92400e; color:#fff; border:0; cursor:pointer;"
+                    title="Analisa no máximo 5 por vez, com intervalo aleatório">
+                🔎 Analisar 5 (devagar)
             </button>
             <span id="rag-contador" style="font-size:11px; color:#6b7280;"></span>
             <small style="color:#92400e;">
@@ -763,19 +764,25 @@ const btnAnalisarTodas = document.getElementById('btn-analisar-todas');
 if (btnAnalisarTodas) {
     btnAnalisarTodas.addEventListener('click', async function () {
         const spans = Array.from(
-            document.querySelectorAll('.sugestao-certidao'));
-        if (!spans.length) return;
+            document.querySelectorAll('.sugestao-certidao'))
+            .filter(function (el) {
+                return el.dataset.analisado !== '1';
+            })
+            .slice(0, 5);
+        if (!spans.length) {
+            alert('Não há linhas pendentes para analisar.');
+            return;
+        }
         if (!confirm(
-                'Analisar a RAG de ' + spans.length +
-                ' movimentações? Vai devagar, com 2 segundos entre cada ' +
-                'uma, para não bloquear o Projudi.')) {
+                'Analisar a RAG de até 5 movimentações, com intervalo ' +
+                'aleatório de 4 a 9 segundos entre cada uma? Faça isso ' +
+                'em pequenas levas para não parecer robô.')) {
             return;
         }
         btnAnalisarTodas.disabled = true;
         try {
             for (let i = 0; i < spans.length; i++) {
                 const el = spans[i];
-                if (el.dataset.analisado === '1') continue;
                 btnAnalisarTodas.textContent =
                     'Analisando ' + (i + 1) + '/' + spans.length + '...';
                 await carregarSugestao(el);
@@ -785,13 +792,14 @@ if (btnAnalisarTodas) {
                         'aguarde alguns minutos antes de tentar novamente.');
                     break;
                 }
+                const espera = 4000 + Math.floor(Math.random() * 5000);
                 await new Promise(function (resolve) {
-                    setTimeout(resolve, 2000);
+                    setTimeout(resolve, espera);
                 });
             }
         } finally {
             btnAnalisarTodas.disabled = false;
-            btnAnalisarTodas.textContent = '🔎 Analisar todas (devagar)';
+            btnAnalisarTodas.textContent = '🔎 Analisar 5 (devagar)';
         }
     });
 }
