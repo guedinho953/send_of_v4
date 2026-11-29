@@ -97,7 +97,8 @@ RODAPE = '''<div style="font-size:7pt; font-family:'Courier New',monospace; marg
 
 
 def html_certidao_padrao(
-        texto: str, titulo: str = 'CERTIDÃO', detalhes: str = '') -> str:
+        texto: str, titulo: str = 'CERTIDÃO', detalhes: str = '',
+        extra_html: str = '') -> str:
     """Monta o HTML completo de uma certidão a partir de texto simples.
 
     O texto é escapado, mas placeholders Django (``{{ processo }}``,
@@ -114,6 +115,7 @@ def html_certidao_padrao(
 <div style="font-size:10pt; font-family:'Courier New',monospace; margin:0 0 18px; text-align:justify; text-indent:80px; line-height:1.4;">
   {corpo}
 </div>
+{extra_html}
 <div style="font-size:10pt; font-family:'Courier New',monospace; margin:0 0 10px; text-align:justify; text-indent:80px;">
   O referido é verdade,<br>Dou fé.
 </div>

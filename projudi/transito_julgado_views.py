@@ -263,15 +263,32 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
             previsao = max(datas)
             nomes_pendentes = ', '.join(
                 f"{p['nome']} ({p['status']})" for p in pendentes)
-            observacao = _intro_certidao(
-                resultado['processo'], 'todos', ocorrido=False)
-            observacao += (
-                f' O trânsito em julgado geral ocorrerá em '
+            observacao = (
+                'Certifico para os devidos fins que o Trânsito em Julgado '
+                f'do Processo n° {resultado["processo"]} para todas as '
+                'partes, ainda NÃO OCORREU, conforme os atos ocorridos no '
+                'processo, o trânsito em julgado geral ocorrerá em '
                 f'{previsao.strftime("%d/%m/%Y")}, após o decurso do prazo '
                 'da última parte intimada.'
             )
             if nomes_pendentes:
                 observacao += f' Partes pendentes: {nomes_pendentes}.'
+            renunciadas = [
+                p for p in partes
+                if p.get('status') == 'RENÚNCIA/DISPENSA'
+            ]
+            frase_renuncia = ''
+            if renunciadas:
+                nomes_ren = '; '.join(
+                    str(p.get('nome') or '') for p in renunciadas)
+                frase_renuncia = (
+                    'Ressalte-se que há registro de renúncia ao prazo de '
+                    f'recurso da parte: {nomes_ren}.')
+            else:
+                frase_renuncia = (
+                    'Ressalte-se que não há registro de petições expressas '
+                    'de renúncia ao prazo de recurso.')
+            observacao += ' ' + frase_renuncia
 
             if request.POST.get('juntar_observacao') == 'on':
                 record = MovimentacaoService(request.user).importar(
@@ -337,10 +354,23 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
                     '<th>ÚLTIMO DIA</th><th>TRÂNSITO</th></tr>'
                     + ''.join(linhas) + '</table>'
                 )
+                corpo_cert = observacao
+                extra_html = ''
+                if frase_renuncia:
+                    corpo_cert = observacao.replace(
+                        ' ' + frase_renuncia, '')
+                    extra_html = (
+                        '<div style="font-size:10pt;'
+                        "font-family:'Courier New',monospace;"
+                        'margin:0 0 18px;text-align:justify;'
+                        'text-indent:80px;">'
+                        f'<strong>{frase_renuncia}</strong></div>'
+                    )
                 html = html_certidao_padrao(
-                    observacao,
+                    corpo_cert,
                     titulo='CERTIDÃO DE PREVISÃO DE TRÂNSITO EM JULGADO',
                     detalhes=detalhes,
+                    extra_html=extra_html,
                 )
                 html = Template(html).render(Context({
                     'processo': resultado['processo'],
