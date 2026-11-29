@@ -93,6 +93,22 @@ class JuntarIntimarPlanTest(TestCase):
         self.assertIn('numeroProcesso=12345678901234', plano['processo_url'])
         localizar.assert_called_once()
 
+    def test_renuncia_recursal_ignora_procuracao(self):
+        from projudi.transito_julgado_service import (
+            _texto_tem_renuncia_recursal,
+        )
+
+        procuracao = (
+            'PROCURAÇÃO HÍBRIDA. Poderes especiais para renunciar ao '
+            'direito sobre o qual se funda a ação e para interpor '
+            'recurso. A parte não renuncia ao prazo recursal.')
+        self.assertFalse(_texto_tem_renuncia_recursal(procuracao))
+
+        renuncia = (
+            'A parte BANCO PAN S A renuncia expressamente ao prazo de '
+            'recurso da sentença.')
+        self.assertTrue(_texto_tem_renuncia_recursal(renuncia))
+
     def test_sentenca_considera_embargos_declaracao_nao_acolhidos(self):
         from projudi.transito_julgado_service import TransitoJulgadoService
 

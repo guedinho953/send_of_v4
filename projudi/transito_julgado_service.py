@@ -46,6 +46,51 @@ def _norm_nome(texto):
     return re.sub(r'[^A-Z0-9 ]+', ' ', _norm(texto or '')).strip()
 
 
+# Frases que caracterizam renúncia/dispensa do prazo recursal. Não basta
+# achar "renunciar" + "recurso" no mesmo documento: procurações e
+# substabelecimentos trazem esses termos em cláusulas genéricas de poderes.
+PADROES_RENUNCIA = (
+    r'RENUNCIA\s+(?:EXPRESSA(?:MENTE)?\s+)?(?:AO|A)\s+'
+    r'(?:PRAZO|DIREITO)\s+(?:DE\s+)?RECURSO',
+    r'RENUNCIA\s+(?:AO|A)\s+RECURSO',
+    r'RENUNCIA\s+(?:AO|A)\s+PRAZO\s+RECURSAL',
+    r'RENUNCI(?:O|A)\s+(?:AO|A)\s+(?:PRAZO|DIREITO)\s+'
+    r'(?:DE\s+)?RECORRER',
+    r'DESIST(?:E|ENCIA)\s+(?:DO|DA)\s+(?:PRAZO|DIREITO)\s+'
+    r'(?:DE\s+)?RECURSO',
+    r'DISPENSA\s+(?:DO|DA)\s+(?:PRAZO|DIREITO)\s+(?:DE\s+)?RECURSO',
+    r'DISPENSA\s+(?:O\s+)?PRAZO\s+RECURSAL',
+)
+
+# Documentos que não são petição de renúncia e costumam conter as palavras
+# "renunciar" e "recurso" em cláusulas de poderes.
+DOCUMENTOS_NAO_RENUNCIA = (
+    'PROCURACAO',
+    'SUBSTABELECIMENTO',
+    'INSTRUMENTO DE MANDATO',
+    'ESTATUTO SOCIAL',
+    'CONTRATO SOCIAL',
+    'PODERES ESPECIAIS',
+)
+
+
+def _texto_tem_renuncia_recursal(texto) -> bool:
+    """True só quando o documento renuncia/dispensa o prazo recursal.
+
+    Evita falso positivo de procuração, substabelecimento e cláusulas
+    genéricas de poderes, que contêm "renunciar" e "recurso" sem que a
+    parte esteja renunciando ao prazo naquele processo.
+    """
+    norm = _norm(texto)
+    if any(k in norm[:1500] for k in DOCUMENTOS_NAO_RENUNCIA):
+        return False
+    if re.search(
+            r'\bNAO\s+(?:HA|EXISTE|RENUNCIO|RENUNCIA|'
+            r'DESISTO|DISPENSO)\b', norm):
+        return False
+    return any(re.search(padrao, norm) for padrao in PADROES_RENUNCIA)
+
+
 class TransitoJulgadoService:
     def __init__(self, user):
         self.user = user
@@ -327,9 +372,7 @@ class TransitoJulgadoService:
                     continue
                 if not texto:
                     continue
-                norm = _norm(texto)
-                if not (('RENUNCIA' in norm or 'DISPENSA' in norm)
-                        and 'RECURSO' in norm):
+                if not _texto_tem_renuncia_recursal(texto):
                     continue
                 compacto = _nome_compacto(texto)
                 for nome, nomes in alvos.items():
