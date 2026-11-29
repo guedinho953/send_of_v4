@@ -307,12 +307,31 @@ class MovimentacaoService:
                 time.sleep(1)
 
                 if cod_mov == '11383':
-                    # 11383 (Cumprimento de Ofício) — não precisa de grid
-                    # Só injeta a descrição direto
-                    page.evaluate(f'''() => {{
-                        var desc = document.getElementById('descCategoriaMovimentacao');
-                        if (desc) {{ desc.value = '{desc_mov}'; desc.dispatchEvent(new Event('change', {{bubbles:true}})); }}
-                    }}''')
+                    # Previsão de trânsito: clicar Buscar Movimentação
+                    # para o Projudi preencher "Ato Ordinatório".
+                    from projudi.intimacao_service import _norm
+                    if 'PREVISAO' in _norm(desc_mov):
+                        try:
+                            page.click('#btnBuscaMovimentacao', timeout=5000)
+                            time.sleep(2)
+                            try:
+                                alert = page.wait_for_event(
+                                    'dialog', timeout=5000)
+                                alert.accept()
+                                time.sleep(1)
+                            except Exception:
+                                pass
+                            print('   ✅ Buscar movimentação: Ato Ordinatório')
+                        except Exception:
+                            page.evaluate(f'''() => {{
+                                var desc = document.getElementById('descCategoriaMovimentacao');
+                                if (desc) {{ desc.value = '{desc_mov}'; desc.dispatchEvent(new Event('change', {{bubbles:true}})); }}
+                            }}''')
+                    else:
+                        page.evaluate(f'''() => {{
+                            var desc = document.getElementById('descCategoriaMovimentacao');
+                            if (desc) {{ desc.value = '{desc_mov}'; desc.dispatchEvent(new Event('change', {{bubbles:true}})); }}
+                        }}''')
                     time.sleep(1)
                     print(f'   ✅ Código 11383 injetado: {desc_mov}')
                 else:
