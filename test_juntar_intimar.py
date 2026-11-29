@@ -88,6 +88,62 @@ class JuntarIntimarPlanTest(TestCase):
         executar.assert_called_once()
 
     @patch('projudi.juntar_views.executar_juntada_e_intimacao')
+    def test_inominado_com_preparo_junta_e_intima_recorrido(self, executar):
+        executar.return_value = (True, SimpleNamespace(id=124), True, '')
+        resposta = self.client.post(
+            reverse('projudi:certidao_juntar_intimar',
+                    args=[self.registro.id]),
+            {
+                'acao': 'juntar_intimar',
+                'processo_url': (
+                    'https://projudi.tjba.jus.br/projudi/listagens/'
+                    'DadosProcesso?numeroProcesso=12345678901234'),
+                'polo': 'res',
+                'prazo': '10',
+                'confirmo': 'on',
+            },
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(
+            resposta, 'recorrido (contrarrazões) intimado(a)')
+        executar.assert_called_once()
+        plano = executar.call_args.kwargs['plano']
+        self.assertEqual(plano['situacao'], 'preparo')
+        self.assertEqual(plano['polo'], 'res')
+        self.assertEqual(plano['prazo'], '10')
+        self.assertIn('recorrido', plano['observacao_intimacao'])
+
+    @patch('projudi.juntar_views.executar_intimacao')
+    def test_inominado_ja_juntado_apenas_intima_recorrido(self, intimar):
+        intimar.return_value = (True, '')
+        MovimentacaoRecord.objects.create(
+            processo=self.registro.processo,
+            descricao_movimentacao='Certidão de Recurso Inominado (COJE)',
+            status='cumprido',
+            user=self.user,
+        )
+        resposta = self.client.post(
+            reverse('projudi:certidao_juntar_intimar',
+                    args=[self.registro.id]),
+            {
+                'acao': 'intimar',
+                'processo_url': (
+                    'https://projudi.tjba.jus.br/projudi/listagens/'
+                    'DadosProcesso?numeroProcesso=12345678901234'),
+                'polo': 'res',
+                'prazo': '10',
+                'confirmo': 'on',
+            },
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(
+            resposta, 'recorrido (contrarrazões) intimado(a)')
+        intimar.assert_called_once()
+        plano = intimar.call_args.args[2]
+        self.assertTrue(plano['ja_juntada'])
+        self.assertTrue(plano['pode_intimar'])
+
+    @patch('projudi.juntar_views.executar_juntada_e_intimacao')
     def test_embargos_tempestivos_junta_e_intima_embargado(self, executar):
         registro = PrazoDjenRecord.objects.create(
             processo='0000002-22.2026.8.05.0191',
@@ -242,6 +298,44 @@ class JuntarIntimarPlanTest(TestCase):
             'Juntada da Certidão de INTEMPESTIVIDADE da '
             'impugnação/Embargos à Execução',
         )
+
+    @patch(
+        'projudi.movimentacao_service.MovimentacaoService.executar_com_intimacao',
+        return_value=True,
+    )
+    @patch(
+        'projudi.juntar_service.executar_juntada',
+        return_value=(True, SimpleNamespace(id=11)),
+    )
+    def test_executar_juntada_e_intimacao_inominado(self, juntar, intimar):
+        from projudi.juntar_service import executar_juntada_e_intimacao
+
+        registro = SimpleNamespace(
+            processo='0000005-55.2026.8.05.0191',
+            tipo_prazo='inominado',
+        )
+        plano = {
+            'pode_intimar': True,
+            'ja_juntada': False,
+            'observacao_intimacao': (
+                'Intime(m)-se o(s) recorrido(s) para contrarrazões.'),
+            'proc_projudi': '12345678901234',
+            'prazo_codigo': '3',
+            'motivo_intimacao': '3',
+            'polo': 'res',
+        }
+        ok, record, intimacao_ok, erro = executar_juntada_e_intimacao(
+            registro, self.user, plano=plano)
+        self.assertTrue(ok)
+        self.assertEqual(record.id, 11)
+        self.assertTrue(intimacao_ok)
+        self.assertEqual(erro, '')
+        juntar.assert_called_once()
+        intimar.assert_called_once()
+        kwargs = intimar.call_args.kwargs
+        self.assertEqual(kwargs['prazo_intimacao'], '3')
+        self.assertEqual(kwargs['polo_intimacao'], 'res')
+        self.assertIn('recorrido', kwargs['observacao'])
 
     @patch(
         'projudi.movimentacao_service.MovimentacaoService.executar_com_intimacao',

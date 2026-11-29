@@ -347,13 +347,13 @@ def montar_plano(registro, user=None, processo_url='', polo='',
     )
 
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':
-        pode_intimar = situacao == 'embargos_tempestivos' and not ja_juntada
+        pode_intimar = situacao == 'embargos_tempestivos'
     else:
         pode_intimar = (
             registro.tipo_prazo == 'inominado'
             and situacao in ('preparo', 'gratuidade', 'intempestivo')
-            and not ja_juntada
         )
+    pode_juntar_intimar = pode_intimar and not ja_juntada
 
     prazo_codigo = {
         '5': '2', '10': '3', '15': '4',
@@ -399,6 +399,7 @@ def montar_plano(registro, user=None, processo_url='', polo='',
         'tipo_conclusao': registro.tipo_conclusao or '18',
         'juiz_conclusao': registro.juiz_conclusao or '41201',
         'pode_intimar': pode_intimar,
+        'pode_juntar_intimar': pode_juntar_intimar,
         'observacao_juntada': _observacao_juntada(
             registro, template_nome),
         'observacao_intimacao': observacao_intimacao,
@@ -526,14 +527,17 @@ def executar_juntada_e_intimacao(registro, user, plano=None):
     Retorna ``(juntada_ok, record, intimacao_ok, erro_intimacao)``.
     """
     plano = plano or montar_plano(registro, user)
-    if registro.tipo_prazo != 'impugnacao_embargos_execucao':
+    if registro.tipo_prazo not in (
+            'impugnacao_embargos_execucao', 'inominado'):
         raise ValueError(
-            'A juntada com intimação automática está disponível apenas '
-            'para a impugnação/embargos à execução.')
+            'A intimação automática está disponível para a '
+            'impugnação/embargos à execução e para o recurso inominado.')
     if not plano.get('pode_intimar'):
         raise ValueError(
-            'A intimação do embargado só é feita quando os embargos são '
-            'TEMPESTIVOS e a certidão ainda não foi juntada.')
+            'A intimação só é feita quando a certidão ainda não foi '
+            'juntada e a situação permite: embargos TEMPESTIVOS, ou '
+            'recurso inominado com preparo/gratuidade (recorrido para '
+            'contrarrazões) ou intempestividade.')
     if plano.get('ja_juntada'):
         raise ValueError('Certidão já juntada no Projudi.')
 
@@ -541,6 +545,17 @@ def executar_juntada_e_intimacao(registro, user, plano=None):
     if not ok:
         return False, record, False, ''
 
+    intimacao_ok, erro = executar_intimacao(registro, user, plano)
+    return True, record, intimacao_ok, erro
+
+
+def executar_intimacao(registro, user, plano):
+    """Intima a parte conforme o plano, sem juntar a certidão.
+
+    Usado quando a certidão já foi juntada e o usuário escolhe
+    "Apenas intimar" (ex.: juntada anterior sem intimação).
+    Retorna ``(ok, erro)``.
+    """
     from projudi.movimentacao_service import MovimentacaoService
 
     try:
@@ -560,6 +575,6 @@ def executar_juntada_e_intimacao(registro, user, plano=None):
             prazo_mp=plano.get('prazo_mp') or '5',
             promotor_mp=plano.get('promotor_mp') or None,
         )
-        return True, record, bool(intimacao_ok), ''
+        return bool(intimacao_ok), ''
     except Exception as exc:
-        return True, record, False, str(exc)
+        return False, str(exc)

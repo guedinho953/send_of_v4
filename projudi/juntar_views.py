@@ -9,8 +9,8 @@ from django.views import View
 
 from projudi.acoes_agendadas import agendar_pos_intimacao
 from projudi.juntar_service import (
-    executar_contadoria, executar_conclusao, executar_juntada,
-    executar_juntada_e_intimacao, montar_plano,
+    executar_contadoria, executar_conclusao, executar_intimacao,
+    executar_juntada, executar_juntada_e_intimacao, montar_plano,
 )
 from projudi.models import PrazoDjenRecord
 
@@ -39,6 +39,14 @@ JUIZES_CONCLUSAO = [
 class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
     template_name = 'projudi/certidao_juntar_intimar.html'
 
+    @staticmethod
+    def _alvo_intimacao(registro, plano):
+        if registro.tipo_prazo == 'inominado':
+            if plano.get('situacao') == 'intempestivo':
+                return 'o recorrente (ciência da intempestividade)'
+            return 'o recorrido (contrarrazões)'
+        return 'o(a) embargado(a)'
+
     def _contexto(self, registro, plano, **extra):
         acoes = [
             ('simular', 'Simular plano'),
@@ -54,12 +62,18 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
                 and plano.get('pode_juntar', True)):
             acoes.append(
                 ('juntar_localizador', 'Juntar + localizador'))
-        if plano.get('pode_intimar'):
+        if plano.get(
+                'pode_juntar_intimar',
+                plano.get('pode_intimar') and not plano.get('ja_juntada')):
             acoes.append(('juntar_intimar', 'Juntar + intimar'))
+        elif plano.get('pode_intimar') and plano.get('ja_juntada'):
+            acoes.append(('intimar', 'Apenas intimar'))
         embargos = registro.tipo_prazo == 'impugnacao_embargos_execucao'
         fluxo = registro.acoes_fluxo or []
         if 'intimar' in fluxo and plano.get('pode_intimar'):
-            acao_padrao = 'juntar_intimar'
+            acao_padrao = (
+                'intimar' if plano.get('ja_juntada')
+                else 'juntar_intimar')
         elif 'juntar' in fluxo and plano.get('pode_juntar', True):
             acao_padrao = 'juntar'
         else:
@@ -293,27 +307,56 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
                     processo_url=processo_url, polo=polo, prazo=prazo),
             )
 
-        if acao == 'juntar_intimar':
-            if registro.tipo_prazo != 'impugnacao_embargos_execucao':
-                messages.info(
-                    request,
-                    'A intimação será habilitada na próxima etapa. '
-                    'Use "Juntar certidão" por enquanto. Nada foi enviado.',
-                )
-                return render(
-                    request,
-                    self.template_name,
-                    self._contexto(
-                        registro, plano, acao=acao,
-                        processo_url=processo_url, polo=polo, prazo=prazo),
-                )
-
+        if acao == 'intimar':
             if not plano.get('pode_intimar'):
                 messages.error(
                     request,
-                    'A intimação do embargado só é feita quando os '
-                    'embargos são TEMPESTIVOS e a certidão ainda não foi '
-                    'juntada.',
+                    'A intimação só é feita quando a situação da '
+                    'certidão permite (embargos TEMPESTIVOS ou recurso '
+                    'inominado com preparo/gratuidade/intempestividade).',
+                )
+            elif not plano.get('ja_juntada'):
+                messages.error(
+                    request,
+                    'A certidão ainda não foi juntada. Use '
+                    '"Juntar + intimar" para juntar e intimar na mesma '
+                    'ação.',
+                )
+            elif plano.get('erros'):
+                messages.error(request, '; '.join(plano['erros']))
+            else:
+                ok_int, erro_int = executar_intimacao(
+                    registro, request.user, plano)
+                alvo = self._alvo_intimacao(registro, plano)
+                if ok_int:
+                    messages.success(
+                        request,
+                        f'✅ {alvo.capitalize()} intimado(a) no Projudi. '
+                        'A certidão já estava juntada.',
+                    )
+                else:
+                    messages.warning(
+                        request,
+                        f'A intimação de {alvo} não foi confirmada. '
+                        f'Confira o Projudi e os logs. {erro_int}',
+                    )
+            return render(
+                request,
+                self.template_name,
+                self._contexto(
+                    registro, plano, acao=acao,
+                    processo_url=processo_url, polo=polo, prazo=prazo),
+            )
+
+        if acao == 'juntar_intimar':
+            if not plano.get('pode_intimar'):
+                messages.error(
+                    request,
+                    'A intimação só é feita quando a certidão ainda não '
+                    'foi juntada e a situação permite: embargos '
+                    'TEMPESTIVOS ou recurso inominado com preparo/'
+                    'gratuidade (intimação do recorrido para '
+                    'contrarrazões) ou intempestividade.',
                 )
                 return render(
                     request,
@@ -347,18 +390,20 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
                         processo_url=processo_url, polo=polo, prazo=prazo),
                 )
 
+            alvo_intimacao = self._alvo_intimacao(registro, plano)
+
             if ok and intimacao_ok:
                 messages.success(
                     request,
-                    '✅ Certidão juntada e embargado(a) intimado(a) no '
-                    f'Projudi (movimentação #{record.id}).',
+                    f'✅ Certidão juntada e {alvo_intimacao} intimado(a) '
+                    f'no Projudi (movimentação #{record.id}).',
                 )
             elif ok:
                 messages.warning(
                     request,
-                    'A certidão foi juntada, mas a intimação do embargado '
-                    'não foi confirmada. Confira o Projudi e os logs. '
-                    f'{erro_intimacao}',
+                    'A certidão foi juntada, mas a intimação de '
+                    f'{alvo_intimacao} não foi confirmada. Confira o '
+                    f'Projudi e os logs. {erro_intimacao}',
                 )
             else:
                 messages.error(
