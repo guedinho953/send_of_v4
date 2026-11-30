@@ -961,6 +961,31 @@ Ações disponíveis nesta primeira versão:
 A prévia não cola o HTML automaticamente no editor nesta versão; ela
 serve para conferir o texto antes de abrir o Projudi.
 
+### Carta de Adjudicação — geração assistida
+
+Rota: `/projudi/mandados/cartas-adjudicacao/nova/`
+
+O fluxo segue o mesmo padrão dos ofícios:
+
+1. informe processo, evento e página;
+2. o sistema abre o `DadosProcesso`, localiza o evento, baixa o PDF
+   (`downloadarquivo` → `DownloadArquivo`) e mostra a página;
+3. se o PDF tiver texto, tenta reconhecer os bens automaticamente;
+4. se for digitalizado/manuscrito, a página aparece como imagem para
+   conferência e os bens são transcritos no campo abaixo, um por linha:
+   `quantidade; descrição; valor`;
+5. o total é calculado automaticamente;
+6. **Gerar carta** monta a prévia; **Salvar documento** cria um
+   `GeneratedDocument` vinculado ao processo, com o modelo #14
+   (`Carta de Adjudicação — bens penhorados`).
+
+O modelo #14 fica no `DocumentTemplate` (editável no admin), como os
+modelos de ofício. Script: `criar_modelo_carta_adjudicacao.py`.
+
+> **Próxima etapa:** usar esse `GeneratedDocument` para colar o HTML no
+> editor do Projudi e registrar, no mesmo padrão do
+> `expedir_oficios_por_tipo.py`.
+
 A leitura usa `form[name=formCumprimento*]` (o `codCumprimento` está em
 campo oculto; a página não traz link pronto de expedição). O botão
 **Rastrear & Expedir** do dashboard continua sendo o fluxo automático

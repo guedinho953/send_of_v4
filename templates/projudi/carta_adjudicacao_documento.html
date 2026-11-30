@@ -1,0 +1,75 @@
+<div style="font-family:'Times New Roman',serif; font-size:12pt; line-height:1.5; max-width:750px; margin:0 auto; color:#111;">
+
+    <div style="text-align:center; line-height:1.35; margin-bottom:10px;">
+        <div style="font-size:11pt; font-weight:bold;">PODER JUDICIÁRIO DO ESTADO DA BAHIA</div>
+        <div style="font-size:11pt; font-weight:bold;">TRIBUNAL DE JUSTIÇA DO ESTADO DA BAHIA</div>
+        <div style="font-size:10pt; font-weight:bold;">2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS</div>
+        <div style="font-size:10pt; font-weight:bold;">PAULO AFONSO</div>
+    </div>
+
+    <hr style="border:0.5px solid #000; margin:8px 0 14px;">
+
+    <div style="font-size:11pt; margin:4px 0;"><strong>PROCESSO:</strong> {{ processo }}</div>
+    <div style="font-size:11pt; margin:4px 0;"><strong>EXEQÜENTE:</strong> {{ exequente }}</div>
+    <div style="font-size:11pt; margin:4px 0;"><strong>EXECUTADO:</strong> {{ executado }}</div>
+
+    <div style="text-align:center; font-size:14pt; font-weight:bold; letter-spacing:1px; margin:26px 0 20px;">
+        CARTA DE ADJUDICAÇÃO
+    </div>
+
+    <p style="text-align:justify; text-indent:40px;">
+        CARTA DE ADJUDICAÇÃO PASSADA a pedido de <strong>{{ exequente }}</strong>,
+        extraída do processo <strong>{{ processo }}</strong>, para título de
+        conservação dos seus direitos na forma adiante declarada.
+    </p>
+
+    <p style="text-align:justify; text-indent:40px;">
+        O(a) Dr(a). Juiz(a) de Direito deste 2ª Vara do Sistema dos Juizados -
+        PAULO AFONSO da Comarca da Capital, na forma da lei etc.
+    </p>
+
+    <p style="text-align:justify; text-indent:40px;">
+        Faz saber a quem conhecimento e cumprimento desta couber, que perante
+        este Juízo e Cartório mandei dar e passar a presente
+        <strong>CARTA DE ADJUDICAÇÃO</strong> em favor de
+        <strong>{{ exequente }}</strong>, a fim de produzir os jurídicos devidos
+        efeitos onde necessário se fizer, referente à penhora efetuada no
+        processo de execução promovida contra <strong>{{ executado }}</strong>
+        do(s) seguinte(s) bem(ns):
+    </p>
+
+    <div style="margin:16px 0 16px 40px; text-align:justify;">
+        {% for b in bens %}
+            <div style="margin:4px 0;">
+                {{ b.quantidade|stringformat:"02d" }} {{ b.descricao }} — R$ {{ b.valor_fmt }};
+            </div>
+        {% empty %}
+            <div style="color:#6b7280;">Nenhum bem informado.</div>
+        {% endfor %}
+    </div>
+
+    <p style="text-align:justify; text-indent:40px;">
+        Avaliado(s) no valor total de <strong>R$ {{ valor_total }}</strong>
+        ({{ valor_extenso }}); o(s) qual(is) foi(ram) licitado(s) e
+        adjudicado(s) à parte exeqüente, e mando a mesma autenticada pela
+        Secretaria ou a quem as vezes fizer assinada por mim Juiz de Direito,
+        no seu encerramento.
+    </p>
+
+    <div style="margin-top:32px; text-align:right;">
+        {{ cidade }}, {{ data }}.
+    </div>
+
+    <div style="margin-top:36px; text-align:center;">
+        <strong>{{ juiz }}</strong><br>
+        JUIZ DE DIREITO<br>
+        <span style="font-size:9pt;">Documento assinado eletronicamente.</span>
+    </div>
+
+    <div style="margin-top:36px; font-size:10pt; line-height:1.45;">
+        <strong>DESTINATÁRIO:</strong><br>
+        {{ destinatario }}<br>
+        {% if endereco %}{{ endereco|linebreaksbr }}{% endif %}
+    </div>
+
+</div>

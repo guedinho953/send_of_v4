@@ -177,6 +177,185 @@ class MandadoPreviewView(LoginRequiredMixin, TemplateView):
         return context
 
 
+class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
+    """Formulário assistido para montar uma carta de adjudicação."""
+
+    template_name = 'projudi/carta_adjudicacao_form.html'
+
+    def _contexto_base(self, request):
+        from datetime import date
+
+        return {
+            'processo_numero': '',
+            'evento_numero': '',
+            'pagina': 1,
+            'exequente': '',
+            'executado': '',
+            'destinatario': '',
+            'endereco': '',
+            'bens_texto': '',
+            'valor_total': '',
+            'valor_extenso': '',
+            'cidade': 'Paulo Afonso',
+            'data': date.today().strftime('%d/%m/%Y'),
+            'juiz': 'MARTINHO FERRAZ DA NÓBREGA JUNIOR',
+            'evento': None,
+            'erro_evento': '',
+            'carta_html': '',
+        }
+
+    def get(self, request):
+        from django.shortcuts import render
+
+        ctx = self._contexto_base(request)
+        numero = (request.GET.get('processo') or '').strip()
+        evento = (request.GET.get('evento') or '').strip()
+        try:
+            pagina = max(1, int(request.GET.get('pagina') or 1))
+        except (TypeError, ValueError):
+            pagina = 1
+
+        ctx.update({
+            'processo_numero': numero,
+            'evento_numero': evento,
+            'pagina': pagina,
+        })
+
+        if numero:
+            from .carta_adjudicacao_service import (
+                CartaAdjudicacaoService,
+            )
+
+            service = CartaAdjudicacaoService(request.user)
+            try:
+                dados = service.preparar(numero, evento=evento, pagina=pagina)
+                proc = dados['processo']
+                ctx.update({
+                    'exequente': proc.get('exequente') or '',
+                    'executado': proc.get('executado') or '',
+                    'destinatario': proc.get('destinatario') or '',
+                    'endereco': proc.get('endereco') or '',
+                    'bens_texto': dados.get('bens_texto') or '',
+                    'valor_total': dados.get('valor_total') or '',
+                    'evento': dados.get('evento'),
+                    'erro_evento': dados.get('erro_evento') or '',
+                })
+            except Exception as exc:
+                ctx['erro_evento'] = str(exc)
+
+        return render(request, self.template_name, ctx)
+
+    def post(self, request):
+        from django.shortcuts import render
+        from django.template.loader import render_to_string
+
+        from .carta_adjudicacao_service import (
+            _fmt_valor,
+            parse_bens,
+        )
+
+        acao = request.POST.get('acao') or 'gerar'
+        ctx = self._contexto_base(request)
+        bens_texto = request.POST.get('bens_texto') or ''
+        bens = parse_bens(bens_texto)
+        total_calculado = sum(b['valor'] for b in bens)
+        total_informado = (request.POST.get('valor_total') or '').strip()
+        total = total_informado or _fmt_valor(total_calculado)
+
+        ctx.update({
+            'processo_numero': (request.POST.get('processo') or '').strip(),
+            'evento_numero': (request.POST.get('evento') or '').strip(),
+            'pagina': request.POST.get('pagina') or 1,
+            'exequente': (request.POST.get('exequente') or '').strip(),
+            'executado': (request.POST.get('executado') or '').strip(),
+            'destinatario': (
+                request.POST.get('destinatario') or '').strip(),
+            'endereco': (request.POST.get('endereco') or '').strip(),
+            'bens_texto': bens_texto,
+            'valor_total': total,
+            'valor_extenso': (
+                request.POST.get('valor_extenso') or '').strip(),
+            'cidade': (
+                request.POST.get('cidade') or 'Paulo Afonso').strip(),
+            'data': (request.POST.get('data') or '').strip(),
+            'juiz': (request.POST.get('juiz') or '').strip(),
+        })
+
+        contexto_doc = {
+            'processo': ctx['processo_numero'],
+            'exequente': ctx['exequente'],
+            'executado': ctx['executado'],
+            'bens': bens,
+            'valor_total': ctx['valor_total'],
+            'valor_extenso': ctx['valor_extenso'],
+            'cidade': ctx['cidade'],
+            'data': ctx['data'],
+            'juiz': ctx['juiz'],
+            'destinatario': ctx['destinatario'],
+            'endereco': ctx['endereco'],
+        }
+
+        from processes.models import DocumentTemplate
+
+        template = DocumentTemplate.objects.filter(
+            template_type='mandado',
+            active=True,
+            name__icontains='Carta de Adjudicação',
+        ).order_by('-id').first()
+        if template:
+            ctx['carta_html'] = template.render(contexto_doc)
+        else:
+            ctx['carta_html'] = render_to_string(
+                'projudi/carta_adjudicacao_documento.html',
+                contexto_doc,
+                request=request,
+            )
+
+        if acao == 'salvar':
+            try:
+                from datetime import date
+
+                from base.utils import normalize_process_number
+                from processes.models import GeneratedDocument, Process
+
+                numero = ctx['processo_numero']
+                if not numero:
+                    raise Exception('Informe o processo para salvar.')
+                tenant = getattr(request.user, 'tenant', None)
+                proc, _ = Process.objects.get_or_create(
+                    number=numero,
+                    defaults={
+                        'number_normalized': normalize_process_number(
+                            numero),
+                        'tenant': tenant,
+                    },
+                )
+                if not proc.number_normalized:
+                    proc.number_normalized = normalize_process_number(numero)
+                    proc.save(update_fields=['number_normalized'])
+                if template:
+                    ano = date.today().year
+                    seq = GeneratedDocument.proximo_numero(template, ano)
+                    doc = GeneratedDocument.objects.create(
+                        tenant=tenant,
+                        process=proc,
+                        template=template,
+                        sequential_number=seq,
+                        year=ano,
+                        recipient_name=ctx['destinatario'],
+                        recipient_email='',
+                        html_content=ctx['carta_html'],
+                        exported_to_projudi=False,
+                    )
+                    ctx['documento_salvo_id'] = doc.id
+                    ctx['documento_salvo_numero'] = (
+                        f'{seq:03d}/{ano}')
+            except Exception as exc:
+                ctx['erro_salvar'] = str(exc)
+
+        return render(request, self.template_name, ctx)
+
+
 class MandadoDetailView(LoginRequiredMixin, DetailView):
     template_name = 'projudi/mandado_detail.html'
     model = MandadoRecord
