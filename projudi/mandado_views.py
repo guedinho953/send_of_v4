@@ -357,9 +357,36 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
                 pass
 
         from .documento_logo import logo_data_uri
+        from processes.models import GeneratedDocument
+
+        carta_doc = None
+        carta_id = (request.POST.get('carta_documento_id') or '').strip()
+        if carta_id.isdigit():
+            carta_doc = GeneratedDocument.objects.filter(
+                pk=int(carta_id)).first()
+        if carta_doc is None and ctx['processo_numero']:
+            digitos_proc = normalize_process_number(
+                ctx['processo_numero']).zfill(20)
+            carta_doc = (
+                GeneratedDocument.objects
+                .filter(
+                    template__name__icontains='Carta de Adjudicação',
+                )
+                .filter(process__number_normalized__in=[
+                    digitos_proc, digitos_proc.lstrip('0'),
+                ])
+                .order_by('-id')
+                .first()
+            )
+        carta_numero = (
+            f'{carta_doc.sequential_number:03d}/{carta_doc.year}'
+            if carta_doc else ''
+        )
 
         contexto_doc = {
             'processo': ctx['processo_numero'],
+            'carta_numero': carta_numero,
+            'carta_documento_id': carta_doc.id if carta_doc else '',
             'exequente': ctx['exequente'],
             'executado': ctx['executado'],
             'logo_data_uri': logo_data_uri(),
