@@ -521,6 +521,21 @@ class CartaAdjudicacaoService:
         }'''
 
         js_colar = r'''(html) => {
+            function acharEditor() {
+                try {
+                    return FCKeditorAPI.GetInstance('FCKeditor1');
+                } catch (e) {
+                    try {
+                        return window.parent.FCKeditorAPI
+                            .GetInstance('FCKeditor1');
+                    } catch (e2) {
+                        return null;
+                    }
+                }
+            }
+            function htmlAtual(ed) {
+                try { return ed.GetHTML(); } catch (e) { return ''; }
+            }
             function limpar(ed) {
                 try { ed.SetHTML(''); } catch (e) {}
                 try {
@@ -531,36 +546,54 @@ class CartaAdjudicacaoService:
                     }
                 } catch (e) {}
             }
-            try {
-                const ed = FCKeditorAPI.GetInstance('FCKeditor1');
-                limpar(ed);
-                ed.SetHTML(html);
-                try { ed.Focus(); } catch (e) {}
-                return 'OK';
-            } catch (e) {
-                try {
-                    const ed2 = window.parent.FCKeditorAPI
-                        .GetInstance('FCKeditor1');
-                    limpar(ed2);
-                    ed2.SetHTML(html);
-                    try { ed2.Focus(); } catch (e) {}
-                    return 'OK parent';
-                } catch (e2) {
-                    const ifr = document.querySelector(
-                        'iframe[title*="editor"], iframe[src*="FCKeditor"]');
-                    if (ifr) {
-                        const doc = ifr.contentDocument
-                            || ifr.contentWindow.document;
-                        const body = doc.querySelector('body');
-                        if (body) {
-                            body.innerHTML = '';
-                            body.innerHTML = html;
-                            return 'OK iframe';
-                        }
-                    }
-                    return 'ERRO: ' + e2.message;
+            function ajustarLogo(novo, original) {
+                const logoPadrao = (
+                    'https://projudi.tjba.jus.br/projudi/imagens/'
+                    + 'brasaoPetroBranco.jpg'
+                );
+                const brasao = (original || '').match(
+                    /<img[^>]+src=["'][^"']*brasao[^"']*["'][^>]*>/i);
+                if (brasao && brasao[0]) {
+                    // Mantém o brasão que já veio no modelo do Projudi.
+                    return novo.replace(
+                        /<img[^>]+src=["']data:image[^"']*["'][^>]*>/i,
+                        brasao[0]
+                    );
                 }
+                // Fallback: usa a imagem pública do próprio Projudi,
+                // pois o FCKeditor costuma remover data:image.
+                return novo.replace(
+                    /(<img[^>]+src=["'])data:image[^"']*(["'][^>]*>)/i,
+                    '$1' + logoPadrao + '$2'
+                );
             }
+
+            const ed = acharEditor();
+            if (!ed) {
+                const ifr = document.querySelector(
+                    'iframe[title*="editor"], iframe[src*="FCKeditor"]');
+                if (ifr) {
+                    const doc = ifr.contentDocument
+                        || ifr.contentWindow.document;
+                    const body = doc.querySelector('body');
+                    if (body) {
+                        const original = body.innerHTML || '';
+                        const novo = ajustarLogo(html, original);
+                        body.innerHTML = '';
+                        body.innerHTML = novo;
+                        return 'OK iframe';
+                    }
+                }
+                return 'ERRO: editor não encontrado';
+            }
+
+            const original = htmlAtual(ed);
+            const novo = ajustarLogo(html, original);
+
+            limpar(ed);
+            ed.SetHTML(novo);
+            try { ed.Focus(); } catch (e) {}
+            return 'OK';
         }'''
 
         browser = None
