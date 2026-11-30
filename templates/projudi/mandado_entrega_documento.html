@@ -25,19 +25,15 @@
     <p style="text-align:justify; text-indent:40px;">
         De ordem do Excelentíssimo Senhor Doutor
         <strong>{{ juiz }}</strong>, Juiz(íza) de Direito em exercício
-        neste Juizado, <strong>MANDA</strong> que o(a) Oficial(a) de
-        Justiça designado(a) que, em cumprimento a este, se dirija ao
-        endereço onde reside o(a) executado(a)
-        <strong>{{ executado }}</strong>{% if endereco %},
-        {{ endereco|linebreaksbr }}{% endif %}, para a finalidade abaixo
-        transcrita:
-    </p>
-
-    <p style="text-align:justify; text-indent:40px;">
-        <strong>FINALIDADE:</strong> ENTREGAR ao(à) exequente
-        <strong>{{ exequente }}</strong> os bens abaixo relacionados,
-        adjudicados por meio da carta de adjudicação extraída dos autos
-        do processo nº <strong>{{ processo }}</strong>:
+        neste Juizado, na forma da Lei, <strong>MANDA</strong> ao(à)
+        Oficial(a) de Justiça Avaliador(a) que, com as cautelas legais,
+        proceda à intimação de
+        <strong>{{ destinatario|default:executado }}</strong> para que
+        entregue ao(à) exequente <strong>{{ exequente }}</strong> os bens
+        abaixo relacionados, adjudicados por meio da carta de adjudicação
+        extraída dos autos do processo nº
+        <strong>{{ processo }}</strong>, em face de
+        <strong>{{ executado }}</strong>:
     </p>
 
     <div style="margin:14px 0 16px 40px; text-align:justify; line-height:1.55;">
