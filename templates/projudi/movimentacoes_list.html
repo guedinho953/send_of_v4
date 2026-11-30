@@ -909,6 +909,22 @@ function popularRagSelect(select) {
     if (valorAtual) select.value = valorAtual;
 }
 
+// Preenche o seletor de execução quando a RAG veio do cache do servidor
+// (a linha já é renderizada com "RAG #..." mas o select ainda está vazio).
+document.querySelectorAll('.rag-id-mov').forEach(function (sel) {
+    const inicial = sel.dataset.ragInicial;
+    if (!inicial) return;
+    popularRagSelect(sel);
+    sel.value = String(inicial);
+    if (sel.value !== String(inicial)) {
+        const opcao = document.createElement('option');
+        opcao.value = String(inicial);
+        opcao.textContent = 'RAG #' + inicial;
+        sel.appendChild(opcao);
+        sel.value = String(inicial);
+    }
+});
+
 function _dataMovParaNumero(valor) {
     const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(valor || '');
     if (!m) return 0;
