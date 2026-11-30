@@ -160,14 +160,20 @@ class RAGExampleAdmin(admin.ModelAdmin):
         ('Decisão do Juiz', {'fields': ['despacho_ato', 'despacho_observacao',
                                          'despacho_data', 'despacho_autor']}),
         ('Certidão, localizador e conclusão sugeridos',
-         {'fields': ['tipo_certidao', 'prazo_dias', 'acoes_fluxo',
-                     'tipo_localizador', 'localizador',
+         {'fields': ['tipo_certidao', 'prazo_dias', 'suggested_templates',
+                     'acoes_fluxo', 'tipo_localizador', 'localizador',
                      'tipo_conclusao', 'juiz_conclusao'],
           'description':
               'Usados na fila de movimentações para sugerir a certidão, '
               'aplicar o localizador junto com a juntada e pré-selecionar '
-              'a conclusão ao juiz.'}),
-        ('Cumprimentos', {'fields': ['cumprimentos', 'documentos']}),
+              'a conclusão ao juiz. Em <strong>suggested_templates</strong>, '
+              'escolha o modelo da certidão (ex.: ID 12 — MUDANÇA DECURSO '
+              'DO PRAZO PAGAMENTO VOLUNTÁRIO).'}),
+        ('Cumprimentos e documentos do despacho',
+         {'fields': ['cumprimentos', 'documentos'],
+          'description':
+              'documentos = links/anexos do despacho, não é o modelo da '
+              'certidão. O modelo fica em suggested_templates.'}),
         ('Sequência de Execução',
          {'fields': ['sequencia_cumprimento'],
           'classes': ['wide'],
@@ -177,7 +183,7 @@ class RAGExampleAdmin(admin.ModelAdmin):
               '&nbsp; {"tipo": "movimentacao", "observacao": "Certifique-se..."},<br>'
               '&nbsp; {"tipo": "oficio", "template_id": 7}<br>'
               ']</code>'}),
-        ('Controle', {'fields': ['active', 'suggested_templates']}),
+        ('Controle', {'fields': ['active']}),
         ('Frases Bloqueadoras (NÃO FAZER/NÃO CUMPRIR)',
          {'fields': ['frases_bloqueio', 'exigir_todas_frases'],
           'classes': ['wide'],
