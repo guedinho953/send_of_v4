@@ -26,13 +26,27 @@
 
 {% block content %}
 
-<h1 class="section-title">📋 Mandados — Expedição</h1>
+<h1 class="section-title">📋 {{ tipo_label|default:"Mandados" }} — Expedição</h1>
+
+<div class="exp-bar" style="margin-bottom:8px;">
+    <a href="{% url 'projudi:mandado_expedicao' %}"
+       class="btn {% if tipo == 'mandado' %}btn-outline{% else %}btn-outline{% endif %}"
+       style="{% if tipo == 'mandado' %}background:#2563eb; color:#fff;{% endif %}">
+        📋 Mandados
+    </a>
+    <a href="{% url 'projudi:mandado_cartas_adjudicacao' %}"
+       class="btn btn-outline"
+       style="{% if tipo == 'cartaAdju' %}background:#2563eb; color:#fff;{% endif %}">
+        📜 Cartas de Adjudicação
+    </a>
+</div>
 
 <div class="exp-bar">
     <a href="{% url 'projudi:mandado_dashboard' %}" class="btn btn-outline">← Dashboard</a>
     <a href="?pagina={{ pagina }}" class="btn btn-outline">🔄 Atualizar fila</a>
     <form method="post" action="{% url 'projudi:mandado_sync' %}" style="display:inline;">
         {% csrf_token %}
+        <input type="hidden" name="tipo" value="{{ tipo }}">
         <button type="submit" class="btn" style="background:#ea580c;">⬇️ Sincronizar para o banco</button>
     </form>
     <span class="spacer"></span>
@@ -78,7 +92,7 @@
                     <td class="muted">{{ m.modelo|default:"—" }}</td>
                     <td>
                         <div class="acoes">
-                            <a class="btn btn-sm btn-outline" href="{% url 'projudi:mandado_preview' %}?cod={{ m.cod_cumprimento }}">
+                            <a class="btn btn-sm btn-outline" href="{% url 'projudi:mandado_preview' %}?cod={{ m.cod_cumprimento }}&tipo={{ tipo }}">
                                 👁️ Prévia
                             </a>
                             <a class="btn btn-sm btn-redigir" href="{{ m.url_sem_ar }}" target="_blank" rel="noopener">

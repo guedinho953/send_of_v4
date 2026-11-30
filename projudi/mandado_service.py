@@ -30,7 +30,18 @@ from .playwright_firefox import launch_firefox
 class MandadoService:
     """Serviço de orquestração de mandados."""
 
-    URL_MANDADOS = "https://projudi.tjba.jus.br/projudi/listagens/CumprimentoCartorio?tipo=mandado&acao=expedir"
+    URL_CUMPRIMENTO = (
+        "https://projudi.tjba.jus.br/projudi/listagens/"
+        "CumprimentoCartorio"
+    )
+    URL_MANDADOS = f"{URL_CUMPRIMENTO}?tipo=mandado&acao=expedir"
+    URL_CARTAS_ADJUDICACAO = (
+        f"{URL_CUMPRIMENTO}?tipo=cartaAdju&acao=expedir"
+    )
+    TIPOS_CUMPRIMENTO = {
+        'mandado': ('MAN', 'Mandados'),
+        'cartaAdju': ('CA', 'Cartas de Adjudicação'),
+    }
 
     def __init__(self, user):
         self.user = user
@@ -39,8 +50,9 @@ class MandadoService:
     # ------------------------------------------------------------------
     # BUSCA
     # ------------------------------------------------------------------
-    def listar_pendentes_projudi(self, pagina: int = 1) -> List[Dict]:
-        """Lê a fila real de mandados em CumprimentoCartorio.
+    def listar_pendentes_projudi(
+            self, pagina: int = 1, tipo: str = 'mandado') -> List[Dict]:
+        """Lê a fila real em CumprimentoCartorio (mandado ou cartaAdju).
 
         A página não traz links ``ExpedirCumprimentoCartorio`` prontos:
         cada linha tem um ``form[name=formCumprimentoNNN]`` com
@@ -49,6 +61,9 @@ class MandadoService:
         com AR" para a tela de expedição.
         """
         from urllib.parse import urljoin
+
+        tipo = tipo if tipo in self.TIPOS_CUMPRIMENTO else 'mandado'
+        prefixo, _ = self.TIPOS_CUMPRIMENTO[tipo]
 
         result = self.projudi_service._get_session_from_cookie_jar()
         if result is None:
@@ -59,8 +74,11 @@ class MandadoService:
 
         session = result
         pagina = max(1, int(pagina or 1))
-        resp = session.get(
-            f'{self.URL_MANDADOS}&pagina={pagina}', timeout=20)
+        url = (
+            f'{self.URL_CUMPRIMENTO}?tipo={tipo}&acao=expedir'
+            f'&pagina={pagina}'
+        )
+        resp = session.get(url, timeout=20)
         if resp.status_code != 200:
             raise Exception(
                 f'Erro ao acessar mandados: HTTP {resp.status_code}')
@@ -97,7 +115,7 @@ class MandadoService:
 
             destinatario = cells[2].get_text(' ', strip=True)
             documento = cells[3].get_text(' ', strip=True)
-            tipo = cells[4].get_text(' ', strip=True)
+            tipo_linha = cells[4].get_text(' ', strip=True)
             entrada = cells[5].get_text(' ', strip=True)
 
             cod_input = form.find(
@@ -127,7 +145,8 @@ class MandadoService:
 
             itens.append({
                 'cod_cumprimento': cod,
-                'numero_mandado': f'MAN-{cod}',
+                'numero_mandado': f'{prefixo}-{cod}',
+                'tipo_cumprimento': tipo,
                 'processo': processo_interno,
                 'numero_processo_cnj': processo_cnj,
                 'url_processo': processo_url,
@@ -136,7 +155,7 @@ class MandadoService:
                 'url_com_ar': url_com_ar,
                 'parte_nome': destinatario,
                 'documento': documento,
-                'tipo': tipo,
+                'tipo': tipo_linha,
                 'entrada': entrada,
                 'modelo': modelo,
                 'modelo_valor': modelo_valor,
@@ -335,10 +354,17 @@ class MandadoService:
                 or getattr(user, 'email', '')
             )
 
+        titulo_documento = (
+            'CARTA DE ADJUDICAÇÃO'
+            if item.get('tipo_cumprimento') == 'cartaAdju'
+            else 'MANDADO'
+        )
+
         html = template.render({
             'processo': (
                 item.get('numero_processo_cnj')
                 or item.get('processo') or ''),
+            'titulo_documento': titulo_documento,
             'decisao': texto,
             'documentos': documentos,
             'despacho_autor': alvo.get('autor') or '',

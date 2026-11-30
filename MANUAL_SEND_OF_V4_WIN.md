@@ -929,13 +929,15 @@ Projudi exigir prazo de Autor/Testemunha/Réu e dá erro.
 
 O menu **Mandados** abre a tela **Expedição**:
 
-`/projudi/mandados/expedicao/`
+- mandados: `/projudi/mandados/expedicao/`
+- cartas de adjudicação: `/projudi/mandados/cartas-adjudicacao/`
 
-Ela lê ao vivo a lista do Projudi:
+As abas usam a mesma tela e leem ao vivo:
 
-`CumprimentoCartorio?tipo=mandado&acao=expedir`
+- `CumprimentoCartorio?tipo=mandado&acao=expedir`
+- `CumprimentoCartorio?tipo=cartaAdju&acao=expedir`
 
-e mostra, por mandado:
+Para cada item a tela mostra:
 
 - processo CNJ e número interno do Projudi;
 - destinatário;
@@ -968,7 +970,8 @@ por RAG/template.
 `Mandado — cópia da decisão (cabeçalho + endereço + assinatura)` monta:
 
 - cabeçalho do Juizado em cima;
-- título `MANDADO` e número do processo;
+- título `MANDADO` ou `CARTA DE ADJUDICAÇÃO` (conforme a aba) e número
+  do processo;
 - linha **“De ordem do Exmo. Sr. Dr. {{ despacho_autor }}”**;
 - corpo com **cópia da decisão** (`{{ decisao }}` ou
   `{{ despacho_observacao }}`);

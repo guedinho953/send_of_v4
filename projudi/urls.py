@@ -60,6 +60,11 @@ urlpatterns = [
     # Aba Mandados
     path('mandados/dashboard/', mandado_views.MandadoDashboardView.as_view(), name='mandado_dashboard'),
     path('mandados/expedicao/', mandado_views.MandadoExpedicaoView.as_view(), name='mandado_expedicao'),
+    path(
+        'mandados/cartas-adjudicacao/',
+        mandado_views.MandadoExpedicaoView.as_view(tipo='cartaAdju'),
+        name='mandado_cartas_adjudicacao',
+    ),
     path('mandados/expedicao/preview/', mandado_views.MandadoPreviewView.as_view(), name='mandado_preview'),
     path('mandados/lista/', mandado_views.MandadoListView.as_view(), name='mandado_list'),
     path('mandados/sync/', mandado_views.MandadoSyncView.as_view(), name='mandado_sync'),

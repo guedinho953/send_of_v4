@@ -41,7 +41,11 @@ class FakeResponse:
 
 
 class FakeSession:
-    def get(self, *args, **kwargs):
+    def __init__(self):
+        self.last_url = ''
+
+    def get(self, url, *args, **kwargs):
+        self.last_url = url
         return FakeResponse()
 
 
@@ -66,6 +70,19 @@ class MandadoExpedicaoParserTest(SimpleTestCase):
         self.assertIn('codCumprimento=987654', item['url_sem_ar'])
         self.assertIn('gerarar=false', item['url_sem_ar'])
         self.assertIn('gerarar=true', item['url_com_ar'])
+
+    def test_lista_carta_adjudicacao_usa_url_e_prefixo_proprios(self):
+        service = MandadoService(Mock())
+        service.projudi_service = Mock()
+        session = FakeSession()
+        service.projudi_service._get_session_from_cookie_jar.return_value = (
+            session)
+
+        itens = service.listar_pendentes_projudi(tipo='cartaAdju')
+
+        self.assertIn('tipo=cartaAdju', session.last_url)
+        self.assertEqual(itens[0]['numero_mandado'], 'CA-987654')
+        self.assertEqual(itens[0]['tipo_cumprimento'], 'cartaAdju')
 
 
 class FakeProcessPage:

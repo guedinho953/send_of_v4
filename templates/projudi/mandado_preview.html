@@ -14,10 +14,14 @@
 
 {% block content %}
 
-<h1 class="section-title">📄 Prévia do Mandado</h1>
+<h1 class="section-title">📄 Prévia — {{ tipo_label|default:"Mandado" }}</h1>
 
 <div class="preview-bar">
-    <a href="{% url 'projudi:mandado_expedicao' %}" class="btn btn-outline">← Voltar à fila</a>
+    {% if tipo == 'cartaAdju' %}
+        <a href="{% url 'projudi:mandado_cartas_adjudicacao' %}" class="btn btn-outline">← Voltar à fila</a>
+    {% else %}
+        <a href="{% url 'projudi:mandado_expedicao' %}" class="btn btn-outline">← Voltar à fila</a>
+    {% endif %}
     {% if item %}
         <a href="{{ item.url_sem_ar }}" target="_blank" rel="noopener" class="btn" style="background:#059669;">
             ✍️ Abrir editor no Projudi

@@ -52,7 +52,7 @@ HTML = """
   <hr style="border:0.5px solid #000; margin:8px 0 12px;">
 
   <div style="text-align:center; font-size:14pt; font-weight:bold; letter-spacing:1px; margin:12px 0;">
-    MANDADO
+    {{ titulo_documento|default:"MANDADO" }}
   </div>
 
   <div style="text-align:center; font-size:11pt; margin-bottom:16px;">

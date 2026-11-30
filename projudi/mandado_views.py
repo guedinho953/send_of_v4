@@ -85,14 +85,15 @@ class MandadoListView(LoginRequiredMixin, ListView):
 
 
 class MandadoExpedicaoView(LoginRequiredMixin, TemplateView):
-    """Fila real de mandados pendentes no CumprimentoCartorio do Projudi.
+    """Fila real de mandados/cartas no CumprimentoCartorio do Projudi.
 
-    Lista o que está em ``tipo=mandado&acao=expedir`` e oferece os links
-    de "Redigir sem AR"/"Redigir com AR" — mesmo ponto de partida do
-    fluxo de ofícios. A automação de preenchimento/registro pode ser
-    acoplada depois sem mudar a tela.
+    Lista o que está em ``tipo=mandado`` ou ``tipo=cartaAdju`` e oferece
+    os links de "Redigir sem AR"/"Redigir com AR" — mesmo ponto de
+    partida do fluxo de ofícios. A automação de preenchimento/registro
+    pode ser acoplada depois sem mudar a tela.
     """
     template_name = 'projudi/mandado_expedicao.html'
+    tipo = 'mandado'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -101,11 +102,21 @@ class MandadoExpedicaoView(LoginRequiredMixin, TemplateView):
         except (TypeError, ValueError):
             pagina = 1
 
+        tipo = (
+            self.request.GET.get('tipo')
+            or self.tipo
+            or 'mandado'
+        )
+        if tipo not in MandadoService.TIPOS_CUMPRIMENTO:
+            tipo = 'mandado'
+        tipo_label = MandadoService.TIPOS_CUMPRIMENTO[tipo][1]
+
         service = MandadoService(self.request.user)
         mandados = []
         erro = ''
         try:
-            mandados = service.listar_pendentes_projudi(pagina=pagina)
+            mandados = service.listar_pendentes_projudi(
+                pagina=pagina, tipo=tipo)
         except Exception as exc:
             erro = str(exc)
         finally:
@@ -118,6 +129,8 @@ class MandadoExpedicaoView(LoginRequiredMixin, TemplateView):
         context['total'] = len(mandados)
         context['pagina'] = pagina
         context['erro'] = erro
+        context['tipo'] = tipo
+        context['tipo_label'] = tipo_label
         return context
 
 
@@ -128,12 +141,16 @@ class MandadoPreviewView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         cod = (self.request.GET.get('cod') or '').strip()
+        tipo = (self.request.GET.get('tipo') or 'mandado').strip()
+        if tipo not in MandadoService.TIPOS_CUMPRIMENTO:
+            tipo = 'mandado'
+        tipo_label = MandadoService.TIPOS_CUMPRIMENTO[tipo][1]
         service = MandadoService(self.request.user)
         dados = None
         item = None
         erro = ''
         try:
-            itens = service.listar_pendentes_projudi()
+            itens = service.listar_pendentes_projudi(tipo=tipo)
             item = next(
                 (i for i in itens
                  if str(i.get('cod_cumprimento')) == cod),
@@ -155,6 +172,8 @@ class MandadoPreviewView(LoginRequiredMixin, TemplateView):
         context['dados'] = dados
         context['item'] = item
         context['erro'] = erro
+        context['tipo'] = tipo
+        context['tipo_label'] = tipo_label
         return context
 
 
@@ -178,17 +197,24 @@ class MandadoSyncView(LoginRequiredMixin, View):
     Busca mandados no Projudi e importa para o banco.
     """
     def post(self, request):
+        tipo = (request.POST.get('tipo') or 'mandado').strip()
+        if tipo not in MandadoService.TIPOS_CUMPRIMENTO:
+            tipo = 'mandado'
+        rotulo = MandadoService.TIPOS_CUMPRIMENTO[tipo][1]
         service = MandadoService(request.user)
         try:
-            pendentes = service.listar_pendentes_projudi()
+            pendentes = service.listar_pendentes_projudi(tipo=tipo)
             importados = 0
             for dados in pendentes:
                 service.importar_mandado(dados)
                 importados += 1
 
-            msg = f"Sincronizado! {importados} mandados importados do Projudi."
+            msg = (
+                f"Sincronizado! {importados} item(ns) de {rotulo} "
+                f"importado(s) do Projudi."
+            )
             if importados == 0:
-                msg += " Nenhum mandado pendente encontrado."
+                msg += " Nenhum item pendente encontrado."
             messages.success(request, msg)
 
         except Exception as e:
