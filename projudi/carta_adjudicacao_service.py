@@ -591,7 +591,13 @@ class CartaAdjudicacaoService:
                     raise Exception(
                         'Sessão do Projudi expirada. Sincronize.')
 
-                resultado = page.evaluate(js_redigir, form_name)
+                try:
+                    with page.expect_navigation(timeout=30000):
+                        resultado = page.evaluate(js_redigir, form_name)
+                except Exception:
+                    # Alguns fluxos retornam a mesma URL antes de montar
+                    # o editor; a checagem real é feita abaixo.
+                    resultado = page.evaluate(js_redigir, form_name)
                 if not resultado.get('ok'):
                     raise Exception(
                         'Não encontrei o formulário da carta: '
@@ -599,8 +605,16 @@ class CartaAdjudicacaoService:
                 time.sleep(4)
 
                 if 'ExpedirCumprimento' not in page.url:
-                    raise Exception(
-                        'O Projudi não abriu o editor da carta.')
+                    # Alguns modelos abrem o editor em outra URL. Só
+                    # considera erro se o FCKeditor também não existir.
+                    tem_editor = page.evaluate(
+                        "() => !!(window.FCKeditorAPI || "
+                        "document.querySelector('iframe[src*=\"FCKeditor\"]'))"
+                    )
+                    if not tem_editor:
+                        raise Exception(
+                            'O Projudi não abriu o editor da carta. '
+                            f'URL atual: {page.url[:180]}')
 
                 try:
                     page.wait_for_function(
