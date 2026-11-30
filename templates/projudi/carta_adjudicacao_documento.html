@@ -26,9 +26,9 @@
         da {{ vara|default:"2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO AFONSO-BA" }},
         Dr. <strong>{{ juiz }}</strong>, tendo sido penhorados do(s)
         devedor(es) <strong>{{ executado }}</strong> os bens abaixo
-        descritos, conforme evento
-        <strong>{{ evento_numero|default:"não informado" }}</strong>{% if evento_data %}
-        ({{ evento_data }}){% endif %}:
+        descritos{% if evento_numero %}, conforme evento
+        <strong>{{ evento_numero }}</strong>{% if evento_data %}
+        ({{ evento_data }}){% endif %}{% endif %}:
     </p>
 
     <div style="margin:14px 0 16px 40px; text-align:justify; line-height:1.55;">
