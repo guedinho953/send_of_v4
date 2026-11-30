@@ -108,17 +108,21 @@
                     <th>Data</th>
                     <th>Link</th>
                     <th>Certidão sugerida (RAG)</th>
+                    <th>Similaridade</th>
+                    <th>Executável</th>
                     <th>Certidão</th>
                 </tr>
             </thead>
             <tbody>
                 {% for m in movimentacoes %}
-                <tr class="mov-row" data-tem-rag="0"
+                <tr class="mov-row"
+                    data-tem-rag="{% if m.sugestao_cache.rag_encontrada %}1{% else %}0{% endif %}"
                     data-data="{{ m.data|default:'' }}"
                     data-processo="{{ m.processo }}"
                     data-tipo="{{ m.tipo|default:'' }}"
-                    data-similaridade=""
-                    data-mov-simples="0">
+                    data-similaridade="{% if m.sugestao_cache %}{{ m.sugestao_cache.similaridade_pct|default:0 }}{% else %}0{% endif %}"
+                    data-mov-simples="{% if m.sugestao_cache.movimentacao_simples %}1{% else %}0{% endif %}"
+                    data-executavel="{% if m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}1{% else %}0{% endif %}">
                     <td>{{ m.processo }}</td>
                     <td>{{ m.tipo }}</td>
                     <td>{{ m.data }}</td>
@@ -132,9 +136,18 @@
                               style="cursor:pointer; color:#0f766e;"
                               title="Clique para analisar a RAG desta movimentação"
                               data-form-id="form-mov-{{ forloop.counter }}"
+                              data-analisado="{% if m.sugestao_cache %}1{% else %}0{% endif %}"
                               data-processo="{{ m.processo }}"
                               data-documento="{{ m.link_documento|default:'' }}"
-                              data-url="{{ m.link_processo|default:'' }}">🔎 Analisar RAG</span>
+                              data-url="{{ m.link_processo|default:'' }}">{% if m.sugestao_cache.rag_id %}RAG #{{ m.sugestao_cache.rag_id }}{% if m.sugestao_cache.rag_ato %} — {{ m.sugestao_cache.rag_ato|truncatechars:80 }}{% endif %}{% elif m.sugestao_cache.mensagem %}⚠️ {{ m.sugestao_cache.mensagem|truncatechars:90 }}{% else %}🔎 Analisar RAG{% endif %}</span>
+                    </td>
+                    <td>
+                        <span class="similaridade-rag"
+                              style="font-size:11px; color:{% if m.sugestao_cache.rag_encontrada %}#0f766e{% elif m.sugestao_cache.similaridade_pct %}#92400e{% else %}#6b7280{% endif %};">{% if m.sugestao_cache.similaridade_pct %}{{ m.sugestao_cache.similaridade_pct }}%{% else %}—{% endif %}</span>
+                    </td>
+                    <td>
+                        <span class="executavel-rag"
+                              style="font-size:11px; color:{% if m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}#166534{% elif m.sugestao_cache.rag_encontrada %}#4f46e5{% elif m.sugestao_cache.alternativas %}#92400e{% else %}#6b7280{% endif %};">{% if m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}✅ Sim{% elif m.sugestao_cache.rag_encontrada %}📄 Certidão{% elif m.sugestao_cache.alternativas %}⚠️ Manual{% else %}—{% endif %}</span>
                     </td>
                     <td>
                         <a class="btn btn-sm link-form-completo"
@@ -586,6 +599,38 @@ async function carregarSugestao(el, ragId) {
             linha.dataset.temRag = dados.rag_encontrada ? '1' : '0';
             linha.dataset.similaridade = dados.similaridade_pct || 0;
             linha.dataset.movSimples = dados.movimentacao_simples ? '1' : '0';
+
+            const similaridadeEl = linha.querySelector('.similaridade-rag');
+            if (similaridadeEl) {
+                similaridadeEl.textContent = dados.similaridade_pct
+                    ? dados.similaridade_pct + '%' : '—';
+                similaridadeEl.style.color = dados.rag_encontrada
+                    ? '#0f766e' : (dados.similaridade_pct
+                        ? '#92400e' : '#6b7280');
+            }
+
+            const executavelEl = linha.querySelector('.executavel-rag');
+            if (executavelEl) {
+                if (dados.movimentacao_simples && dados.rag_id) {
+                    executavelEl.textContent = '✅ Sim';
+                    executavelEl.style.color = '#166534';
+                    linha.dataset.executavel = '1';
+                } else if (dados.rag_encontrada) {
+                    executavelEl.textContent = '📄 Certidão';
+                    executavelEl.style.color = '#4f46e5';
+                    linha.dataset.executavel = '0';
+                } else if (Array.isArray(dados.alternativas)
+                        && dados.alternativas.length) {
+                    executavelEl.textContent = '⚠️ Manual';
+                    executavelEl.style.color = '#92400e';
+                    linha.dataset.executavel = '0';
+                } else {
+                    executavelEl.textContent = '—';
+                    executavelEl.style.color = '#6b7280';
+                    linha.dataset.executavel = '0';
+                }
+            }
+
             const sugestao = linha.querySelector('.sugestao-certidao');
             if (sugestao) {
                 if (dados.movimentacao_simples) {

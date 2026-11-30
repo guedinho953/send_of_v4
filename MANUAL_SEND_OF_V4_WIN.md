@@ -590,6 +590,19 @@ e o percentual de similaridade. Se nenhuma passar o corte, mostra a RAG
 mais próxima e o percentual, para o usuário decidir se usa o seletor
 manual.
 
+Sugestões já analisadas aparecem **na abertura da página** (cache de 5
+minutos), sem consultar o Projudi de novo. O texto do PDF fica em cache por
+**12 horas**, então reanalisar a mesma movimentação não baixa o documento
+outra vez. Linhas ainda sem cache mostram **🔎 Analisar RAG**.
+
+A tabela tem duas colunas de apoio:
+
+- **Similaridade** — percentual da RAG; fica âmbar quando é só a mais
+  próxima, abaixo do corte;
+- **Executável** — `✅ Sim` para RAG de movimentação simples encontrada,
+  `📄 Certidão` para RAG de certidão, `⚠️ Manual` quando há candidata mas
+  nenhuma passou o corte, e `—` quando não há RAG.
+
 **Executar RAG sem esperar a análise:** cada linha já mostra o seletor
 de **RAG** e o botão **⚙️ Executar RAG**. O usuário pode abrir o link do
 processo, conferir a movimentação e escolher a RAG manualmente. O seletor

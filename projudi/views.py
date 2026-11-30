@@ -162,6 +162,21 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
         info = getattr(self, '_pagina_info', {}) or {}
         context['pagina_atual'] = info.get('pagina_atual', 1)
         context['ultima_pagina'] = info.get('ultima_pagina', 1)
+
+        # Mostra imediatamente as sugestões que já estão em cache (de uma
+        # análise anterior), sem consultar o Projudi de novo.
+        from projudi.certidao_sugestao import sugestao_em_cache
+
+        movs_com_cache = []
+        for mov in context.get('movimentacoes', []):
+            item = dict(mov)
+            item['sugestao_cache'] = sugestao_em_cache(
+                self.request.user,
+                item.get('processo'),
+                item.get('link_documento', ''),
+            )
+            movs_com_cache.append(item)
+        context['movimentacoes'] = movs_com_cache
         return context
 
 

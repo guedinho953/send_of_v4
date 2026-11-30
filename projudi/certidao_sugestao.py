@@ -91,6 +91,23 @@ def limpar_texto_despacho(texto):
     return texto
 
 
+def _chave_cache_sugestao(user, processo, documento_url, rag_id=None):
+    return (
+        f'projudi:rag_sug:{getattr(user, "pk", 0)}:'
+        f'{processo}:{documento_url}:{rag_id or ""}'
+    )
+
+
+def sugestao_em_cache(user, processo, documento_url, rag_id=None):
+    """Devolve a sugestão já analisada, sem consultar o Projudi."""
+    if not documento_url:
+        return None
+    from django.core.cache import cache
+
+    return cache.get(
+        _chave_cache_sugestao(user, processo, documento_url, rag_id))
+
+
 def _texto_documento(session, url):
     if not url:
         return ''
@@ -99,6 +116,17 @@ def _texto_documento(session, url):
     # Alguns links da movimentação vêm com "downloadarquivo" minúsculo,
     # mas o Projudi só responde no caminho "DownloadArquivo".
     url = url.replace('downloadarquivo', 'DownloadArquivo')
+
+    # O texto do PDF quase nunca muda. Guardar por 12h evita baixar o
+    # mesmo documento de novo quando a sugestão expira ou outra RAG é
+    # escolhida — mesmo espírito do cache do master na fila de petições.
+    from django.core.cache import cache
+
+    chave_texto = f'projudi:doc_texto:{url}'
+    em_cache = cache.get(chave_texto)
+    if em_cache:
+        return em_cache
+
     resposta = session.get(url, timeout=30)
     if resposta.status_code != 200:
         return ''
@@ -109,13 +137,21 @@ def _texto_documento(session, url):
             import fitz
             pdf = fitz.open(stream=conteudo, filetype='pdf')
             try:
-                return '\n'.join(p.get_text() for p in pdf)
+                texto = '\n'.join(p.get_text() for p in pdf)
             finally:
                 pdf.close()
         except Exception:
             return ''
-    return BeautifulSoup(
-        resposta.text, 'html.parser').get_text(' ', strip=True)
+    else:
+        texto = BeautifulSoup(
+            resposta.text, 'html.parser').get_text(' ', strip=True)
+    if texto and (
+            'access denied' in texto.lower()
+            or 'signature id' in texto.lower()):
+        return ''
+    if texto:
+        cache.set(chave_texto, texto, 43200)
+    return texto
 
 
 def _tipo_por_texto(texto):
@@ -211,10 +247,8 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
     # mesmo PDF de novo nem sobrecarregam o Projudi.
     from django.core.cache import cache
 
-    chave_cache = (
-        f'projudi:rag_sug:{getattr(user, "pk", 0)}:'
-        f'{processo}:{documento_url}:{rag_id or ""}'
-    )
+    chave_cache = _chave_cache_sugestao(
+        user, processo, documento_url, rag_id)
     em_cache = cache.get(chave_cache)
     if em_cache is not None:
         return em_cache
@@ -332,6 +366,9 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
         resultado['alternativas'] = alternativas
         if alternativas:
             melhor = alternativas[0]
+            resultado['similaridade_pct'] = melhor['similaridade_pct']
+            resultado['similaridade'] = round(
+                melhor['similaridade_pct'] / 100, 3)
             resultado['mensagem'] = (
                 'Nenhuma RAG acima do corte. Mais próxima: '
                 f'RAG #{melhor["id"]} ({melhor["similaridade_pct"]}%).')
