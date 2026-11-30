@@ -405,6 +405,38 @@ Opções úteis:
   recebe por meio eletrônico, entra mesmo que o autor não receba.
 - `--limite N`: limita a leitura.
 
+### Pacote completo: RAGs + modelos + bens (JSON)
+
+Para levar **tudo que fica no banco** sem substituir o banco inteiro:
+
+```powershell
+# No PC de origem
+python manage.py exportar_dados_rag `
+  --saida E:\send_of_v4_db_2026-11-30\dados_rag.json
+
+# No outro PC — simulação
+python manage.py importar_dados_rag `
+  --arquivo E:\send_of_v4_db_2026-11-30\dados_rag.json `
+  --tenant-id 1 --dry-run
+
+# No outro PC — importação real
+python manage.py importar_dados_rag `
+  --arquivo E:\send_of_v4_db_2026-11-30\dados_rag.json `
+  --tenant-id 1
+```
+
+O JSON contém `DocumentTemplate`, `RAGExample` e
+`BensEventoAdjudicacao`. A importação:
+
+- cria/atualiza modelos pelo nome;
+- cria processos que não existirem;
+- usa `import_key` para ser **idempotente** e não duplicar RAGs;
+- cria o tenant se não existir;
+- preserva as 45 RAGs mesmo quando há despachos repetidos.
+
+Migrações necessárias: `processes.0045_ragexample_import_key` e
+`projudi.0029_benseventoadjudicacao`.
+
 ### Criar uma RAG nova a partir de uma RAG base
 
 Na lista de movimentações:

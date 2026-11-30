@@ -552,6 +552,9 @@ class RAGExample(TimeStampedModel):
         help_text='Links para documentos/downloads do despacho')
     active = models.BooleanField('Ativo p/ RAG', default=True,
         help_text='Usar como exemplo nas buscas')
+    import_key = models.CharField(
+        'Chave de importação', max_length=64, blank=True, db_index=True,
+        help_text='Identificador estável para importar/atualizar sem duplicar.')
 
     frases_bloqueio = models.JSONField(
         'Frases Bloqueadoras', default=list, blank=True,
