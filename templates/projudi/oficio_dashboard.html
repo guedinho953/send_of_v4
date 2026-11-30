@@ -174,30 +174,41 @@
     <!-- Expedir oficios pendentes por tipo (percorre CumprimentoCartorio) -->
     <form method="post" action="{% url 'projudi:oficio_expedir_por_tipo' %}"
           style="display:inline-flex; align-items:center; gap:6px; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; padding:6px 8px;"
-          onsubmit="return confirm('Expedir os ofícios pendentes do tipo selecionado?');">
+          onsubmit="return confirm('Expedir os ofícios pendentes dos tipos selecionados?');">
         {% csrf_token %}
-        <label for="tipo-oficio" style="font-size:12px; font-weight:600; color:#5b21b6; white-space:nowrap;">⚡ Expedir ofícios:</label>
-        <select id="tipo-oficio" name="tipo" title="Filtra pelo tipo/modelo já marcado na linha; se a linha não tiver tipo, aplica este modelo."
-                style="padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px; background:#fff; color:#374151;">
-            <option value="">Todos os modelos</option>
-            <option value="CIAP">CIAP — Central Integrada de Alternativas Penais Paulo Afonso</option>
-            <option value="RPV">RPV</option>
-            <option value="DEPOL">DEPOL — Cumprimento de Diligências</option>
-            <option value="OFICIO COMUM">Ofício comum</option>
+        <label style="font-size:12px; font-weight:600; color:#5b21b6; white-space:nowrap;">⚡ Expedir ofícios:</label>
+        <span style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; max-width:520px;">
+            <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;">
+                <input type="checkbox" name="tipos" value="CIAP"> CIAP
+            </label>
+            <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;">
+                <input type="checkbox" name="tipos" value="RPV"> RPV
+            </label>
+            <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;">
+                <input type="checkbox" name="tipos" value="DEPOL"> DEPOL
+            </label>
+            <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;">
+                <input type="checkbox" name="tipos" value="OFICIO COMUM"> Ofício comum
+            </label>
+            <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;"
+                   title="Ofício ao 20º BPM para apresentação de policiais/testemunhas em audiência">
+                <input type="checkbox" name="tipos" value="20BPM"> 20º BPM
+            </label>
             {% for nome in tipos_oficio %}
-                {% if nome != 'Ofício CIAP' and nome != 'Ofício RPV' %}
-                    <option value="{{ nome }}">{{ nome }}</option>
+                {% if nome != 'Ofício CIAP' and nome != 'Ofício RPV' and 'DEPOL' not in nome and '20º BPM' not in nome and 'numeração' not in nome %}
+                <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;">
+                    <input type="checkbox" name="tipos" value="{{ nome }}"> {{ nome }}
+                </label>
                 {% endif %}
             {% endfor %}
-        </select>
+            <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;"
+                   title="Marca todos os modelos">
+                <input type="checkbox" name="tipos" value="__todos__"> Todos
+            </label>
+        </span>
         <input type="text" name="tipo_outro" placeholder="outro tipo"
                title="Opcional: digite outro tipo/modelo (ex.: CIAP, RPV, Ofício comum)"
                style="width:92px; padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
-        <label title="Ofício ao 20º BPM para apresentação de policiais/testemunhas em audiência"
-               style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">
-            <input type="checkbox" name="oficio_20bpm" value="1">
-            20º BPM — Apresentação de Policiais
-        </label>
         <select name="assinante" title="Assinante do ofício"
                 style="max-width:245px; padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px; background:#fff; color:#374151;">
             {% for a in assinantes %}
@@ -225,7 +236,7 @@
             {% endif %}
         </label>
         <input type="number" name="limite" value="20" min="1" max="100"
-               title="Máximo de ofícios a processar"
+               title="Máximo total de ofícios; será dividido entre os tipos marcados"
                style="width:54px; padding:5px 6px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
         <button type="submit" class="btn" style="background:linear-gradient(135deg,#6d28d9,#8b5cf6); color:white; font-weight:600; padding:6px 12px; font-size:12px; box-shadow:0 2px 8px rgba(109,40,217,0.35);">
             Expedir
