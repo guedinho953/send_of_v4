@@ -472,16 +472,16 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             name__icontains='Mandado de Entrega',
         ).order_by('-id').first()
 
-        if template_carta:
-            ctx['carta_html'] = template_carta.render(contexto_doc)
-        else:
-            ctx['carta_html'] = render_to_string(
-                'projudi/carta_adjudicacao_documento.html',
-                contexto_doc,
-                request=request,
-            )
-
         gerar_entrega = acao in ('mandado_entrega', 'salvar_mandado')
+        if not gerar_entrega:
+            if template_carta:
+                ctx['carta_html'] = template_carta.render(contexto_doc)
+            else:
+                ctx['carta_html'] = render_to_string(
+                    'projudi/carta_adjudicacao_documento.html',
+                    contexto_doc,
+                    request=request,
+                )
         if gerar_entrega:
             if template_entrega:
                 ctx['mandado_entrega_html'] = template_entrega.render(
