@@ -60,6 +60,38 @@ var/backups/rags_antes_desativacao_20261130_140039.json
 
 As RAGs de certidão, bloqueio, ofício e mandado não foram apagadas.
 
+### Execução em 2026-11-30 (pacote `F:\send_of_v4_db_2026-11-30`)
+
+O pacote foi localizado e importado seletivamente:
+
+```text
+dados_rag.json: 45 RAGs, 15 modelos, 1 bem de adjudicação
+RAGs de certidão importadas: 18 (8 ativas, 10 inativas como no win)
+  - trânsito em julgado: 2 (ativas)
+  - decurso de manifestação sobre adjudicação: 5
+  - pagamento/impugnação/penhora: 4
+  - cumprimento de sentença: 3
+  - impugnação/embargos à execução: 2
+  - decurso de pagamento: 1
+  - decurso de cumprimento de liminar: 1
+Modelos novos: 13
+Modelos locais preservados: 2
+  - Certidão de Decurso de Prazo para Pagamento Voluntário
+  - Ofício 20º BPM — Apresentação de Policiais
+```
+
+Foram portados:
+
+- `processes/rag_movimentacao.py` e o comando de classificação;
+- `RagCertidaoCreateView` + `certidao_rag_form.html`;
+- `CriarRagMovimentacaoView` com modo certidão/movimentação e RAG base;
+- `ExecutarRagMovimentacaoView`;
+- `configurar_rag_intimacao_simples`;
+- campos novos de `RAGExample` e `BensEventoAdjudicacao`;
+- ofício DEPOL com escolha `auto`, `com` cópia do parecer do MP ou `sem` cópia.
+
+Commit local: `7c22521 feat: importa rags de certidao e ferramentas do win`.
+
 ---
 
 ## 1. Princípios
