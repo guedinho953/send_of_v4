@@ -1014,10 +1014,48 @@ def _data_mov_formatada(data_texto):
 
 
 def _limpar_parecer_mp(texto):
-    texto = re.sub(r'\s+', ' ', texto or '').strip()
+    """Mantém parágrafos e quebras de linha do parecer original.
+
+    Antes o texto era reduzido a uma única linha; isso destruía a
+    formatação do parecer ao ser copiado para o ofício.
+    """
+    texto = (
+        str(texto or '')
+        .replace('\xa0', ' ')
+        .replace('\r\n', '\n')
+        .replace('\r', '\n')
+    )
     texto = re.split(
         r'(?i)\s*Assinado eletronicamente por', texto)[0]
-    return texto.strip()
+    texto = re.split(
+        r'(?i)\s*Documento assinado eletronicamente', texto)[0]
+    texto = re.split(
+        r'(?i)\s*C[óo]digo de valida[çc][ãa]o', texto)[0]
+    texto = re.split(
+        r'(?i)\s*Paulo\s+Afonso[^\n]*(?:data\s+da\s+assinatura|assinatura)',
+        texto,
+    )[0]
+
+    linhas = []
+    for linha in texto.split('\n'):
+        linha = re.sub(r'[ \t]+', ' ', linha).strip()
+        if not linha:
+            if linhas and linhas[-1] != '':
+                linhas.append('')
+            continue
+        if re.fullmatch(
+                r'(?:P[ÁA]GINA|PAG\.?)?\s*\d+', linha, re.I):
+            continue
+        if any(k in linha.lower() for k in (
+                'assinado eletronicamente',
+                'documento assinado',
+                'código de validação',
+                'codigo de validacao')):
+            continue
+        linhas.append(linha)
+
+    texto = '\n'.join(linhas).strip()
+    return re.sub(r'\n{3,}', '\n\n', texto)
 
 
 def _gerar_conteudo_depol(item, user, http_session,
