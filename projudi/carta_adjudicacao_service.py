@@ -19,6 +19,7 @@ import unicodedata
 
 from .services import ProjudiService
 from .processo_lookup import localizar_processo
+from base.utils import format_process_number, normalize_process_number
 
 
 def _norm(texto):
@@ -399,6 +400,8 @@ class CartaAdjudicacaoService:
         )
 
         cod = str(cod_cumprimento or '').strip()
+        digitos = normalize_process_number(processo_numero)
+        digitos20 = digitos.zfill(20)
         item = None
         if cod:
             itens = self.listar_fila(tipo)
@@ -412,12 +415,18 @@ class CartaAdjudicacaoService:
                     'Carta não encontrada na fila atual do Projudi.')
         elif processo_numero:
             itens = self.listar_fila(tipo)
-            item = next(
-                (i for i in itens
-                 if str(i.get('numero_processo_cnj') or '') ==
-                 str(processo_numero)),
-                None,
-            )
+
+            def _match(i):
+                cnj = normalize_process_number(
+                    i.get('numero_processo_cnj') or '').zfill(20)
+                interno = str(i.get('processo') or '').strip()
+                return (
+                    cnj == digitos20
+                    or (interno and interno == digitos)
+                    or (interno and interno == processo_numero)
+                )
+
+            item = next((i for i in itens if _match(i)), None)
             if item is None:
                 raise Exception(
                     'Não encontrei a carta pendente deste processo na '
@@ -429,7 +438,26 @@ class CartaAdjudicacaoService:
 
         processo_numero = (
             item.get('numero_processo_cnj') or processo_numero or '')
-        proc = Process.objects.filter(number=processo_numero).first()
+        digitos = normalize_process_number(processo_numero)
+        digitos20 = digitos.zfill(20)
+        processo_interno = str(item.get('processo') or '').strip()
+        from django.db.models import Q
+        processos = Process.objects.filter(
+            Q(number_normalized__in=[
+                digitos20, digitos20.lstrip('0'), digitos,
+            ])
+            | Q(number__in=[
+                processo_numero,
+                format_process_number(digitos20),
+                digitos20.lstrip('0'),
+                digitos,
+            ])
+        )
+        if processo_interno:
+            processos = processos | Process.objects.filter(
+                projudi_url__icontains=(
+                    f'numeroProcesso={processo_interno}'))
+        proc = processos.distinct().first()
         if proc is None:
             raise Exception(
                 f'Processo {processo_numero} não cadastrado no banco.')
@@ -440,7 +468,7 @@ class CartaAdjudicacaoService:
             name__icontains=template_nome,
         ).order_by('-id').first()
 
-        qs = GeneratedDocument.objects.filter(process=proc)
+        qs = GeneratedDocument.objects.filter(process__in=processos)
         if template:
             qs = qs.filter(template=template)
         if documento_id:
@@ -493,17 +521,29 @@ class CartaAdjudicacaoService:
         }'''
 
         js_colar = r'''(html) => {
+            function limpar(ed) {
+                try { ed.SetHTML(''); } catch (e) {}
+                try {
+                    const doc = ed.EditorDocument
+                        || (ed.EditorWindow && ed.EditorWindow.document);
+                    if (doc && doc.body) {
+                        doc.body.innerHTML = '';
+                    }
+                } catch (e) {}
+            }
             try {
                 const ed = FCKeditorAPI.GetInstance('FCKeditor1');
-                ed.SetHTML('');
+                limpar(ed);
                 ed.SetHTML(html);
+                try { ed.Focus(); } catch (e) {}
                 return 'OK';
             } catch (e) {
                 try {
                     const ed2 = window.parent.FCKeditorAPI
                         .GetInstance('FCKeditor1');
-                    ed2.SetHTML('');
+                    limpar(ed2);
                     ed2.SetHTML(html);
+                    try { ed2.Focus(); } catch (e) {}
                     return 'OK parent';
                 } catch (e2) {
                     const ifr = document.querySelector(
@@ -513,6 +553,7 @@ class CartaAdjudicacaoService:
                             || ifr.contentWindow.document;
                         const body = doc.querySelector('body');
                         if (body) {
+                            body.innerHTML = '';
                             body.innerHTML = html;
                             return 'OK iframe';
                         }

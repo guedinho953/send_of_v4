@@ -19,6 +19,20 @@ from .models import MandadoRecord, MandadoLog, ProjudiSession
 from .mandado_service import MandadoService
 from .services import ProjudiService
 from .assinantes import ASSINANTE_PADRAO, ASSINANTES
+from base.utils import format_process_number, normalize_process_number
+
+
+def _numero_processo_exibicao(numero):
+    """Formata o CNJ quando o usuário informar só os dígitos.
+
+    O Projudi mostra o processo interno de 14 dígitos em algumas URLs,
+    mas a carta deve usar o CNJ. Para 17 ou 20 dígitos, completa os
+    zeros e formata; para os demais, mantém como veio.
+    """
+    digitos = normalize_process_number(numero)
+    if len(digitos) in (17, 20):
+        return format_process_number(digitos.zfill(20))
+    return numero
 
 
 class MandadoDashboardView(LoginRequiredMixin, TemplateView):
@@ -158,6 +172,7 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
 
         ctx = self._contexto_base(request)
         numero = (request.GET.get('processo') or '').strip()
+        numero = _numero_processo_exibicao(numero)
         evento = (request.GET.get('evento') or '').strip()
         try:
             pagina = max(1, int(request.GET.get('pagina') or 1))
@@ -222,7 +237,8 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
         total = total_informado or _fmt_valor(total_calculado)
 
         ctx.update({
-            'processo_numero': (request.POST.get('processo') or '').strip(),
+            'processo_numero': _numero_processo_exibicao(
+                (request.POST.get('processo') or '').strip()),
             'evento_numero': (request.POST.get('evento') or '').strip(),
             'pagina': request.POST.get('pagina') or 1,
             'exequente': (request.POST.get('exequente') or '').strip(),
