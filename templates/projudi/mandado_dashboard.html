@@ -110,6 +110,9 @@
             📋 Solicitar Expedição ({{ pendentes }} Pendentes)
         </a>
     {% endif %}
+    <a href="{% url 'projudi:mandado_expedicao' %}" class="btn" style="background:#0f766e; color:white;">
+        📥 Fila de Expedição
+    </a>
     <a href="{% url 'projudi:mandado_list' %}" class="btn btn-outline">📋 Ver Lista Completa</a>
 </div>
 

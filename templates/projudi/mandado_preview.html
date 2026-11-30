@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Mandados — Prévia{% endblock %}
+
+{% block extra_css %}
+<style>
+    .preview-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+    .preview-bar .spacer { flex:1; }
+    .preview-meta { background:#eff6ff; border-left:4px solid #2563eb; padding:12px 16px; border-radius:6px; margin-bottom:16px; font-size:13px; color:#374151; }
+    .preview-paper { background:#fff; border-radius:8px; padding:32px; box-shadow:0 2px 8px rgba(0,0,0,.10); overflow-x:auto; }
+    .muted { color:#6b7280; font-size:12px; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<h1 class="section-title">📄 Prévia — {{ tipo_label|default:"Mandado" }}</h1>
+
+<div class="preview-bar">
+    <a href="{% url 'projudi:mandado_expedicao' %}" class="btn btn-outline">← Voltar à fila</a>
+    {% if item %}
+        <a href="{{ item.url_sem_ar }}" target="_blank" rel="noopener" class="btn" style="background:#059669;">
+            ✍️ Abrir editor no Projudi
+        </a>
+        <a href="{{ item.url_processo }}" target="_blank" rel="noopener" class="btn btn-outline">
+            🔗 Abrir processo
+        </a>
+    {% endif %}
+    <span class="spacer"></span>
+    {% if item %}
+        <span class="muted">Mandado {{ item.numero_mandado }}</span>
+    {% endif %}
+</div>
+
+{% if erro %}
+    <div class="alert alert-error">
+        <strong>Não foi possível montar a prévia:</strong> {{ erro }}
+        {% if 'Sessão' in erro or 'sessão' in erro %}
+            — <a href="{% url 'projudi:sync_session' %}">sincronizar sessão</a>
+        {% endif %}
+    </div>
+{% endif %}
+
+{% if dados %}
+    <div class="preview-meta">
+        <strong>Processo:</strong> {{ dados.item.numero_processo_cnj }}<br>
+        <strong>Destinatário:</strong> {{ dados.parte.nome }}<br>
+        <strong>Decisão usada:</strong>
+        evento {{ dados.evento|default:"—" }}
+        {% if dados.data_evento %}({{ dados.data_evento }}){% endif %}
+        — modelo: {{ dados.template.name }}
+    </div>
+
+    <div class="preview-paper">
+        {{ dados.html|safe }}
+    </div>
+
+    <p class="muted" style="margin-top:12px;">
+        Prévia gerada a partir do último despacho/decisão/sentença encontrado
+        no processo. O botão “Abrir editor no Projudi” leva ao mandado
+        correspondente; o conteúdo ainda não é colado automaticamente.
+    </p>
+{% elif not erro %}
+    <div class="alert alert-info">Informe o mandado pela fila de expedição.</div>
+{% endif %}
+
+{% endblock %}

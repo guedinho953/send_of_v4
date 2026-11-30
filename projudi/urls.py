@@ -44,6 +44,8 @@ urlpatterns = [
     # Aba Mandados
     path('mandados/dashboard/', mandado_views.MandadoDashboardView.as_view(), name='mandado_dashboard'),
     path('mandados/lista/', mandado_views.MandadoListView.as_view(), name='mandado_list'),
+    path('mandados/expedicao/', mandado_views.MandadoExpedicaoView.as_view(), name='mandado_expedicao'),
+    path('mandados/preview/', mandado_views.MandadoPreviewView.as_view(), name='mandado_preview'),
     path('mandados/sync/', mandado_views.MandadoSyncView.as_view(), name='mandado_sync'),
     path('mandados/<int:pk>/', mandado_views.MandadoDetailView.as_view(), name='mandado_detail'),
     path('mandados/<int:pk>/expedir/', mandado_views.MandadoExpedirActionView.as_view(), name='mandado_expedir_action'),

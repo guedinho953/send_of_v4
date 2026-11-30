@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}Mandados — Expedição{% endblock %}
+
+{% block extra_css %}
+<style>
+    .exp-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+    .exp-bar .spacer { flex:1; }
+    .exp-card { background:#fff; border-radius:8px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+    .exp-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .exp-table th { text-align:left; padding:10px 8px; color:#6b7280; font-size:11px; text-transform:uppercase; border-bottom:1px solid #e5e7eb; }
+    .exp-table td { padding:10px 8px; border-bottom:1px solid #f1f5f9; vertical-align:top; }
+    .exp-table tr:hover td { background:#f9fafb; }
+    .proc { font-family:monospace; font-weight:600; color:#1e3a5f; }
+    .muted { color:#6b7280; font-size:11px; }
+    .tipo { display:inline-block; background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600; }
+    .acoes { display:flex; gap:6px; flex-wrap:wrap; }
+    .btn-redigir { background:#059669; color:#fff; }
+    .btn-redigir:hover { background:#047857; }
+    .btn-ar { background:#7c3aed; color:#fff; }
+    .btn-ar:hover { background:#6d28d9; }
+    .empty { text-align:center; color:#6b7280; padding:40px 16px; }
+    .pager { display:flex; gap:10px; align-items:center; justify-content:center; margin-top:16px; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<h1 class="section-title">📋 Mandados — Expedição</h1>
+
+<div class="exp-bar">
+    <a href="{% url 'projudi:mandado_dashboard' %}" class="btn btn-outline">← Dashboard</a>
+    <a href="?pagina={{ pagina }}" class="btn btn-outline">🔄 Atualizar fila</a>
+    <form method="post" action="{% url 'projudi:mandado_sync' %}" style="display:inline;">
+        {% csrf_token %}
+        <input type="hidden" name="tipo" value="mandado">
+        <button type="submit" class="btn" style="background:#ea580c;">⬇️ Sincronizar para o banco</button>
+    </form>
+    <span class="spacer"></span>
+    <span class="muted">{{ total }} mandado(s) pendente(s) nesta página</span>
+</div>
+
+{% if erro %}
+<div class="alert alert-error">
+    <strong>Não foi possível ler a fila do Projudi:</strong> {{ erro }}
+    {% if 'Sessão' in erro or 'sessão' in erro %}
+        — <a href="{% url 'projudi:sync_session' %}">sincronizar sessão</a>
+    {% endif %}
+</div>
+{% endif %}
+
+<div class="exp-card">
+    {% if mandados %}
+        <table class="exp-table">
+            <thead>
+                <tr>
+                    <th>Processo</th>
+                    <th>Destinatário</th>
+                    <th>Documento</th>
+                    <th>Tipo</th>
+                    <th>Entrada</th>
+                    <th>Modelo</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in mandados %}
+                <tr>
+                    <td>
+                        <a class="proc" href="{{ m.url_processo }}" target="_blank" rel="noopener">
+                            {{ m.numero_processo_cnj|default:m.processo }}
+                        </a>
+                        {% if m.processo %}<div class="muted">Projudi: {{ m.processo }}</div>{% endif %}
+                    </td>
+                    <td>{{ m.parte_nome }}</td>
+                    <td>{{ m.documento }}</td>
+                    <td><span class="tipo">{{ m.tipo|default:"—" }}</span></td>
+                    <td>{{ m.entrada|default:"—" }}</td>
+                    <td class="muted">{{ m.modelo|default:"—" }}</td>
+                    <td>
+                        <div class="acoes">
+                            <a class="btn btn-sm btn-outline"
+                               href="{% url 'projudi:mandado_preview' %}?cod={{ m.cod_cumprimento }}">
+                                👁️ Prévia
+                            </a>
+                            <a class="btn btn-sm btn-redigir" href="{{ m.url_sem_ar }}" target="_blank" rel="noopener">
+                                ✍️ Redigir sem AR
+                            </a>
+                            <a class="btn btn-sm btn-ar" href="{{ m.url_com_ar }}" target="_blank" rel="noopener">
+                                📬 Redigir com AR
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="pager">
+            {% if pagina > 1 %}
+                <a class="btn btn-sm btn-outline" href="?pagina={{ pagina|add:'-1' }}">← Anterior</a>
+            {% endif %}
+            <span class="muted">Página {{ pagina }}</span>
+            <a class="btn btn-sm btn-outline" href="?pagina={{ pagina|add:'1' }}">Próxima →</a>
+        </div>
+    {% else %}
+        <div class="empty">
+            {% if erro %}
+                Corrija a sessão do Projudi e clique em <strong>Atualizar fila</strong>.
+            {% else %}
+                Nenhum mandado pendente nesta página.
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+
+<p class="muted" style="margin-top:12px;">
+    “Redigir sem AR” e “Redigir com AR” abrem o editor do Projudi já no
+    mandado escolhido. A prévia monta o documento a partir do último
+    despacho/decisão/sentença do processo.
+</p>
+
+{% endblock %}

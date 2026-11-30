@@ -82,6 +82,85 @@ class MandadoListView(LoginRequiredMixin, ListView):
         return False
 
 
+class MandadoExpedicaoView(LoginRequiredMixin, TemplateView):
+    """Fila real de mandados no CumprimentoCartorio do Projudi."""
+
+    template_name = 'projudi/mandado_expedicao.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        try:
+            pagina = max(1, int(self.request.GET.get('pagina') or 1))
+        except (TypeError, ValueError):
+            pagina = 1
+
+        service = MandadoService(self.request.user)
+        mandados = []
+        erro = ''
+        try:
+            mandados = service.listar_pendentes_projudi(
+                pagina=pagina, tipo='mandado')
+        except Exception as exc:
+            erro = str(exc)
+        finally:
+            try:
+                service.fechar()
+            except Exception:
+                pass
+
+        context.update({
+            'mandados': mandados,
+            'total': len(mandados),
+            'pagina': pagina,
+            'erro': erro,
+            'tipo': 'mandado',
+            'tipo_label': 'Mandados',
+        })
+        return context
+
+
+class MandadoPreviewView(LoginRequiredMixin, TemplateView):
+    """Prévia do mandado montado a partir do último despacho do processo."""
+
+    template_name = 'projudi/mandado_preview.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        cod = (self.request.GET.get('cod') or '').strip()
+        service = MandadoService(self.request.user)
+        dados = None
+        item = None
+        erro = ''
+        try:
+            itens = service.listar_pendentes_projudi(tipo='mandado')
+            item = next(
+                (i for i in itens
+                 if str(i.get('cod_cumprimento')) == cod),
+                None,
+            )
+            if item is None:
+                raise Exception(
+                    'Mandado não encontrado na fila atual do Projudi.')
+            dados = service.montar_mandado_da_fila(
+                item, self.request.user)
+        except Exception as exc:
+            erro = str(exc)
+        finally:
+            try:
+                service.fechar()
+            except Exception:
+                pass
+
+        context.update({
+            'dados': dados,
+            'item': item,
+            'erro': erro,
+            'tipo': 'mandado',
+            'tipo_label': 'Mandados',
+        })
+        return context
+
+
 class MandadoDetailView(LoginRequiredMixin, DetailView):
     template_name = 'projudi/mandado_detail.html'
     model = MandadoRecord
