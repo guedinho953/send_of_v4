@@ -46,6 +46,16 @@
     .btn-sm { padding:5px 10px; font-size:11px; border-radius:5px; }
     .rag-acoes { margin-top:8px; }
     .rag-acoes summary { cursor:pointer; color:#0f766e; font-size:11px; font-weight:600; }
+    .rag-panel { display:none; margin-top:6px; padding:10px 12px; border:1px solid #99f6e4; background:#f0fdfa; border-radius:8px; }
+    .rag-panel.aberto { display:block; }
+    .rag-panel .rag-titulo { font-size:12px; font-weight:700; color:#115e59; }
+    .rag-panel .rag-modelo { font-size:11px; color:#0f766e; margin-top:2px; }
+    .rag-panel .rag-botoes { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .rag-alt { display:flex; gap:5px; flex-wrap:wrap; margin-top:7px; }
+    .rag-alt button { border:1px solid #99f6e4; background:#fff; color:#115e59; border-radius:12px; padding:3px 8px; font-size:10px; cursor:pointer; }
+    .rag-alt button:hover { background:#ccfbf1; }
+    .rag-alt button.ativo { background:#0f766e; color:#fff; border-color:#0f766e; }
+    .rag-config { font-size:10px; color:#b45309; margin-top:5px; }
     .empty-state { text-align:center; padding:46px 20px; color:#6b7280; background:#fff; border-radius:10px; }
     .alert { padding:11px 14px; border-radius:7px; margin-bottom:14px; font-size:13px; }
     .alert-error { background:#fee2e2; color:#991b1b; border-left:4px solid #ef4444; }
@@ -149,6 +159,31 @@
                 analisando…
             </span>
             <div class="rag-nota" style="display:none; margin-top:5px; font-size:11px; line-height:1.4;"></div>
+            <div class="rag-alt" style="display:none;"></div>
+            <div class="rag-config" style="display:none;"></div>
+            <div class="rag-panel">
+                <div class="rag-titulo">📄 Documento pela RAG</div>
+                <div class="rag-modelo"></div>
+                <div class="rag-botoes">
+                    <form method="post" action="{% url 'projudi:certidao_gerar_rag' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <input type="hidden" name="processo" value="{{ m.processo }}">
+                        <input type="hidden" name="processo_url" value="{{ m.link_processo|default:'' }}">
+                        <input type="hidden" name="rag_id" class="rag-id-rapido" value="">
+                        <input type="hidden" name="evento_decisao" class="evento-decisao-rapido" value="">
+                        <button type="submit" name="acao" value="preview" class="btn btn-sm btn-outline">👁 Prévia pela RAG</button>
+                    </form>
+                    <form method="post" action="{% url 'projudi:certidao_gerar_rag' %}" style="display:inline;"
+                          onsubmit="return confirm('Gerar, assinar e juntar a certidão no Projudi?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="processo" value="{{ m.processo }}">
+                        <input type="hidden" name="processo_url" value="{{ m.link_processo|default:'' }}">
+                        <input type="hidden" name="rag_id" class="rag-id-rapido" value="">
+                        <input type="hidden" name="evento_decisao" class="evento-decisao-rapido" value="">
+                        <button type="submit" name="acao" value="executar" class="btn btn-sm" style="background:#0f766e; color:#fff;">📄 Gerar e juntar</button>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -425,7 +460,9 @@ function atualizarAssinatura() {
         decurso_pagamento: 'decurso_pagamento',
         cumprimento_sentenca: 'impugnacao_cumprimento',
         pagamento_impugnacao_penhora: 'impugnacao_penhora',
-        impugnacao_embargos_execucao: 'impugnacao_embargos_execucao'
+        impugnacao_embargos_execucao: 'impugnacao_embargos_execucao',
+        decurso_manifestacao_adjudicacao: 'decurso_manifestacao_adjudicacao',
+        decurso_cumprimento_liminar: 'decurso_cumprimento_liminar'
     };
 
     function alternarModoDecurso(form) {
@@ -466,7 +503,7 @@ function atualizarAssinatura() {
         alternarModoEmbargos(form);
     });
 
-    async function analisar(el) {
+    async function analisar(el, ragId) {
         const card = el.closest('.mov-row');
         const form = card ? card.querySelector('.mov-form') : null;
         const params = new URLSearchParams({
@@ -474,6 +511,7 @@ function atualizarAssinatura() {
             documento: el.dataset.documento || '',
             url: el.dataset.url || ''
         });
+        if (ragId) params.set('rag_id', ragId);
         try {
             const resposta = await fetch(
                 "{% url 'projudi:certidao_sugestao_movimentacao' %}?" + params.toString()
@@ -499,13 +537,24 @@ function atualizarAssinatura() {
                 }
                 const notaRag = card.querySelector('.rag-nota');
                 if (notaRag) {
-                    if (dados.rag_encontrada) {
+                    if (dados.movimentacao_simples) {
+                        notaRag.textContent = (
+                            'RAG de movimentação simples #' + dados.rag_id +
+                            ' · ' + (dados.passos_movimentacao || 0) +
+                            ' passo(s)'
+                        );
+                        notaRag.style.color = '#0f766e';
+                        notaRag.style.display = 'block';
+                    } else if (dados.rag_encontrada) {
                         const pct = dados.similaridade_pct
                             || dados.melhor_similaridade_pct || 0;
                         notaRag.textContent = (
                             'RAG #' + dados.rag_id + ' · ' + pct +
                             '% de semelhança (limiar ' +
                             (dados.limiar_rag_pct || 75) + '%)'
+                            + (dados.template_nome
+                                ? ' · modelo: ' + dados.template_nome
+                                : '')
                         );
                         notaRag.style.color = '#0f766e';
                         notaRag.style.display = 'block';
@@ -526,9 +575,113 @@ function atualizarAssinatura() {
                         notaRag.style.display = 'none';
                     }
                 }
-            }
+                const altBox = card.querySelector('.rag-alt');
+                if (altBox) {
+                    altBox.innerHTML = '';
+                    const alternativas = Array.isArray(dados.alternativas)
+                        ? dados.alternativas : [];
+                    if (alternativas.length) {
+                        alternativas.forEach(function (alt) {
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.textContent = (
+                                'RAG #' + alt.id + ' — ' +
+                                (alt.nome || alt.tipo_certidao || '') +
+                                ' (' + alt.similaridade_pct + '%)'
+                            );
+                            if (String(alt.id) === String(dados.rag_id)) {
+                                btn.classList.add('ativo');
+                            }
+                            btn.addEventListener('click', function () {
+                                analisar(el, alt.id);
+                            });
+                            altBox.appendChild(btn);
+                        });
+                        altBox.style.display = 'flex';
+                    } else {
+                        altBox.style.display = 'none';
+                    }
+                }
 
-            const chaveLocal = mapaTipos[dados.tipo_certidao] || '';
+                const painel = card.querySelector('.rag-panel');
+                if (painel) {
+                    const ehSimples = !!dados.movimentacao_simples;
+                    const temTemplate = !!dados.template_id;
+                    const fluxoProprio = [
+                        'decurso_pagamento',
+                        'decurso_debito_remanescente',
+                        'impugnacao_embargos_execucao'
+                    ].includes(dados.tipo_certidao);
+                    const mostrar = !ehSimples && temTemplate && !fluxoProprio;
+                    painel.classList.toggle('aberto', mostrar);
+                    const titulo = painel.querySelector('.rag-titulo');
+                    if (titulo) {
+                        titulo.textContent = dados.rag_id
+                            ? '📄 Documento pela RAG #' + dados.rag_id
+                            : '📄 Documento pela RAG';
+                    }
+                    const modelo = painel.querySelector('.rag-modelo');
+                    if (modelo) {
+                        modelo.textContent = mostrar
+                            ? 'Modelo vinculado: ' + dados.template_nome
+                            : '';
+                    }
+                    painel.querySelectorAll('.rag-id-rapido').forEach(
+                        function (campo) {
+                            campo.value = dados.rag_id || '';
+                        });
+                    painel.querySelectorAll('.evento-decisao-rapido').forEach(
+                        function (campo) {
+                            campo.value = dados.evento_despacho || '';
+                        });
+                }
+
+                const config = card.querySelector('.rag-config');
+                if (config) {
+                    config.innerHTML = '';
+                    if (dados.rag_id && !dados.template_id
+                            && !dados.movimentacao_simples) {
+                        const aviso = document.createElement('span');
+                        aviso.textContent = (
+                            'RAG sem modelo de certidão vinculado. '
+                        );
+                        config.appendChild(aviso);
+                        if (dados.url_form) {
+                            const link = document.createElement('a');
+                            link.href = dados.url_form;
+                            link.textContent = 'Abrir gerador do tipo ';
+                            link.style.marginRight = '8px';
+                            config.appendChild(link);
+                        }
+                        if (dados.rag_id) {
+                            const admin = document.createElement('a');
+                            admin.href = (
+                                '/admin/processes/ragexample/' +
+                                dados.rag_id + '/change/'
+                            );
+                            admin.target = '_blank';
+                            admin.textContent = 'Vincular modelo no admin';
+                            config.appendChild(admin);
+                        }
+                        config.style.display = 'block';
+                    } else {
+                        config.style.display = 'none';
+                    }
+                }
+
+                const execForm = card.querySelector(
+                    'form[action*="executar_rag_movimentacao"]'
+                );
+                if (execForm) {
+                    const campo = execForm.querySelector(
+                        'select[name="rag_id"]'
+                    );
+                    if (campo && dados.movimentacao_simples
+                            && dados.rag_id) {
+                        campo.value = String(dados.rag_id);
+                    }
+                }
+            }
             el.textContent = '';
             if (dados.tipo_label) {
                 const nome = document.createElement('strong');

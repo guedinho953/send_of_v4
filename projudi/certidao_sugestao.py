@@ -209,14 +209,15 @@ def _label_tipo(valor):
 LIMIAR_RAG = 0.75
 
 
-def sugerir_certidao(user, processo, documento_url, processo_url=''):
+def sugerir_certidao(user, processo, documento_url, processo_url='', rag_id=None):
     """Retorna o tipo de certidão e os parâmetros sugeridos pela RAG."""
     from processes.models import RAGExample
     from processes.movimentacoes_service import buscar_cumprimentos_similares
+    from processes.rag_movimentacao import rag_movimentacao_simples
     from projudi.services import ProjudiService
 
     chave_cache = (
-        f'certidao_sugestao_v2:{processo}:{documento_url}'
+        f'certidao_sugestao_v2:{processo}:{documento_url}:{rag_id or ""}'
         if documento_url else ''
     )
     if chave_cache:
@@ -232,11 +233,28 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         'origem_sugestao': '',
         'rag_id': None,
         'rag_ato': '',
+        'alternativas': [],
+        'similaridade': 0,
         'tipo_localizador': '',
         'localizador': '',
+        'evento_despacho': '',
+        'evento_peticao': '',
+        'evento_intimacao': '',
         'tipo_conclusao': '18',
         'tipo_conclusao_label': CONCLUSAO_LABELS['18'],
         'juiz_conclusao': '41201',
+        'acoes_fluxo': [],
+        'prazo_dias': None,
+        'modo_saida': 'certidao',
+        'seguranca_juizo': '',
+        'intimacoes': [],
+        'observacao_tempestiva': '',
+        'observacao_intempestiva': '',
+        'template_id': None,
+        'template_nome': '',
+        'movimentacao_simples': False,
+        'passos_movimentacao': 0,
+        'sequencia_cumprimento': [],
         'mensagem': '',
         'url_form': '',
         'tem_template': False,
@@ -278,88 +296,136 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
                 (melhor.get('despacho_ato') or '')[:160]
             ),
         })
-    # Só considera RAG realmente parecida (limiar de 75%).
+
+    # Considera tanto RAG de certidão quanto RAG de movimentação simples.
+    # A fila do win mostra as alternativas encontradas e deixa o usuário
+    # escolher uma RAG específica quando o corte automático não ajuda.
+    candidatas_todas = []
+    for similar in similares_todos:
+        candidata = RAGExample.objects.filter(id=similar['id']).first()
+        if not candidata:
+            continue
+        if not (
+            candidata.tipo_certidao
+            or rag_movimentacao_simples(
+                candidata, incluir_intimacao=True)
+        ):
+            continue
+        candidatas_todas.append((similar, candidata))
+
+    def _label_candidata(candidata):
+        if rag_movimentacao_simples(
+                candidata, incluir_intimacao=True):
+            return 'Movimentação simples'
+        return _label_tipo(candidata.tipo_certidao)
+
+    alternativas = []
+    for similar, candidata in candidatas_todas[:3]:
+        alternativas.append({
+            'id': candidata.id,
+            'nome': (
+                f'RAG #{candidata.id} — '
+                f'{_label_candidata(candidata)}'
+            ),
+            'tipo_certidao': candidata.tipo_certidao,
+            'similaridade_pct': round(
+                float(similar.get('jaccard') or 0) * 100),
+        })
+    resultado['alternativas'] = alternativas
+
+    # Mantém o corte local de 75% para pré-selecionar automaticamente.
     similares = [
-        s for s in similares_todos
+        (s, c) for s, c in candidatas_todas
         if float(s.get('jaccard') or 0) >= LIMIAR_RAG
     ]
-    similar_escolhida = similares[0] if similares else None
+    similares.sort(
+        key=lambda item: (
+            float(item[0].get('jaccard') or 0),
+            bool(item[1].tipo_certidao),
+            bool(item[1].evento_despacho),
+            bool(item[1].evento_intimacao),
+            item[1].id,
+        ),
+        reverse=True,
+    )
+    similar_escolhida = similares[0][0] if similares else None
     if similar_escolhida:
         resultado['similaridade_pct'] = round(
             float(similar_escolhida.get('jaccard') or 0) * 100
         )
+        resultado['similaridade'] = round(
+            float(similar_escolhida.get('jaccard') or 0), 3)
+
     tipo = ''
     rag = None
-    rag_similar = None
-    tipo_rag_texto = ''
-    rag_tipo_texto = None
     origem = ''
-    for similar in similares:
-        candidata = RAGExample.objects.filter(id=similar['id']).first()
-        if not candidata:
-            continue
-        if rag_similar is None:
-            rag_similar = candidata
-        if candidata.tipo_certidao:
-            tipo = candidata.tipo_certidao
-            rag = candidata
-            origem = 'rag'
-            resultado['similaridade_pct'] = round(
-                float(similar.get('jaccard') or 0) * 100
-            )
-            break
-        if not tipo_rag_texto:
-            tipo_rag_texto = _tipo_por_texto(
-                f'{candidata.despacho_ato or ""} '
-                f'{candidata.despacho_observacao or ""}'
-            )
-            if tipo_rag_texto:
-                rag_tipo_texto = candidata
-                resultado['similaridade_pct'] = round(
-                    float(similar.get('jaccard') or 0) * 100
-                )
-    if rag is None:
-        rag = rag_similar
-    if not tipo and tipo_rag_texto:
-        tipo = tipo_rag_texto
-        rag = rag_tipo_texto or rag
-        origem = 'rag_texto'
-    if not tipo:
-        tipo = _tipo_por_texto(texto)
-        if tipo:
-            origem = 'texto_rag' if rag else 'texto'
-    if not tipo and rag:
-        # A RAG existe, mas ainda não foi configurada com uma certidão.
-        origem = 'rag_sem_certidao'
+    if similares:
+        rag = similares[0][1]
+        tipo = rag.tipo_certidao or ''
+        origem = 'rag'
 
-    if not tipo:
-        if rag:
-            resultado.update({
-                'rag_encontrada': True,
-                'origem_sugestao': origem,
-                'rag_id': rag.id,
-                'rag_ato': (rag.despacho_ato or '')[:160],
-                'mensagem': (
-                    'RAG encontrada, mas sem tipo de certidão configurado.'
+    # Uma RAG escolhida manualmente (pelo botão de alternativas) vence o
+    # corte automático, desde que seja de certidão ou movimentação simples.
+    if rag_id:
+        forcada = RAGExample.objects.filter(
+            pk=rag_id, active=True).first()
+        if forcada and (
+            forcada.tipo_certidao
+            or rag_movimentacao_simples(
+                forcada, incluir_intimacao=True)
+        ):
+            rag = forcada
+            tipo = forcada.tipo_certidao or ''
+            origem = 'rag'
+            resultado['similaridade_pct'] = next(
+                (
+                    alt['similaridade_pct']
+                    for alt in alternativas
+                    if alt['id'] == forcada.id
                 ),
-            })
+                0,
+            )
+
+    if not tipo and not (
+            rag and rag_movimentacao_simples(
+                rag, incluir_intimacao=True)):
+        tipo_texto = _tipo_por_texto(texto)
+        if tipo_texto:
+            tipo = tipo_texto
+            origem = 'texto_rag' if rag else 'texto'
+
+    rag_mov = bool(
+        rag and rag_movimentacao_simples(
+            rag, incluir_intimacao=True)
+    )
+
+    if not tipo and not rag_mov:
+        if alternativas:
+            melhor_alt = alternativas[0]
+            resultado['mensagem'] = (
+                'Nenhuma RAG acima do corte de '
+                f'{resultado["limiar_rag_pct"]}%. Mais próxima: '
+                f'RAG #{melhor_alt["id"]} '
+                f'({melhor_alt["similaridade_pct"]}%).'
+            )
         elif melhor:
             resultado['mensagem'] = (
-                f'RAG mais próxima com {resultado["melhor_similaridade_pct"]}% '
+                f'RAG mais próxima com '
+                f'{resultado["melhor_similaridade_pct"]}% '
                 f'de semelhança (abaixo do limiar de '
                 f'{resultado["limiar_rag_pct"]}%).'
             )
         else:
             resultado['mensagem'] = 'Nenhuma RAG com certidão configurada.'
         if chave_cache:
-            cache.set(chave_cache, resultado, 900)
+            cache.set(chave_cache, resultado, 300)
         return resultado
 
-    label = _label_tipo(tipo)
+    label = 'Movimentação simples' if rag_mov else _label_tipo(tipo)
     tipo_localizador, localizador = (
         _localizadores_da_rag(rag) if rag else ('', ''))
     template_certidao = None
-    if rag:
+    if rag and not rag_mov:
         template_certidao = (
             rag.suggested_templates
             .filter(template_type='certidao', active=True)
@@ -383,7 +449,44 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         'juiz_conclusao': (
             getattr(rag, 'juiz_conclusao', '') or '41201') if rag else '41201',
         'tem_template': bool(template_certidao),
+        'template_id': template_certidao.id if template_certidao else None,
+        'template_nome': template_certidao.name if template_certidao else '',
+        'movimentacao_simples': rag_mov,
+        'passos_movimentacao': (
+            len(rag.sequencia_cumprimento or []) if rag_mov else 0),
+        'sequencia_cumprimento': (
+            list(rag.sequencia_cumprimento or []) if rag_mov else []),
+        'evento_despacho': (
+            getattr(rag, 'evento_despacho', '') if rag else ''),
+        'evento_peticao': (
+            getattr(rag, 'evento_peticao', '') if rag else ''),
+        'evento_intimacao': (
+            getattr(rag, 'evento_intimacao', '') if rag else ''),
+        'acoes_fluxo': (
+            list(getattr(rag, 'acoes_fluxo', []) or [])
+            if rag else []),
+        'prazo_dias': (
+            getattr(rag, 'prazo_dias', None) if rag else None),
+        'seguranca_juizo': (
+            getattr(rag, 'seguranca_juizo', '') if rag else ''),
+        'intimacoes': (
+            list(getattr(rag, 'intimacoes', []) or [])
+            if rag else []),
+        'observacao_tempestiva': (
+            getattr(rag, 'observacao_tempestiva', '') if rag else ''),
+        'observacao_intempestiva': (
+            getattr(rag, 'observacao_intempestiva', '') if rag else ''),
+        'modo_saida': (
+            'movimentacao_simples' if rag_mov
+            else (getattr(rag, 'modo_saida', '') or 'certidao')
+            if rag else 'certidao'),
     })
+
+    if rag_mov:
+        resultado['mensagem'] = (
+            f'RAG de movimentação simples #{rag.id} encontrada '
+            f'({len(rag.sequencia_cumprimento or [])} passo(s)).'
+        )
 
     if tipo == 'decurso_pagamento':
         params = {'processo': processo}
@@ -407,5 +510,5 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         )
 
     if chave_cache:
-        cache.set(chave_cache, resultado, 900)
+        cache.set(chave_cache, resultado, 300)
     return resultado

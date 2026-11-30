@@ -629,12 +629,14 @@ class CertidaoSugestaoMovimentacaoView(LoginRequiredMixin, View):
         processo = (request.GET.get('processo') or '').strip()
         documento = (request.GET.get('documento') or '').strip()
         processo_url = (request.GET.get('url') or '').strip()
+        rag_id = (request.GET.get('rag_id') or '').strip()
         if not processo:
             return JsonResponse(
                 {'erro': 'Processo não informado.'}, status=400)
         try:
             return JsonResponse(sugerir_certidao(
-                request.user, processo, documento, processo_url))
+                request.user, processo, documento, processo_url,
+                rag_id=int(rag_id) if rag_id.isdigit() else None))
         except Exception as exc:
             return JsonResponse(
                 {'erro': f'Erro ao sugerir certidão: {exc}'},

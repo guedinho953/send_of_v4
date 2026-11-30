@@ -80,13 +80,33 @@ TIPOS = {
             'execução.'
         ),
     },
+    'decurso_manifestacao_adjudicacao': {
+        'label': 'Decurso de Manifestação sobre Adjudicação',
+        'dias': 5,
+        'descricao': (
+            'Certifica o decurso do prazo de 5 dias para manifestação '
+            'sobre o pedido de adjudicação.'
+        ),
+    },
+    'decurso_cumprimento_liminar': {
+        'label': 'Decurso de Prazo para Cumprimento de Liminar',
+        'dias': 5,
+        'descricao': (
+            'Certifica o decurso do prazo de 5 dias para cumprimento '
+            'da decisão liminar.'
+        ),
+    },
 }
 
 # A fila de petições mantém os modelos que já existiam. O modelo de
 # embargos à execução é específico da fila de movimentações.
 TIPOS_PETICAO = {
     chave: info for chave, info in TIPOS.items()
-    if chave != 'impugnacao_embargos_execucao'
+    if chave not in {
+        'impugnacao_embargos_execucao',
+        'decurso_manifestacao_adjudicacao',
+        'decurso_cumprimento_liminar',
+    }
 }
 
 # Tipos que fazem sentido na fila de movimentações (não são petições).
@@ -98,6 +118,8 @@ TIPOS_MOVIMENTACAO = {
         'impugnacao_cumprimento',
         'impugnacao_penhora',
         'impugnacao_embargos_execucao',
+        'decurso_manifestacao_adjudicacao',
+        'decurso_cumprimento_liminar',
     )
 }
 
