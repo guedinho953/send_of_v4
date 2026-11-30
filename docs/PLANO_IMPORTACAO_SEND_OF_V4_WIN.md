@@ -20,6 +20,46 @@ Decisão atual:
 
 > **Achado importante da inspeção:** as pastas do win encontradas em `E:\send_of_v4_win` e `E:\send_of_v4_portable_win` têm **0 RAGs** no SQLite e nos dados PostgreSQL copiados. O banco local tem 111 RAGs. Portanto, para importar as RAGs reais do win é necessário um dump/export do banco onde elas realmente estão. Se esse banco não existir mais, as RAGs de certidão terão de ser recriadas a partir dos templates/scripts/documentação do win (`prazo_djen`, `RAG_DESPACHO_IMPUGNACAO_EMBARGOS.md`, `processes/0021...`).
 
+### Inspeção do git do win
+
+O repositório `E:\send_of_v4_win` é um repositório Git ativo. Ele contém, ainda não commitados:
+
+```text
+processes/rag_movimentacao.py
+exportar_rags_movimentacao_dump.py
+exportar_rags_movimentacao_json.py
+processes/management/commands/configurar_rag_intimacao_simples.py
+```
+
+Também há um dump PostgreSQL em:
+
+```text
+E:\Ivan Guedes\send_of_v4_backup_2026-08-21\backups\sendof_20260821_194802.sql.gz
+```
+
+Esse dump tem **108 RAGs**, das quais **9** são de movimentação simples. O próprio manual do win informa que essas 9 já foram importadas para o local; a conferência local confirma que as 9/equivalentes já existem.
+
+As RAGs de **certidão com `tipo_certidao` e a de trânsito em julgado não estão nesse dump**. Também não estão nos bancos acessíveis do win (0 RAGs). Elas precisam vir de um dump mais novo do outro PC ou ser recriadas a partir de `prazo_djen`/`transito_julgado_service`/templates.
+
+### Estado local após a classificação
+
+```text
+RAGs locais: 111
+Simples:      6
+Certidão:     7
+Bloqueio:    16
+Complexas:   82
+Complexas de movimentação ativas: 40
+```
+
+As 40 RAGs complexas de movimentação foram **desativadas**, com backup em:
+
+```text
+var/backups/rags_antes_desativacao_20261130_140039.json
+```
+
+As RAGs de certidão, bloqueio, ofício e mandado não foram apagadas.
+
 ---
 
 ## 1. Princípios
