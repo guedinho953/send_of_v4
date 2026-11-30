@@ -312,6 +312,267 @@ class CartaAdjudicacaoService:
             except Exception:
                 pass
 
+    def expedir(
+            self, cod_cumprimento=None, documento_id=None,
+            tipo='cartaAdju', template_nome='Carta de Adjudicação',
+            processo_numero='', simular=False, headless=False):
+        """Expede carta/mandado no Projudi.
+
+        Reaproveita o mesmo fluxo dos ofícios: abre a fila,
+        clica em "Redigir sem AR", cola o HTML no FCKeditor,
+        Submeter e Registrar.
+
+        Com ``simular=True`` o navegador abre, o HTML é colado, mas
+        os botões Submeter/Registrar NÃO são clicados. Nada é gerado
+        no Projudi.
+        """
+        tipo = tipo if tipo in ('mandado', 'cartaAdju') else 'cartaAdju'
+        from processes.models import (
+            DocumentTemplate, GeneratedDocument, Process,
+        )
+
+        cod = str(cod_cumprimento or '').strip()
+        item = None
+        if cod:
+            itens = self.listar_fila(tipo)
+            item = next(
+                (i for i in itens
+                 if str(i.get('cod_cumprimento')) == cod),
+                None,
+            )
+            if item is None:
+                raise Exception(
+                    'Carta não encontrada na fila atual do Projudi.')
+        elif processo_numero:
+            itens = self.listar_fila(tipo)
+            item = next(
+                (i for i in itens
+                 if str(i.get('numero_processo_cnj') or '') ==
+                 str(processo_numero)),
+                None,
+            )
+            if item is None:
+                raise Exception(
+                    'Não encontrei a carta pendente deste processo na '
+                    'fila do Projudi.')
+            cod = str(item.get('cod_cumprimento') or '')
+        if item is None:
+            raise Exception(
+                'Informe o código da carta na fila ou o processo.')
+
+        processo_numero = (
+            item.get('numero_processo_cnj') or processo_numero or '')
+        proc = Process.objects.filter(number=processo_numero).first()
+        if proc is None:
+            raise Exception(
+                f'Processo {processo_numero} não cadastrado no banco.')
+
+        template = DocumentTemplate.objects.filter(
+            template_type='mandado',
+            active=True,
+            name__icontains=template_nome,
+        ).order_by('-id').first()
+
+        qs = GeneratedDocument.objects.filter(process=proc)
+        if template:
+            qs = qs.filter(template=template)
+        if documento_id:
+            qs = qs.filter(id=documento_id)
+        doc = qs.order_by('-id').first()
+        if doc is None or not (doc.html_content or '').strip():
+            raise Exception(
+                'Gere e salve a carta antes de expedir.')
+
+        result = self.projudi._get_session_from_cookies()
+        if not result:
+            raise Exception(
+                'Sessão do Projudi não disponível. Sincronize primeiro.')
+        _, cookies = result
+
+        import time
+        from playwright.sync_api import sync_playwright
+
+        url_lista = (
+            'https://projudi.tjba.jus.br/projudi/listagens/'
+            f'CumprimentoCartorio?tipo={tipo}&acao=expedir'
+        )
+        form_name = f'formCumprimento{cod}'
+
+        js_redigir = r'''(name) => {
+            const form = document.forms[name];
+            if (!form) return {ok: false, motivo: 'form não encontrado'};
+            const links = Array.from(document.querySelectorAll('a'));
+            const link = links.find(a => {
+                const texto = (a.innerText || '').trim();
+                const href = a.getAttribute('href')
+                    || a.getAttribute('onclick') || '';
+                return texto === 'Redigir sem AR' && href.includes(name);
+            });
+            if (link) {
+                link.click();
+                return {ok: true, via: 'link Redigir sem AR'};
+            }
+            if (form.gerarar) {
+                form.gerarar.value = 'false';
+            } else {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'gerarar';
+                input.value = 'false';
+                form.appendChild(input);
+            }
+            form.submit();
+            return {ok: true, via: 'submit do form'};
+        }'''
+
+        js_colar = r'''(html) => {
+            try {
+                const ed = FCKeditorAPI.GetInstance('FCKeditor1');
+                ed.SetHTML('');
+                ed.SetHTML(html);
+                return 'OK';
+            } catch (e) {
+                try {
+                    const ed2 = window.parent.FCKeditorAPI
+                        .GetInstance('FCKeditor1');
+                    ed2.SetHTML('');
+                    ed2.SetHTML(html);
+                    return 'OK parent';
+                } catch (e2) {
+                    const ifr = document.querySelector(
+                        'iframe[title*="editor"], iframe[src*="FCKeditor"]');
+                    if (ifr) {
+                        const doc = ifr.contentDocument
+                            || ifr.contentWindow.document;
+                        const body = doc.querySelector('body');
+                        if (body) {
+                            body.innerHTML = html;
+                            return 'OK iframe';
+                        }
+                    }
+                    return 'ERRO: ' + e2.message;
+                }
+            }
+        }'''
+
+        browser = None
+        try:
+            with sync_playwright() as pw:
+                browser = pw.firefox.launch(
+                    headless=headless, slow_mo=300)
+                ctx = browser.new_context(
+                    viewport={'width': 1500, 'height': 950},
+                    locale='pt-BR',
+                )
+                ctx.add_cookies([
+                    {
+                        'name': str(k),
+                        'value': str(v),
+                        'domain': 'projudi.tjba.jus.br',
+                        'path': '/',
+                    }
+                    for k, v in cookies.items()
+                ])
+                page = ctx.new_page()
+                page.on('dialog', lambda dialog: dialog.accept())
+                page.goto(
+                    url_lista, wait_until='networkidle', timeout=60000)
+                time.sleep(2)
+
+                if 'expirou' in (page.title() or '').lower():
+                    raise Exception(
+                        'Sessão do Projudi expirada. Sincronize.')
+
+                resultado = page.evaluate(js_redigir, form_name)
+                if not resultado.get('ok'):
+                    raise Exception(
+                        'Não encontrei o formulário da carta: '
+                        + str(resultado.get('motivo') or ''))
+                time.sleep(4)
+
+                if 'ExpedirCumprimento' not in page.url:
+                    raise Exception(
+                        'O Projudi não abriu o editor da carta.')
+
+                try:
+                    page.wait_for_function(
+                        "() => !!(window.FCKeditorAPI || "
+                        "document.querySelector('iframe[src*=\"FCKeditor\"]'))",
+                        timeout=15000,
+                    )
+                except Exception:
+                    pass
+
+                colou = page.evaluate(js_colar, doc.html_content)
+                if str(colou).startswith('ERRO'):
+                    raise Exception(f'FCKeditor: {colou}')
+                time.sleep(2)
+
+                if simular:
+                    return {
+                        'sucesso': True,
+                        'simulado': True,
+                        'documento_id': doc.id,
+                        'processo': processo_numero,
+                        'cod_cumprimento': cod,
+                        'mensagem': (
+                            'Simulação concluída: o HTML foi colado no '
+                            'editor, mas Submeter/Registrar não foram '
+                            'clicados. Nada foi gerado no Projudi.'
+                        ),
+                    }
+
+                submeter = page.locator(
+                    'input[src*="bot-submeter"]').first
+                if not submeter.count():
+                    submeter = page.locator(
+                        "input[value='Submeter']").first
+                if not submeter.count():
+                    submeter = page.locator('input[type="image"]').first
+                if not submeter.count():
+                    raise Exception('Botão Submeter não encontrado.')
+                submeter.scroll_into_view_if_needed()
+                time.sleep(1)
+                submeter.click()
+                time.sleep(5)
+                try:
+                    page.wait_for_load_state('networkidle', timeout=10000)
+                except Exception:
+                    pass
+
+                registrar = page.locator(
+                    "input[value='Registrar'], "
+                    "button:has-text('Registrar'), "
+                    "input[src*='registrar']").first
+                if not registrar.count():
+                    raise Exception(
+                        'Botão Registrar não encontrado após Submeter.')
+                registrar.scroll_into_view_if_needed()
+                time.sleep(1)
+                registrar.click()
+                time.sleep(4)
+
+                try:
+                    doc.exported_to_projudi = True
+                    doc.save(update_fields=['exported_to_projudi'])
+                except Exception:
+                    pass
+
+                return {
+                    'sucesso': True,
+                    'simulado': False,
+                    'documento_id': doc.id,
+                    'processo': processo_numero,
+                    'cod_cumprimento': cod,
+                    'mensagem': 'Carta expedida e registrada no Projudi.',
+                }
+        finally:
+            if browser:
+                try:
+                    browser.close()
+                except Exception:
+                    pass
+
     def preparar(self, numero, evento='', pagina=1):
         proc = self.carregar_processo(numero)
         extra = None

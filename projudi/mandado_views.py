@@ -335,6 +335,58 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
 
 
 
+class CartaAdjudicacaoExpedirView(LoginRequiredMixin, View):
+    """POST — envia a carta salva ao editor do Projudi.
+
+    Com ``simular=1`` (padrão da tela), apenas abre o editor e cola o
+    HTML; não clica em Submeter/Registrar, portanto nada é gerado.
+    """
+
+    def post(self, request):
+        from .carta_adjudicacao_service import CartaAdjudicacaoService
+
+        documento_id = (request.POST.get('documento_id') or '').strip()
+        cod = (request.POST.get('cod') or '').strip()
+        processo = (request.POST.get('processo') or '').strip()
+        tipo = (request.POST.get('tipo') or 'cartaAdju').strip()
+        if tipo not in ('cartaAdju', 'mandado'):
+            tipo = 'cartaAdju'
+        simular = request.POST.get('simular') == '1'
+
+        try:
+            resultado = CartaAdjudicacaoService(
+                request.user).expedir(
+                    cod_cumprimento=cod or None,
+                    documento_id=(
+                        int(documento_id)
+                        if documento_id.isdigit() else None),
+                    tipo=tipo,
+                    processo_numero=processo,
+                    simular=simular,
+                )
+            if resultado.get('simulado'):
+                messages.warning(
+                    request,
+                    '🧪 Simulação concluída: o HTML foi colado no editor '
+                    'do Projudi, mas Submeter/Registrar não foram clicados. '
+                    'Nada foi gerado.'
+                )
+            else:
+                messages.success(
+                    request,
+                    '✅ Carta expedida e registrada no Projudi.'
+                )
+        except Exception as exc:
+            messages.error(
+                request, f'Falha ao expedir a carta: {str(exc)[:300]}')
+
+        url = reverse('projudi:carta_adjudicacao_nova')
+        if processo:
+            from urllib.parse import urlencode
+            url += '?' + urlencode({'processo': processo})
+        return HttpResponseRedirect(url)
+
+
 class MandadoExpedicaoView(LoginRequiredMixin, TemplateView):
     """Fila real de mandados no CumprimentoCartorio do Projudi."""
 
