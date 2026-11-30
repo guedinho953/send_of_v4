@@ -148,3 +148,184 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
             'Confira e execute na Fila de Movimentações.'
         )
         return redirect('projudi:movimentacao_fila')
+
+
+class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
+    """Gera a certidão de trânsito e abre a prévia com ações de juntada."""
+
+    def post(self, request):
+        from datetime import datetime
+        from html import escape
+        from django.template import Context, Template
+        from django.utils.safestring import mark_safe
+        from base.utils import normalize_process_number
+        from processes.models import (
+            DocumentTemplate, GeneratedDocument, Process,
+        )
+
+        processo = (request.POST.get('processo') or '').strip()
+        escopo = (request.POST.get('escopo') or 'todos').strip().lower()
+        if not processo:
+            messages.error(request, 'Processo não informado.')
+            return redirect('projudi:transito_julgado')
+
+        resultado = TransitoJulgadoService(request.user).analisar(processo)
+        if resultado.get('erro'):
+            messages.error(request, resultado['erro'])
+            return redirect('projudi:transito_julgado')
+
+        transited = {'TRANSITADO', 'RENÚNCIA/DISPENSA'}
+        partes = resultado.get('partes') or []
+
+        if escopo == 'autores':
+            alvo = [
+                p for p in partes
+                if 'PROMOVENTE' in (p.get('papel') or '').upper()
+                or 'AUTOR' in (p.get('papel') or '').upper()
+            ]
+            rotulo = 'partes autoras'
+        elif escopo == 'res':
+            alvo = [
+                p for p in partes
+                if 'PROMOVIDO' in (p.get('papel') or '').upper()
+                or 'REU' in (p.get('papel') or '').upper()
+            ]
+            rotulo = 'partes rés'
+        else:
+            alvo = partes
+            rotulo = 'todas as partes'
+
+        if not alvo:
+            messages.error(request, 'Não há partes para gerar a certidão.')
+            return redirect('projudi:transito_julgado')
+
+        ocorrido = all(
+            p.get('status') in transited for p in alvo
+        )
+        if ocorrido:
+            intro = (
+                'Certifico para os devidos fins o Trânsito em Julgado do '
+                f'Processo n° {resultado["processo"]}, tendo em vista o '
+                'decurso do prazo de 10 (dez) dias úteis para '
+                f'{rotulo}, conforme as observações a seguir:'
+            )
+            titulo = 'CERTIDÃO DE TRÂNSITO EM JULGADO'
+        else:
+            intro = (
+                'Certifico para os devidos fins que o Trânsito em Julgado '
+                f'do Processo n° {resultado["processo"]}, para {rotulo}, '
+                'ainda NÃO OCORREU, tendo em vista o decurso do prazo de '
+                '10 (dez) dias úteis, conforme as observações a seguir:'
+            )
+            titulo = 'CERTIDÃO DE PREVISÃO DE TRÂNSITO EM JULGADO'
+
+        linhas = []
+        for p in alvo:
+            def _data(valor):
+                return valor.strftime('%d/%m/%Y') if valor else ''
+            linhas.append(
+                '<tr>'
+                f'<td>{escape(str(p.get("nome") or ""))}</td>'
+                f'<td>{escape(str(p.get("status") or ""))}</td>'
+                f'<td>{_data(p.get("data_intimacao"))}</td>'
+                f'<td>{_data(p.get("ultimo_dia"))}</td>'
+                f'<td>{_data(p.get("decurso"))}</td>'
+                '</tr>'
+            )
+        detalhes = (
+            '<table style="width:100%;border-collapse:collapse;'
+            'font-size:8pt;font-family:Courier New,monospace;">'
+            '<tr><th style="text-align:left">PARTE</th>'
+            '<th style="text-align:left">STATUS</th>'
+            '<th style="text-align:left">INTIMAÇÃO</th>'
+            '<th style="text-align:left">ÚLTIMO DIA</th>'
+            '<th style="text-align:left">TRÂNSITO</th></tr>'
+            + ''.join(linhas) + '</table>'
+        )
+        observacao = intro + detalhes
+
+        template = (
+            DocumentTemplate.objects.filter(
+                name__icontains='Tempestividade / Trânsito',
+                template_type='certidao',
+                active=True,
+            ).order_by('-id').first()
+            or DocumentTemplate.objects.filter(
+                name__icontains='Trânsito',
+                template_type='certidao',
+                active=True,
+            ).order_by('-id').first()
+        )
+        from .documento_logo import logo_data_uri
+        from .certidao_layout import html_certidao_padrao
+        servidor = (
+            getattr(request.user, 'full_name', '')
+            or getattr(request.user, 'get_full_name', lambda: '')()
+            or getattr(request.user, 'email', '')
+        )
+        contexto = {
+            'processo': resultado['processo'],
+            'parte': rotulo,
+            'observacao_prazo': mark_safe(observacao),
+            'data': datetime.now().strftime('%d/%m/%Y'),
+            'servidor': servidor,
+            'servidor_cargo': 'Servidor(a) de Secretaria',
+            'logo_data_uri': logo_data_uri(),
+        }
+        if template:
+            html = template.render(contexto)
+        else:
+            html = html_certidao_padrao(
+                intro,
+                titulo=titulo,
+                detalhes=detalhes,
+            )
+            html = Template(html).render(Context(contexto))
+
+        numero = normalize_process_number(processo).zfill(20)
+        proc = Process.objects.filter(number_normalized=numero).first()
+        if proc is None:
+            proc = Process.objects.filter(number=processo).first()
+        if proc is None:
+            proc = Process.objects.create(
+                number=resultado['processo'],
+                number_normalized=numero,
+                tenant=getattr(request.user, 'tenant', None),
+                status='analyzing',
+                projudi_url=resultado.get('url') or '',
+            )
+        template_salvar = template or DocumentTemplate.objects.filter(
+            name='Certidão de Prazo', active=True).first()
+        seq = GeneratedDocument.proximo_numero(template_salvar)
+        doc = GeneratedDocument.objects.create(
+            tenant=getattr(request.user, 'tenant', None),
+            process=proc,
+            template=template_salvar,
+            sequential_number=seq,
+            year=datetime.now().year,
+            recipient_name=f'Movimentação: {titulo}',
+            html_content=html,
+        )
+        try:
+            from .certidao_registro_service import registrar_documento
+            registrar_documento(
+                request.user, doc,
+                tipo_prazo='transito_julgado',
+                origem='movimentacao',
+                parte=rotulo,
+                status='gerada',
+                evento_despacho=(resultado.get('sentenca') or {}).get(
+                    'evento', ''),
+                prazo_info={'transito': alvo},
+                servidor=servidor,
+                servidor_cargo='Servidor(a) de Secretaria',
+            )
+        except Exception:
+            pass
+        messages.success(
+            request,
+            f'✅ Certidão de trânsito #{doc.id} gerada. '
+            'Confira a prévia e escolha juntar, localizador, '
+            'contadoria ou conclusão.'
+        )
+        return redirect('projudi:certidao_peticao_preview', pk=doc.id)

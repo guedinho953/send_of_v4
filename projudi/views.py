@@ -139,6 +139,12 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             )
             if rag_movimentacao_simples(rag, incluir_intimacao=True)
         ][:100]
+        context['rags_certidao'] = list(
+            RAGExample.objects.filter(
+                active=True,
+            ).exclude(tipo_certidao='').select_related('process')
+            .order_by('-created_at')[:100]
+        )
         return context
 
 

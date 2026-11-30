@@ -42,6 +42,7 @@
     .aviso-decurso { display:none; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:7px; padding:8px 10px; margin:8px 0 4px; font-size:11px; color:#5b21b6; line-height:1.4; width:100%; }
     .campos-embargos { display:none; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:7px; padding:8px 10px; margin:8px 0 4px; gap:8px; flex-wrap:wrap; }
     .campos-embargos .campo label { color:#065f46; }
+    .campos-decurso { display:none; gap:8px; flex-wrap:wrap; width:100%; }
     .acoes { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:10px; }
     .btn-sm { padding:5px 10px; font-size:11px; border-radius:5px; }
     .rag-acoes { margin-top:8px; }
@@ -213,10 +214,10 @@
         </div>
 
         <div class="aviso-decurso">
-            <strong>Decurso de pagamento:</strong> o sistema localiza o despacho
-            e a intimação do executado. A data/meio abaixo não são usados neste
-            modelo; os campos de evento do despacho, executado e requerimento
-            podem ser usados para conferência.
+            <strong>Decurso de prazo:</strong> o sistema usa o despacho e os
+            eventos informados. No pagamento voluntário, localiza
+            automaticamente o despacho e a intimação do executado; nos demais
+            decursos, confira os eventos e a data antes de gerar.
         </div>
 
         <div class="aviso-decurso aviso-embargos">
@@ -277,14 +278,16 @@
                 <label>Parte a intimar</label>
                 <input name="parte" placeholder="nome da parte" style="width:210px;">
             </div>
-            <div class="campo">
-                <label>Executado(a) — decurso</label>
-                <input name="executado" placeholder="opcional" style="width:210px;">
-                <small>Deixe vazio para usar o promovido.</small>
-            </div>
-            <div class="campo">
-                <label>Evento do requerimento — decurso</label>
-                <input name="evento_requerimento" placeholder="opcional" style="width:115px;">
+            <div class="campos-decurso">
+                <div class="campo">
+                    <label>Executado(a) — decurso</label>
+                    <input name="executado" placeholder="opcional" style="width:210px;">
+                    <small>Deixe vazio para usar o promovido.</small>
+                </div>
+                <div class="campo">
+                    <label>Evento do requerimento — decurso</label>
+                    <input name="evento_requerimento" placeholder="opcional" style="width:115px;">
+                </div>
             </div>
             <div class="campo">
                 <button type="submit" class="btn" style="background:#0f766e; color:white;">📄 Gerar certidão para revisão</button>
@@ -303,22 +306,38 @@
             <input type="hidden" name="link_processo" value="{{ m.link_processo|default:'' }}">
             <input type="hidden" name="link_documento" value="{{ m.link_documento|default:'' }}">
             <input type="hidden" name="texto_movimentacao" value="{{ m.tipo|default:'' }} {{ m.data|default:'' }}">
-            <select name="rag_base_id"
-                    style="max-width:250px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;">
-                <option value="">Nova RAG simples (sem base)</option>
-                {% for r in rags_movimentacao %}
-                <option value="{{ r.id }}">#{{ r.id }} — {{ r.despacho_ato|truncatechars:55 }}</option>
+            <select name="rag_base_certidao_id"
+                    style="max-width:270px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;"
+                    title="Copia a configuração e o modelo de uma RAG de certidão existente; o texto será o desta movimentação.">
+                <option value="">RAG de certidão base (opcional)</option>
+                {% for r in rags_certidao %}
+                <option value="{{ r.id }}">
+                    #{{ r.id }} — {{ r.tipo_certidao|default:"certidão" }} — {{ r.despacho_ato|truncatechars:45 }}
+                </option>
                 {% endfor %}
             </select>
             <button type="submit" name="modo" value="certidao"
                     class="btn btn-sm" style="background:#7c3aed; color:#fff;">
                 🧠 RAG de certidão
             </button>
+            <select name="rag_base_id"
+                    style="max-width:230px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;"
+                    title="Copia o fluxo de uma RAG de movimentação simples.">
+                <option value="">RAG simples base (opcional)</option>
+                {% for r in rags_movimentacao %}
+                <option value="{{ r.id }}">#{{ r.id }} — {{ r.despacho_ato|truncatechars:45 }}</option>
+                {% endfor %}
+            </select>
             <button type="submit" name="modo" value="movimentacao"
                     class="btn btn-sm" style="background:#0f766e; color:#fff;"
                     title="Cria uma RAG só de movimentação, sem certidão, mandado ou ofício.">
-                ⚙️ Nova RAG de movimentação
+                ⚙️ RAG de movimentação
             </button>
+            <small style="font-size:10px; color:#6b7280; width:100%;">
+                Ao usar uma RAG base de certidão, a nova RAG copia tipo, modelo,
+                eventos, segurança, prazos e fluxo. O texto do despacho continua
+                sendo o desta movimentação; ajuste as diferenças no admin.
+            </small>
         </form>
         {% if request.user.is_staff %}
         <a class="btn btn-sm btn-outline btn-config-rag"
@@ -468,11 +487,15 @@ function atualizarAssinatura() {
     function alternarModoDecurso(form) {
         const radio = form.querySelector('input[name="tipo"]:checked');
         const aviso = form.querySelector('.aviso-decurso');
+        const campos = form.querySelector('.campos-decurso');
         const decurso = radio && (
             radio.value === 'decurso_pagamento'
             || radio.value === 'decurso_debito_remanescente'
+            || radio.value === 'decurso_manifestacao_adjudicacao'
+            || radio.value === 'decurso_cumprimento_liminar'
         );
         if (aviso) aviso.style.display = decurso ? 'block' : 'none';
+        if (campos) campos.style.display = decurso ? 'flex' : 'none';
     }
 
     function alternarModoEmbargos(form) {

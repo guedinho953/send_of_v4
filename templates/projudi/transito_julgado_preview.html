@@ -95,6 +95,21 @@
 {% endfor %}
 
 <div class="actions">
+    <form method="post" action="{% url 'projudi:transito_julgado_certidao' %}"
+          style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; width:100%;"
+          onsubmit="return confirm('Gerar a certidão de trânsito para revisão?');">
+        {% csrf_token %}
+        <input type="hidden" name="processo" value="{{ resultado.processo }}">
+        <select name="escopo" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+            <option value="todos">Todas as partes</option>
+            <option value="autores">Somente autores</option>
+            <option value="res">Somente réus</option>
+        </select>
+        <button type="submit" class="btn" style="background:#7c3aed; color:white;">
+            📄 Gerar certidão de trânsito para revisão
+        </button>
+    </form>
+
     <form method="post" action="{% url 'projudi:transito_julgado_criar' %}">
         {% csrf_token %}
         <input type="hidden" name="processo" value="{{ resultado.processo }}">

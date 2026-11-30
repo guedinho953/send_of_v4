@@ -91,6 +91,7 @@ urlpatterns = [
     path('certidoes/registros/<int:pk>/', certidao_views.CertidaoRegistroDetailView.as_view(), name='certidao_registro_detail'),
     path('certidoes/transito-julgado/', transito_julgado_views.TransitoJulgadoView.as_view(), name='transito_julgado'),
     path('certidoes/transito-julgado/criar/', transito_julgado_views.TransitoJulgadoCriarView.as_view(), name='transito_julgado_criar'),
+    path('certidoes/transito-julgado/certidao/', transito_julgado_views.TransitoJulgadoCertidaoView.as_view(), name='transito_julgado_certidao'),
     path('certidoes/modelos/', certidao_modelo_views.CertidaoModeloListView.as_view(), name='certidao_modelos'),
     path('certidoes/modelos/novo/', certidao_modelo_views.CertidaoModeloCreateView.as_view(), name='certidao_modelo_novo'),
     path('certidoes/modelos/<int:pk>/editar/', certidao_modelo_views.CertidaoModeloUpdateView.as_view(), name='certidao_modelo_editar'),
