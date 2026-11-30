@@ -534,6 +534,10 @@ Script: `criar_rag_custas_desarquivamento_partes.py`.
 - Se o próprio alvo não tiver canal eletrônico, não executa — fazer
   manualmente. Se quiser intimar mais de um réu específico, coloque os
   trechos na lista: `["INBURSA", "BRADESCO"]`.
+- Para incluir **também a autora/exequente**, troque o polo para
+  `"polo": "todos"` e acrescente o nome (ou trecho único) dela:
+  `"partes_intimar": ["INBURSA", "MARIA"]`. O painel abre Autoras e Rés e
+  marca somente esses alvos.
 - O `polo` precisa ser o polo do alvo (`res` para executado/réu;
   `autores` para exequente/autor).
 
