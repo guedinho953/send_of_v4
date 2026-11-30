@@ -175,7 +175,10 @@
 {% endif %}
 
 <div class="actions">
-    {% if not pode_todos %}
+    <div style="flex-basis:100%; font-size:11px; color:#6b7280; margin-bottom:4px;">
+        Se todas as partes já transitaram, prefira <strong>Criar Mov848</strong>.
+        As opções abaixo são para previsão/observação do trânsito.
+    </div>
     <form method="post" action="{% url 'projudi:transito_julgado_criar' %}">
         {% csrf_token %}
         <input type="hidden" name="processo" value="{{ resultado.processo }}">
@@ -207,7 +210,6 @@
             📝 Observação — previsão do trânsito geral
         </button>
     </form>
-    {% endif %}
 
     <form method="post" action="{% url 'projudi:transito_julgado_criar' %}">
         {% csrf_token %}

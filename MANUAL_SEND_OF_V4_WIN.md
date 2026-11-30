@@ -855,6 +855,11 @@ detectada automaticamente.
 Se a data mudar, basta salvar novamente; o registro da mesma parte é
 atualizado.
 
+A prévia mostra sempre as opções de **observação/previsão, intimação e
+conclusão**, além dos botões de **Criar Mov848**. Quando todas as partes
+já transitaram, o caminho recomendado é Criar Mov848; as opções de
+observação ficam disponíveis para os casos de previsão.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual
