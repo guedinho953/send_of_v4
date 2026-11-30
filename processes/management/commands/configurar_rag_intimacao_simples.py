@@ -11,7 +11,8 @@ Exemplos:
         --processo 0002522-86.2026.8.05.0191
 
 O comando substitui a sequência da RAG por UM passo de intimação. Use
---dry-run primeiro para conferir.
+--dry-run primeiro para conferir. O padrão é intimar TODOS OS POLOS;
+use --polo autores/res quando quiser restringir.
 """
 import json
 from pathlib import Path
@@ -32,7 +33,12 @@ class Command(BaseCommand):
         parser.add_argument(
             '--processo', default='',
             help='Número CNJ do processo da RAG (busca parcial).')
-        parser.add_argument('--polo', default='res')
+        parser.add_argument(
+            '--polo', default='todos',
+            help=(
+                'Polo da intimação. O padrão é "todos" para que a RAG '
+                'intime todos os polos.'
+            ))
         parser.add_argument('--prazo', default='4', help='Código do prazo: 4=15 dias.')
         parser.add_argument('--motivo', default='3')
         parser.add_argument(
