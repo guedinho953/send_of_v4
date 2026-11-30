@@ -150,13 +150,12 @@
                               style="font-size:11px; color:{% if m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}#166534{% elif m.sugestao_cache.rag_encontrada %}#4f46e5{% elif m.sugestao_cache.alternativas %}#92400e{% else %}#6b7280{% endif %};">{% if m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}✅ Sim{% elif m.sugestao_cache.rag_encontrada %}📄 Certidão{% elif m.sugestao_cache.alternativas %}⚠️ Manual{% else %}—{% endif %}</span>
                     </td>
                     <td>
-                        {% if m.sugestao_cache.tipo_certidao == 'decurso_pagamento' and m.sugestao_cache.rag_encontrada %}
-                        <a class="btn btn-sm"
-                           style="background:#0891b2; color:#fff; margin-bottom:4px; display:inline-block;"
-                           href="{% url 'projudi:certidao_decurso_pagamento' %}?processo={{ m.processo }}">
+                        <a class="btn btn-sm link-decurso"
+                           data-processo="{{ m.processo }}"
+                           href="{% url 'projudi:certidao_decurso_pagamento' %}?processo={{ m.processo }}"
+                           style="background:#0891b2; color:#fff; margin-bottom:4px; {% if m.sugestao_cache.tipo_certidao == 'decurso_pagamento' and m.sugestao_cache.rag_encontrada %}display:inline-block;{% else %}display:none;{% endif %}">
                             📄 Gerar decurso de pagamento
                         </a>
-                        {% endif %}
                         <a class="btn btn-sm link-form-completo"
                            id="link-form-{{ forloop.counter }}"
                            style="display:none;"
@@ -670,6 +669,20 @@ async function carregarSugestao(el, ragId) {
                         && dados.movimentacao_simples && dados.rag_id) {
                     popularRagSelect(campoRag);
                     campoRag.value = String(dados.rag_id);
+                }
+            }
+            const linkDecurso = linha.querySelector('.link-decurso');
+            if (linkDecurso) {
+                const ehDecurso = dados.rag_encontrada
+                    && dados.tipo_certidao === 'decurso_pagamento';
+                linkDecurso.style.display = ehDecurso
+                    ? 'inline-block' : 'none';
+                if (ehDecurso) {
+                    const proc = dados.processo
+                        || linkDecurso.dataset.processo || '';
+                    linkDecurso.href =
+                        "{% url 'projudi:certidao_decurso_pagamento' %}" +
+                        '?processo=' + encodeURIComponent(proc);
                 }
             }
             const criarRag = linha.querySelector('.form-criar-rag');
