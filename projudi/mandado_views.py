@@ -109,6 +109,7 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             'juiz': 'MARTINHO FERRAZ DA NÓBREGA JUNIOR',
             'evento': None,
             'erro_evento': '',
+            'erro_bens': '',
             'carta_html': '',
             'mandado_entrega_html': '',
             'documento_salvo_id': None,
@@ -202,6 +203,14 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
         })
         if not ctx['destinatario']:
             ctx['destinatario'] = ctx['executado']
+
+        if bens_texto.strip() and not bens:
+            ctx['erro_bens'] = (
+                'Não consegui interpretar nenhum bem no texto informado. '
+                'Use preferencialmente o formato '
+                '"quantidade; descrição; valor", por exemplo: '
+                '"02; Ar Condicionado; 2.800,00".'
+            )
 
         # Guarda a transcrição confirmada/editada para o próximo acesso
         # (essencial para PDF digitalizado/manuscrito).

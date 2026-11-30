@@ -83,6 +83,12 @@
     </div>
 {% endif %}
 
+{% if erro_bens %}
+    <div class="alert alert-warning">
+        <strong>Bens não reconhecidos:</strong> {{ erro_bens }}
+    </div>
+{% endif %}
+
 <div class="ca-card" style="margin-bottom:16px;">
     <h3>1. Buscar processo/evento</h3>
     <form method="get">

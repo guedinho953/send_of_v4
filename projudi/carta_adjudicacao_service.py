@@ -99,6 +99,7 @@ def parse_bens(texto):
 
     for linha in str(texto or '').splitlines():
         linha = re.sub(r'\s+', ' ', linha).strip()
+        linha = re.sub(r'^[-•*]\s*', '', linha)
         if not linha:
             continue
         low = linha.lower()
@@ -106,19 +107,44 @@ def parse_bens(texto):
             buffer = None
             continue
 
-        # Formato manual com ponto e vírgula.
-        partes = [p.strip() for p in re.split(r'\s*;\s*', linha)]
+        # Formato manual com ponto e vírgula, pipe ou tab.
+        partes = [
+            p.strip() for p in re.split(r'\s*[;|]\s*|\t+', linha)
+        ]
+        partes = [p for p in partes if p]
         if len(partes) >= 3:
             item = _item(partes[0], '; '.join(partes[1:-1]), partes[-1])
             if item:
                 itens.append(item)
             buffer = None
             continue
+        if len(partes) == 2:
+            # Aceita também "01. Descrição; valor" ou "Descrição; valor"
+            # (quantidade padrão 1).
+            qtd = 1
+            descricao = partes[0]
+            m_desc = re.match(
+                r'^(\d{1,3})\s*(?:[\.\)\-–—:º°]+)?\s*(.+)$',
+                descricao,
+            )
+            if m_desc:
+                qtd = int(m_desc.group(1))
+                descricao = m_desc.group(2)
+            item = _item(qtd, descricao, partes[1])
+            if item:
+                itens.append(item)
+                buffer = None
+                continue
 
-        # Linha que começa com quantidade.
-        m_qtd = re.match(r'^(\d{1,3})\s*[xX]?\s+(.*)$', linha)
+        # Linha que começa com quantidade. Aceita "01", "1.", "1)",
+        # "1 -" e "1º".
+        m_qtd = re.match(
+            r'^(\d{1,3})\s*(?:[\.\)\-–—:º°]+)?\s*(?:[xX]\s*)?(.+)$',
+            linha,
+        )
         if m_qtd:
             qtd, resto = m_qtd.groups()
+            resto = resto.lstrip(' -–—:')
             m_val = re.search(r'R?\$?\s*([\d.]+,\d{2})\s*$', resto)
             if m_val:
                 desc = resto[:m_val.start()]
@@ -141,6 +167,21 @@ def parse_bens(texto):
                 buffer = None
             else:
                 buffer['desc'] += ' ' + linha
+            continue
+
+        # Último recurso: "descrição ... R$ 2.800,00" sem quantidade.
+        # Evita capturar linhas de cabeçalho/rodapé.
+        m_val = re.search(r'R?\$?\s*([\d.]+,\d{2})\s*$', linha)
+        if m_val:
+            desc = linha[:m_val.start()].strip(' -–—:;')
+            if len(desc) >= 4 and not any(
+                    k in low for k in (
+                        'processo', 'executado', 'exequente',
+                        'depositário', 'depositario',
+                    )):
+                item = _item(1, desc, m_val.group(1))
+                if item:
+                    itens.append(item)
 
     return itens
 
