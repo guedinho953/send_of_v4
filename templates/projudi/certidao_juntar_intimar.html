@@ -127,6 +127,23 @@
             </div>
         </div>
 
+        <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px 12px; margin-bottom:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <label style="font-size:12px; font-weight:600; color:#166534;">
+                Localizador para <strong>Juntar + localizador</strong>:
+            </label>
+            <select name="tipo_localizador"
+                    style="padding:6px 8px; border:1px solid #86efac; border-radius:6px; font-size:12px;">
+                <option value="">Nenhum</option>
+                {% for valor, label in localizadores %}
+                <option value="{{ valor }}" {% if valor == tipo_localizador %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <input type="hidden" name="localizador" value="{{ plano.localizador }}">
+            <span style="font-size:11px; color:#166534;">
+                Bacenjud/SISBAJUD e Renajud, por enquanto.
+            </span>
+        </div>
+
         {% if registro.tipo_prazo == 'impugnacao_embargos_execucao' %}
         <div style="background:#eef2ff; border:1px solid #c7d2fe; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
             <div style="font-size:12px; font-weight:700; color:#3730a3; margin-bottom:4px;">

@@ -738,6 +738,21 @@ Atenção: há entendimento do STJ/TJSP (Tema 379) aplicando a juntada também
 aos Juizados. Se a turma local seguir esse entendimento, o termo inicial
 seria 20/11/2026. Confira a orientação da turma antes de gerar.
 
+## 7.7 Plano de juntada: Juntar + localizador
+
+Na tela de plano/juntada da certidão, a ação **Juntar + localizador**
+aparece sempre que a certidão pode ser juntada (não só em embargos).
+
+Antes de executar, escolha o localizador:
+
+- **Bacenjud / SISBAJUD** → `22614`;
+- **Renajud** → `11916`.
+
+O sistema valida antes de enviar: se a ação for Juntar + localizador e
+nenhum localizador estiver selecionado, ele não junta e pede a escolha.
+O botão **Simular plano** mostra a ação e o localizador sem enviar nada
+ao Projudi.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual

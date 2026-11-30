@@ -24,6 +24,10 @@ CONCLUSAO_OPCOES = [
     ('19', 'Sentença Extintiva'),
     ('22', 'Exceção de Pré-executividade'),
 ]
+LOCALIZADORES = [
+    ('22614', 'Bacenjud / SISBAJUD'),
+    ('11916', 'Renajud'),
+]
 JUIZ_CONCLUSAO_PADRAO = '41201'
 JUIZES_CONCLUSAO = [
     ('41201', 'MARTINHO FERRAZ DA NOBREGA JUNIOR'),
@@ -57,11 +61,8 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
             acoes.extend([
                 ('juntar_contadoria', 'Juntar + contadoria'),
                 ('juntar_conclusao', 'Juntar + conclusão'),
+                ('juntar_localizador', 'Juntar + localizador'),
             ])
-        if (registro.tipo_prazo == 'impugnacao_embargos_execucao'
-                and plano.get('pode_juntar', True)):
-            acoes.append(
-                ('juntar_localizador', 'Juntar + localizador'))
         if plano.get(
                 'pode_juntar_intimar',
                 plano.get('pode_intimar') and not plano.get('ja_juntada')):
@@ -97,6 +98,8 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
                 ]
             ),
             'processo_url': plano.get('processo_url', ''),
+            'localizadores': LOCALIZADORES,
+            'tipo_localizador': plano.get('tipo_localizador', ''),
             'polo': plano.get('polo', ''),
             'prazo': plano.get('prazo', '10'),
             'fazer_conclusao': plano.get(
@@ -139,6 +142,9 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
             and registro.tipo_prazo == 'impugnacao_embargos_execucao'
         )
         enviar_mp = request.POST.get('enviar_mp') == 'on'
+        tipo_localizador = (
+            request.POST.get('tipo_localizador') or '').strip()
+        localizador = (request.POST.get('localizador') or '').strip()
         tipo_conclusao = (
             request.POST.get('tipo_conclusao') or '18').strip()
         juiz_conclusao = (
@@ -155,6 +161,10 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
         plano['fazer_conclusao'] = fazer_conclusao
         plano['tipo_conclusao'] = tipo_conclusao
         plano['juiz_conclusao'] = juiz_conclusao
+        if tipo_localizador:
+            plano['tipo_localizador'] = tipo_localizador
+        if localizador:
+            plano['localizador'] = localizador
         plano['agendar_localizador'] = agendar_localizador
         plano['agendar_contadoria'] = agendar_contadoria
         plano['enviar_mp'] = enviar_mp
@@ -191,6 +201,21 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
                 request,
                 'Certidão mantida apenas no controle interno. '
                 'Nada foi enviado ao Projudi.',
+            )
+            return render(
+                request,
+                self.template_name,
+                self._contexto(
+                    registro, plano, acao=acao,
+                    processo_url=processo_url, polo=polo, prazo=prazo),
+            )
+
+        if acao == 'juntar_localizador' and not (
+                plano.get('tipo_localizador') or plano.get('localizador')):
+            messages.error(
+                request,
+                'Escolha o localizador (Bacenjud/SISBAJUD ou Renajud) '
+                'antes de executar Juntar + localizador.',
             )
             return render(
                 request,
