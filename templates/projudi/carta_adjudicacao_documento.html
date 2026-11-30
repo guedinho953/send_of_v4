@@ -8,46 +8,33 @@
         {% endif %}
         <div style="font-size:11pt; font-weight:bold;">PODER JUDICIÁRIO DO ESTADO DA BAHIA</div>
         <div style="font-size:11pt; font-weight:bold;">TRIBUNAL DE JUSTIÇA DO ESTADO DA BAHIA</div>
-        <div style="font-size:10pt; font-weight:bold;">2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS</div>
-        <div style="font-size:10pt; font-weight:bold;">PAULO AFONSO</div>
+        <div style="font-size:10pt; font-weight:bold;">{{ vara|default:"2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO AFONSO-BA" }}</div>
+        <div style="font-size:10pt; font-weight:bold;">{{ comarca|default:"PAULO AFONSO-BA" }}</div>
     </div>
 
     <hr style="border:0.5px solid #000; margin:8px 0 14px;">
 
-    <div style="font-size:11pt; margin:4px 0;"><strong>PROCESSO Nº:</strong> {{ processo }}</div>
-    <div style="font-size:11pt; margin:4px 0;"><strong>EXEQÜENTE:</strong> {{ exequente }}</div>
-    <div style="font-size:11pt; margin:4px 0;"><strong>EXECUTADO:</strong> {{ executado }}</div>
-
-    <div style="text-align:center; font-size:14pt; font-weight:bold; letter-spacing:1px; margin:26px 0 20px;">
+    <div style="text-align:center; font-size:14pt; font-weight:bold; letter-spacing:1px; margin:20px 0 6px;">
         CARTA DE ADJUDICAÇÃO
+    </div>
+    <div style="text-align:center; font-size:11pt; margin-bottom:18px;">
+        <strong>Processo nº {{ processo }}</strong>
     </div>
 
     <p style="text-align:justify; text-indent:40px;">
-        CARTA DE ADJUDICAÇÃO passada a pedido do(a) exequente
-        <strong>{{ exequente }}</strong>, extraída dos autos do processo
-        nº <strong>{{ processo }}</strong>, para que surta os efeitos legais
-        e sirva de título de propriedade dos bens abaixo adjudicados.
+        Aos {{ data }}, nesta Secretaria, por ordem do MM. Juiz de Direito da
+        {{ vara|default:"2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO AFONSO-BA" }},
+        Dr. <strong>{{ juiz }}</strong>, tendo sido penhorado do(s) devedor(es)
+        <strong>{{ executado }}</strong>, os bens abaixo descritos{% if evento_numero %},
+        penhorados no evento <strong>{{ evento_numero }}</strong>{% if evento_data %}
+        em {{ evento_data }}{% endif %}{% endif %}:
     </p>
 
-    <p style="text-align:justify; text-indent:40px;">
-        O EXMO. SR. DR. <strong>{{ juiz }}</strong>, JUIZ DE DIREITO DA
-        2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO
-        AFONSO, ESTADO DA BAHIA, NA FORMA DA LEI, ETC.
-    </p>
-
-    <p style="text-align:justify; text-indent:40px;">
-        FAZ SABER aos que a presente virem ou dela tiverem conhecimento que,
-        em cumprimento à decisão proferida nos autos do processo em epígrafe,
-        foi adjudicado ao(à) exequente <strong>{{ exequente }}</strong> o(s)
-        bem(ns) a seguir descrito(s), penhorado(s) e avaliado(s) nos autos da
-        execução movida em face de <strong>{{ executado }}</strong>, conforme
-        auto de penhora e avaliação:
-    </p>
-
-    <div style="margin:16px 0 16px 40px; text-align:justify;">
+    <div style="margin:14px 0 16px 40px; text-align:justify; line-height:1.55;">
         {% for b in bens %}
-            <div style="margin:4px 0;">
-                {{ b.quantidade|stringformat:"02d" }} {{ b.descricao }} — R$ {{ b.valor_fmt }};
+            <div style="margin:5px 0;">
+                <strong>{{ forloop.counter|stringformat:"02d" }}.</strong>
+                {{ b.descricao }} — R$ {{ b.valor_fmt }};
             </div>
         {% empty %}
             <div style="color:#6b7280;">Nenhum bem informado.</div>
@@ -55,15 +42,26 @@
     </div>
 
     <p style="text-align:justify; text-indent:40px;">
-        Avaliado(s) no valor total de <strong>R$ {{ valor_total }}</strong>
-        ({{ valor_extenso }}), o(s) qual(is) foi(ram) adjudicado(s) ao(à)
-        exequente, servindo a presente carta como título de propriedade e
-        para que produza os efeitos legais onde necessário se fizer.
+        Perfazendo um total de bens em
+        <strong>R$ {{ valor_total }}</strong> ({{ valor_extenso }}),
+        adjudica a <strong>{{ exequente }}</strong>, o(s) mencionado(s)
+        bem(ns), como já o fizera(m) nos presentes autos.
     </p>
 
     <p style="text-align:justify; text-indent:40px;">
-        Dado e passado nesta cidade de {{ cidade }}, aos {{ data }}.
+        E para constar, lavrei o presente auto, que lido e achado conforme,
+        vai devidamente assinado pelo Exmo. Juiz, por mim Secretária desta
+        Vara e pela adjudicante.
     </p>
+
+    {% if evento_numero %}
+    <div style="font-size:9pt; color:#4b5563; margin:10px 0 0; text-align:justify;">
+        <strong>Evento da penhora:</strong> {{ evento_numero }}
+        {% if evento_data %} — {{ evento_data }}{% endif %}
+        {% if evento_ato %} — {{ evento_ato }}{% endif %}
+        {% if evento_documento %} — {{ evento_documento }}{% endif %}
+    </div>
+    {% endif %}
 
     <div style="margin-top:34px; text-align:center;">
         <strong>{{ juiz }}</strong><br>
@@ -72,10 +70,17 @@
         os arts. 1º e 2º da Lei nº 11.419/2006.</span>
     </div>
 
-    <div style="margin-top:34px; font-size:10pt; line-height:1.45;">
+    <div style="margin-top:28px; text-align:center; font-size:10pt; line-height:1.45;">
+        __________________________________________<br>
+        Secretária desta Vara
+    </div>
+
+    {% if destinatario %}
+    <div style="margin-top:28px; font-size:10pt; line-height:1.45;">
         <strong>DESTINATÁRIO:</strong><br>
-        {{ destinatario|default:executado }}<br>
+        {{ destinatario }}<br>
         {% if endereco %}{{ endereco|linebreaksbr }}{% endif %}
     </div>
+    {% endif %}
 
 </div>

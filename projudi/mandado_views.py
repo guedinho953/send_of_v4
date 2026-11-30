@@ -107,7 +107,15 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             'cidade': 'Paulo Afonso',
             'data': date.today().strftime('%d/%m/%Y'),
             'juiz': 'MARTINHO FERRAZ DA NÓBREGA JUNIOR',
+            'vara': (
+                '2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA '
+                'DE PAULO AFONSO-BA'
+            ),
+            'comarca': 'PAULO AFONSO-BA',
             'evento': None,
+            'evento_data': '',
+            'evento_ato': '',
+            'evento_documento': '',
             'erro_evento': '',
             'erro_bens': '',
             'carta_html': '',
@@ -145,6 +153,7 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             try:
                 dados = service.preparar(numero, evento=evento, pagina=pagina)
                 proc = dados['processo']
+                ev = dados.get('evento') or {}
                 ctx.update({
                     'exequente': proc.get('exequente') or '',
                     'executado': proc.get('executado') or '',
@@ -159,6 +168,9 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
                     'valor_extenso': (
                         dados.get('valor_extenso') or ''),
                     'evento': dados.get('evento'),
+                    'evento_data': ev.get('data_evento') or '',
+                    'evento_ato': ev.get('ato') or '',
+                    'evento_documento': ev.get('documento') or '',
                     'erro_evento': dados.get('erro_evento') or '',
                 })
             except Exception as exc:
@@ -200,6 +212,19 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
                 request.POST.get('cidade') or 'Paulo Afonso').strip(),
             'data': (request.POST.get('data') or '').strip(),
             'juiz': (request.POST.get('juiz') or '').strip(),
+            'vara': (
+                request.POST.get('vara') or
+                '2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA '
+                'DE PAULO AFONSO-BA'
+            ).strip(),
+            'comarca': (
+                request.POST.get('comarca') or 'PAULO AFONSO-BA').strip(),
+            'evento_data': (
+                request.POST.get('evento_data') or '').strip(),
+            'evento_ato': (
+                request.POST.get('evento_ato') or '').strip(),
+            'evento_documento': (
+                request.POST.get('evento_documento') or '').strip(),
         })
         if not ctx['destinatario']:
             ctx['destinatario'] = ctx['executado']
@@ -245,17 +270,33 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             'cidade': ctx['cidade'],
             'data': ctx['data'],
             'juiz': ctx['juiz'],
+            'vara': ctx['vara'],
+            'comarca': ctx['comarca'],
+            'evento_numero': ctx['evento_numero'],
+            'evento_data': ctx['evento_data'],
+            'evento_ato': ctx['evento_ato'],
+            'evento_documento': ctx['evento_documento'],
             'destinatario': ctx['destinatario'],
             'endereco': ctx['endereco'],
         }
 
         from processes.models import DocumentTemplate
 
-        template_carta = DocumentTemplate.objects.filter(
-            template_type='mandado',
-            active=True,
-            name__icontains='Carta de Adjudicação',
-        ).order_by('-id').first()
+        template_carta = (
+            DocumentTemplate.objects.filter(
+                name=(
+                    'Carta de Adjudicação — modelo local '
+                    '(evento e bens)'
+                ),
+                template_type='mandado',
+                active=True,
+            ).first()
+            or DocumentTemplate.objects.filter(
+                template_type='mandado',
+                active=True,
+                name__icontains='Carta de Adjudicação',
+            ).order_by('-id').first()
+        )
         template_entrega = DocumentTemplate.objects.filter(
             template_type='mandado',
             active=True,

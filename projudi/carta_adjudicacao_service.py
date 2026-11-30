@@ -29,9 +29,15 @@ def _norm(texto):
 
 def _valor_float(texto):
     bruto = str(texto or '').replace('R$', '').strip()
-    bruto = bruto.replace('.', '').replace(',', '.')
-    m = re.search(r'\d+(?:\.\d+)?', bruto)
-    return float(m.group(0)) if m else 0.0
+    # A mesma linha pode trazer valor unitário e valor total. O que
+    # interessa para a carta é o último valor monetário (o total do bem).
+    valores = re.findall(r'\d+(?:\.\d+)?,\d{2}', bruto)
+    if not valores:
+        return 0.0
+    try:
+        return float(valores[-1].replace('.', '').replace(',', '.'))
+    except ValueError:
+        return 0.0
 
 
 def _fmt_valor(valor):
@@ -70,7 +76,7 @@ def _endereco_parte(parte):
 
 def _item(qtd, descricao, valor_txt):
     valor = _valor_float(valor_txt)
-    descricao = re.sub(r'\s+', ' ', descricao or '').strip(' -;')
+    descricao = re.sub(r'\s+', ' ', descricao or '').strip(' -;,')
     if not descricao or valor <= 0:
         return None
     try:
@@ -103,7 +109,9 @@ def parse_bens(texto):
         if not linha:
             continue
         low = linha.lower()
-        if 'valor total' in low or 'total da avalia' in low:
+        if re.match(
+                r'^(?:valor\s+total|total\s+da\s+avalia[çc][ãa]o)',
+                linha, re.I):
             buffer = None
             continue
 
@@ -145,10 +153,21 @@ def parse_bens(texto):
         if m_qtd:
             qtd, resto = m_qtd.groups()
             resto = resto.lstrip(' -–—:')
-            m_val = re.search(r'R?\$?\s*([\d.]+,\d{2})\s*$', resto)
-            if m_val:
-                desc = resto[:m_val.start()]
-                item = _item(qtd, desc, m_val.group(1))
+            valores = re.findall(
+                r'R?\$?\s*\d+(?:\.\d+)?,\d{2}', resto)
+            if valores:
+                # Se houver "valor unitário" e "valor total" na mesma
+                # linha, usa o último (total do bem) e mantém só a
+                # descrição antes do primeiro marcador de valor.
+                desc = re.split(
+                    r'(?i)\bvalor\s+(?:unit[aá]rio|total)\b',
+                    resto,
+                )[0]
+                desc = re.sub(
+                    r'(?i)\s*[-–—]?\s*R?\$?\s*[\d.]+,\d{2}.*$',
+                    '', desc,
+                )
+                item = _item(qtd, desc, valores[-1])
                 if item:
                     itens.append(item)
                 buffer = None
@@ -171,15 +190,22 @@ def parse_bens(texto):
 
         # Último recurso: "descrição ... R$ 2.800,00" sem quantidade.
         # Evita capturar linhas de cabeçalho/rodapé.
-        m_val = re.search(r'R?\$?\s*([\d.]+,\d{2})\s*$', linha)
-        if m_val:
-            desc = linha[:m_val.start()].strip(' -–—:;')
+        valores = re.findall(
+            r'R?\$?\s*\d+(?:\.\d+)?,\d{2}', linha)
+        if valores:
+            desc = re.split(
+                r'(?i)\bvalor\s+(?:unit[aá]rio|total)\b',
+                linha,
+            )[0]
+            desc = re.split(
+                r'R?\$?\s*\d+(?:\.\d+)?,\d{2}', desc)[0]
+            desc = desc.strip(' -–—:;')
             if len(desc) >= 4 and not any(
                     k in low for k in (
                         'processo', 'executado', 'exequente',
                         'depositário', 'depositario',
                     )):
-                item = _item(1, desc, m_val.group(1))
+                item = _item(1, desc, valores[-1])
                 if item:
                     itens.append(item)
 
@@ -629,11 +655,25 @@ class CartaAdjudicacaoService:
         texto_evento = (extra or {}).get('texto') or ''
         cache = None
         if evento:
-            cache = BensEventoAdjudicacao.objects.filter(
-                processo=numero,
+            cache_qs = BensEventoAdjudicacao.objects.filter(
                 evento=str(evento).strip(),
                 pagina=pagina,
-            ).first()
+            )
+            candidatos_cache = list(cache_qs)
+            # Prefere um cache com bens efetivamente preenchidos; o
+            # registro vazio de uma tentativa anterior não pode esconder
+            # a transcrição boa salva com outro formato de processo.
+            cache = next(
+                (c for c in candidatos_cache
+                 if (c.bens_texto or '').strip()),
+                None,
+            )
+            if cache is None:
+                cache = next(
+                    (c for c in candidatos_cache
+                     if c.processo == numero),
+                    None,
+                )
 
         if cache and (cache.bens_texto or '').strip():
             # Transcrição já confirmada/editada pelo usuário: tem

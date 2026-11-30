@@ -123,6 +123,17 @@
                     <input name="pagina" type="number" min="1" value="{{ pagina|default:1 }}">
                 </label>
             </div>
+            <input type="hidden" name="evento_data" value="{{ evento_data|default:'' }}">
+            <input type="hidden" name="evento_ato" value="{{ evento_ato|default:'' }}">
+            <input type="hidden" name="evento_documento" value="{{ evento_documento|default:'' }}">
+            <div class="ca-row">
+                <label class="ca-full">Vara / Juízo
+                    <input name="vara" value="{{ vara|default:'2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO AFONSO-BA' }}">
+                </label>
+                <label>Comarca
+                    <input name="comarca" value="{{ comarca|default:'PAULO AFONSO-BA' }}">
+                </label>
+            </div>
             <div class="ca-row">
                 <label>Exequente
                     <input name="exequente" value="{{ exequente|default:'' }}">
