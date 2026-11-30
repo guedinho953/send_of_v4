@@ -100,6 +100,17 @@ BPM20 = {
     'finalidade': 'participar',
 }
 
+# Destinatário fixo do ofício de cumprimento de diligências.
+DEPOL = {
+    'nome': 'DEPOL — Delegacia de Polícia de Paulo Afonso',
+    'cargo': 'Ilustríssimo(a) Senhor(a) Delegado(a)',
+    'endereco': (
+        'Rodovia BA 210, S/N — BTN I<br>'
+        '48.600-000 — Paulo Afonso/BA'
+    ),
+    'email': 'dt.pauloafonso@pcivil.ba.gov.br',
+}
+
 MESES_PT = {
     'janeiro': 'Janeiro', 'fevereiro': 'Fevereiro', 'marco': 'Março',
     'março': 'Março', 'abril': 'Abril', 'maio': 'Maio', 'junho': 'Junho',
@@ -137,6 +148,15 @@ def _eh_20bpm(texto):
     ))
 
 
+def _eh_depol(texto):
+    alvo = _normalizar(texto)
+    return any(x in alvo for x in (
+        'DEPOL',
+        'DELEGACIA DE POLICIA DE PAULO AFONSO',
+        'DELEGACIA TERRITORIAL DE POLICIA DE PAULO AFONSO',
+    ))
+
+
 def _termos_busca(tipo):
     """Termos que identificam o tipo no Projudi.
 
@@ -149,6 +169,12 @@ def _termos_busca(tipo):
     if not alvo:
         return []
 
+    if _eh_depol(alvo):
+        return [
+            'DEPOL',
+            'DELEGACIA DE POLICIA DE PAULO AFONSO',
+            'DELEGACIA TERRITORIAL DE POLICIA DE PAULO AFONSO',
+        ]
     if _eh_20bpm(alvo):
         return ['20BPM', '20 BPM', '20O BPM', '20° BPM']
     if _eh_ciap(alvo):
@@ -164,6 +190,11 @@ def _termos_busca(tipo):
 
 def _termos_modelo(tipo):
     """Termos usados para escolher o modelo no select codModelo do Projudi."""
+    if _eh_depol(tipo):
+        return [
+            'DILIGENCIA', 'DILIGENCIAS', 'DELEGACIA', 'DEPOL',
+            'OFICIO', 'RPA',
+        ]
     if _eh_20bpm(tipo):
         # O Projudi pode não ter um modelo específico de 20 BPM; nesse caso
         # usa o ofício RPA/genérico e cola o HTML confeccionado.
@@ -183,6 +214,8 @@ def _selecionado_placeholder(item):
 def _termos_por_texto(texto):
     """Infere o tipo a partir do texto, sem confundir com o 'Ofício' genérico."""
     alvo = _normalizar(texto)
+    if _eh_depol(alvo):
+        return ['DEPOL', 'DELEGACIA DE POLICIA DE PAULO AFONSO']
     if _eh_20bpm(alvo):
         return ['20BPM', '20 BPM', '20O BPM', '20° BPM']
     if _eh_ciap(alvo):
@@ -314,6 +347,8 @@ def _tipo_efetivo(item, tipo):
 
     if not _selecionado_placeholder(item):
         selecionado = item.get('selected') or ''
+        if _eh_depol(selecionado):
+            return 'DEPOL'
         if _eh_ciap(selecionado):
             return 'CIAP'
         if _eh_rpv(selecionado):
@@ -321,6 +356,8 @@ def _tipo_efetivo(item, tipo):
         return selecionado
 
     texto = item.get('rowText') or ''
+    if _eh_depol(texto):
+        return 'DEPOL'
     if _eh_20bpm(texto):
         return '20BPM'
     if _eh_ciap(texto):
@@ -335,6 +372,8 @@ def _tipo_efetivo(item, tipo):
 
 def _destinatario_item(item, tipo_efetivo):
     """Órgão/pessoa de destino para gravar na planilha."""
+    if _eh_depol(tipo_efetivo):
+        return 'DEPOL — DELEGACIA DE POLÍCIA DE PAULO AFONSO'
     if _eh_ciap(tipo_efetivo):
         return 'CENTRAL INTEGRADA DE ALTERNATIVAS PENAIS PAULO AFONSO'
     if _eh_20bpm(tipo_efetivo):
@@ -752,6 +791,335 @@ def _data_audiencia_20bpm(texto):
     return f'{dia:02d} de {nome_mes} de {ano} às {hora:02d}:{minuto:02d}'
 
 
+def _baixar_texto_documento(url, http_session):
+    if not url or not http_session:
+        return ''
+    from projudi.certidao_sugestao import _texto_documento
+    try:
+        return _texto_documento(http_session, url)
+    except Exception:
+        return ''
+
+
+def _movimentos_depol(proc, item, user, http_session):
+    """Movimentações do processo, com URL do documento quando possível."""
+    from processes.models import Movement
+
+    por_evento = {}
+    for mov in Movement.objects.filter(process=proc).order_by('id'):
+        evento = str(mov.event_number or '').strip()
+        if not evento:
+            continue
+        texto = ' '.join([
+            mov.act_description or '',
+            mov.observation or '',
+            mov.act_normalized or '',
+        ]).strip()
+        por_evento[evento] = {
+            'evento': evento,
+            'data': mov.act_date or mov.reference_date,
+            'texto': texto,
+            'url': mov.document_url or '',
+        }
+
+    processo_url = proc.projudi_url or (item.get('procHref') or '')
+    if processo_url:
+        try:
+            from projudi.evento_processo_service import (
+                carregar_movimentacoes,
+            )
+            for mov in carregar_movimentacoes(user, processo_url):
+                evento = str(mov.get('evento') or '').strip()
+                if not evento:
+                    continue
+                atual = por_evento.get(evento) or {}
+                links = mov.get('links') or []
+                por_evento[evento] = {
+                    'evento': evento,
+                    'data': mov.get('data') or atual.get('data'),
+                    'texto': mov.get('texto') or atual.get('texto') or '',
+                    'url': (
+                        links[0] if links else atual.get('url') or ''),
+                }
+        except Exception as e:
+            print(f'   ⚠️ Não foi possível ler movimentações do Projudi: {e}')
+
+    def _ordem(mov):
+        try:
+            return int(mov.get('evento') or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    return sorted(por_evento.values(), key=_ordem)
+
+
+def _ultimo_despacho_depol(movs, http_session):
+    candidatos = []
+    for mov in movs:
+        up = _normalizar(mov.get('texto'))
+        if any(k in up for k in (
+                'JUNTADA DE PETICAO', 'PETICAO', 'REQUERIMENTO',
+                'IMPUGNACAO', 'CONTRARRAZOES', 'RECURSO',
+                'MANIFESTACAO', 'MEMORIAIS')):
+            continue
+        if not any(k in up for k in (
+                'DESPACHO', 'DECISAO', 'SENTENCA', 'ACORDAO',
+                'JULGADA', 'JULGADO', 'HOMOLOG')):
+            continue
+        if 'INTIMA' in up or 'DISPONIBILIZ' in up:
+            continue
+        candidatos.append(mov)
+
+    for mov in reversed(candidatos):
+        texto = ''
+        if mov.get('url'):
+            texto = _baixar_texto_documento(mov['url'], http_session)
+        if not texto.strip():
+            texto = mov.get('texto') or ''
+        if texto.strip():
+            return {
+                'evento': mov.get('evento') or '',
+                'data': mov.get('data'),
+                'texto': texto,
+            }
+    return None
+
+
+def _parecer_mp_depol(movs, texto_despacho, http_session):
+    eventos = [
+        int(x) for x in re.findall(
+            r'evento\s*[nº.]*\s*(\d{1,4})', texto_despacho or '', re.I)
+    ]
+    candidatos = []
+    for mov in movs:
+        up = _normalizar(mov.get('texto'))
+        if not (
+            any(k in up for k in (
+                'MANIFESTA', 'MINISTERIO PUBLICO', 'PARECER'))
+            or re.search(r'\bMP\b', up)
+        ):
+            continue
+        if not mov.get('url') and not (mov.get('texto') or '').strip():
+            continue
+        candidatos.append(mov)
+
+    if not candidatos:
+        return {}
+
+    for evento in eventos:
+        for mov in candidatos:
+            if str(mov.get('evento')) == str(evento):
+                texto = _baixar_texto_documento(
+                    mov.get('url'), http_session)
+                return {
+                    'evento': mov.get('evento') or '',
+                    'data': mov.get('data'),
+                    'texto': texto or mov.get('texto') or '',
+                }
+
+    mov = candidatos[-1]
+    texto = _baixar_texto_documento(mov.get('url'), http_session)
+    return {
+        'evento': mov.get('evento') or '',
+        'data': mov.get('data'),
+        'texto': texto or mov.get('texto') or '',
+    }
+
+
+def _limpar_item_diligencia(texto):
+    texto = re.sub(r'\s+', ' ', texto or '').strip(' .;')
+    texto = re.split(
+        r'(?i)\s*(?:Paulo Afonso,\s*data da assinatura|'
+        r'Promotor(?:a)? de Justiça|Assinado eletronicamente)',
+        texto,
+    )[0]
+    return texto.strip(' .;')
+
+
+def _extrair_diligencias_mp(texto):
+    texto = re.sub(r'\s+', ' ', texto or '')
+    m = re.search(
+        r'(?:requer(?:e)?|requerimento|dilig[eê]ncias?)'
+        r'[^:]{0,140}:\s*', texto, re.I)
+    trecho = texto[m.end():] if m else texto
+
+    itens = []
+    for m_item in re.finditer(
+            r'(?:^|\s)(\d{1,2})\.\s*(.+?)(?=\s+\d{1,2}\.\s+|$)', trecho, re.S):
+        item = _limpar_item_diligencia(m_item.group(2))
+        if item:
+            itens.append(item)
+
+    if not itens:
+        for linha in re.split(r'[\n•\-]\s*', trecho):
+            item = _limpar_item_diligencia(linha)
+            if len(item) > 15:
+                itens.append(item)
+    return itens
+
+
+def _diligencias_depol(itens):
+    """Separa as diligências endereçadas à autoridade policial."""
+    da_policia = []
+    for item in itens:
+        up = _normalizar(item)
+        if not any(k in up for k in (
+                'DELEGADO', 'AUTORIDADE POLICIAL', 'POLICIA',
+                'CORREGEDORIA', 'DEPOL', 'INFORME', 'OMISSAO',
+                'CUMPRIMENTO')):
+            continue
+        da_policia.append(item)
+    return da_policia or itens
+
+
+def _com_copia_depol(texto):
+    up = _normalizar(texto)
+    if 'SEM COPIA' in up:
+        return False
+
+    for frase in re.split(r'(?<=[.;])\s+', texto or ''):
+        f = _normalizar(frase)
+        if any(k in f for k in (
+                'AUTORIDADE POLICIAL', 'DELEGACIA', 'DEPOL', 'POLICIAL')):
+            if 'COPIA' in f:
+                return True
+
+    return any(k in up for k in (
+        'ENCAMINHANDO COPIA', 'COM COPIA', 'COPIA DO REQUERIDO'))
+
+
+def _prazo_despacho(texto):
+    m = re.search(r'prazo de\s+(\d{1,3})\s+dias', texto or '', re.I)
+    return int(m.group(1)) if m else 10
+
+
+def _juiz_despacho(texto):
+    m = re.search(
+        r'(MARTINHO\s+FERRAZ\s+DA\s+N[ÓO]BREGA\s+JUNIOR)',
+        texto or '', re.I,
+    )
+    return m.group(1).upper() if m else 'MARTINHO FERRAZ DA NOBREGA JUNIOR'
+
+
+def _data_mov_formatada(data_texto):
+    if hasattr(data_texto, 'strftime'):
+        return data_texto.strftime('%d/%m/%Y')
+    m = re.search(r'(\d{1,2})/(\d{1,2})/(\d{2,4})', data_texto or '')
+    if not m:
+        return data_texto or ''
+    dia, mes, ano = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if ano < 100:
+        ano += 2000
+    return f'{dia:02d}/{mes:02d}/{ano}'
+
+
+def _limpar_parecer_mp(texto):
+    texto = re.sub(r'\s+', ' ', texto or '').strip()
+    texto = re.split(
+        r'(?i)\s*Assinado eletronicamente por', texto)[0]
+    return texto.strip()
+
+
+def _gerar_conteudo_depol(item, user, http_session,
+                          assinante_nome=None, assinante_cargo=None,
+                          numero_documento=None, com_copia_override=None):
+    """Ofício à DEPOL: lista de diligências ou parecer integral do MP."""
+    from django.template import Context, Template
+    from html import escape as _html_escape
+    from processes.models import GeneratedDocument
+    from expedir_rapido import _aplicar_assinatura, _remover_rpa_numero
+
+    proc = _obter_processo(item, user, http_session)
+    if not proc:
+        return '', None, None, {}, ''
+
+    template = _resolver_template('DEPOL')
+    if not template:
+        print('   ⚠️ Template "Ofício DEPOL — Cumprimento de Diligências" '
+              'não encontrado.')
+        return '', None, proc, {}, ''
+
+    movs = _movimentos_depol(proc, item, user, http_session)
+    if not movs:
+        print('   ⚠️ Não foi possível ler as movimentações do processo.')
+        return '', template, proc, {}, ''
+
+    despacho = _ultimo_despacho_depol(movs, http_session)
+    if not despacho:
+        print('   ⚠️ Não encontrei o último despacho do juiz com documento.')
+        return '', template, proc, {}, ''
+
+    parecer = _parecer_mp_depol(
+        movs, despacho.get('texto') or '', http_session)
+    if not parecer:
+        print('   ⚠️ Não encontrei o parecer/manifestação do MP com documento.')
+        return '', template, proc, {}, ''
+
+    itens = _extrair_diligencias_mp(parecer.get('texto') or '')
+    itens_depol = _diligencias_depol(itens)
+    if not itens_depol:
+        print('   ⚠️ Não encontrei a lista de diligências no parecer do MP.')
+        return '', template, proc, {}, ''
+
+    com_copia = (
+        com_copia_override
+        if com_copia_override is not None
+        else _com_copia_depol(despacho.get('texto') or '')
+    )
+
+    if com_copia:
+        diligencias_html = ''
+        parecer_texto = _limpar_parecer_mp(parecer.get('texto') or '')
+    else:
+        diligencias_html = '<ol style="margin:8px 0 8px 24px;">' + ''.join(
+            f'<li style="margin-bottom:8px; text-align:justify;">'
+            f'{_html_escape(item)}</li>'
+            for item in itens_depol
+        ) + '</ol>'
+        parecer_texto = ''
+
+    numero = numero_documento
+    if not numero:
+        seq = GeneratedDocument.proximo_numero(template)
+        numero = f'{seq:03d}/{date.today().year}'
+
+    ctx = {
+        'numero_documento': numero,
+        'processo': proc.number,
+        'destinatario_nome': DEPOL['nome'],
+        'destinatario_cargo': DEPOL['cargo'],
+        'destinatario_endereco': DEPOL['endereco'],
+        'destinatario_email': DEPOL['email'],
+        'juiz': _juiz_despacho(despacho.get('texto') or ''),
+        'despacho_data': _data_mov_formatada(despacho.get('data')),
+        'despacho_evento': despacho.get('evento') or '',
+        'evento_mp': parecer.get('evento') or '',
+        'prazo_dias': _prazo_despacho(despacho.get('texto') or ''),
+        'com_copia': com_copia,
+        'parecer_mp_texto': parecer_texto,
+        'diligencias_html': diligencias_html,
+        'assinante_nome': assinante_nome or 'IVAN GUEDES DA SILVA',
+        'assinante_cargo': (
+            assinante_cargo or 'SECRETÁRIO EM SUBSTITUIÇÃO'),
+        'data': date.today().strftime('%d/%m/%Y'),
+    }
+
+    try:
+        html = Template(template.html_template).render(Context(ctx))
+        html = _aplicar_assinatura(html, assinante_nome, assinante_cargo)
+        html = _remover_rpa_numero(html)
+    except Exception as e:
+        print(f'   ⚠️ Erro ao gerar ofício DEPOL: {e}')
+        return '', template, proc, {}, ''
+
+    resumo = (
+        f'evento MP {parecer.get("evento")} | '
+        f'{len(itens_depol)} diligência(s) | '
+        f'com cópia: {"sim" if com_copia else "não"}'
+    )
+    return html, template, proc, {}, resumo
+
+
 def _gerar_conteudo_20bpm(item, user, http_session,
                           assinante_nome=None, assinante_cargo=None,
                           numero_documento=None):
@@ -839,8 +1207,16 @@ def _gerar_conteudo_20bpm(item, user, http_session,
 
 def _gerar_conteudo(item, tipo_efetivo, user, http_session,
                     assinante_nome=None, assinante_cargo=None,
-                    numero_documento=None):
+                    numero_documento=None, depol_com_copia=None):
     """Lê a ata e monta o HTML do ofício (pessoa + prestação)."""
+    if _eh_depol(tipo_efetivo):
+        return _gerar_conteudo_depol(
+            item, user, http_session,
+            assinante_nome=assinante_nome,
+            assinante_cargo=assinante_cargo,
+            numero_documento=numero_documento,
+            com_copia_override=depol_com_copia,
+        )
     if _eh_20bpm(tipo_efetivo):
         return _gerar_conteudo_20bpm(
             item, user, http_session,
@@ -1155,7 +1531,7 @@ def _submeter_e_registrar(page):
 
 def _processar_item(page, item, tipo, user, http_session,
                     assinante_nome=None, assinante_cargo=None,
-                    planilha=None):
+                    planilha=None, depol_com_copia=None):
     """Monta o ofício, clica em "Redigir sem AR", Submete e Registra."""
     nome_form = item.get('name')
     if not nome_form:
@@ -1189,7 +1565,12 @@ def _processar_item(page, item, tipo, user, http_session,
             assinante_nome=assinante_nome,
             assinante_cargo=assinante_cargo,
             numero_documento=numero_planilha or None,
+            depol_com_copia=depol_com_copia,
         )
+
+    if _eh_depol(tipo_efetivo) and not html_gerado:
+        print('   ⏭️ Não foi possível montar o ofício DEPOL — pulando.')
+        return False
 
     if _eh_ciap(tipo_efetivo):
         preferir = _preferencia_ciap(dados_ata)
@@ -1332,9 +1713,20 @@ def main():
         '--planilha', action='store_true',
         help='Preenche a planilha Google Docs (conta de serviço).',
     )
+    parser.add_argument(
+        '--depol-copia', default='auto',
+        choices=['auto', 'com', 'sem'],
+        help=(
+            'Ofício DEPOL: auto detecta no despacho, "com" anexa o parecer '
+            'integral do MP, "sem" lista apenas as diligências.'
+        ),
+    )
     args = parser.parse_args()
 
     tipo = (args.tipo or '').strip()
+    depol_com_copia = {
+        'auto': None, 'com': True, 'sem': False,
+    }[args.depol_copia]
     assinante_nome, assinante_cargo = ASSINANTES[args.assinante]
     user = _carregar_usuario(args.user_id)
     cookies = _carregar_cookies(user)
@@ -1465,6 +1857,7 @@ def main():
                     assinante_nome=assinante_nome,
                     assinante_cargo=assinante_cargo,
                     planilha=planilha,
+                    depol_com_copia=depol_com_copia,
                 ):
                     total += 1
                 else:

@@ -9,6 +9,7 @@ from . import certidao_peticao_views
 from . import certidao_modelo_views
 from . import calendario_views
 from . import transito_julgado_views
+from . import rag_certidao_views
 
 app_name = 'projudi'
 
@@ -81,6 +82,7 @@ urlpatterns = [
     path('certidoes/', certidao_views.CertidaoHubView.as_view(), name='certidao_hub'),
     path('certidoes/dashboard/', certidao_views.CertidaoDashboardView.as_view(), name='certidao_dashboard'),
     path('certidoes/rags/', certidao_views.RagCertidaoListView.as_view(), name='rag_certidoes'),
+    path('certidoes/rags/nova/', rag_certidao_views.RagCertidaoCreateView.as_view(), name='rag_certidao_nova'),
     path('certidoes/tabela/', certidao_views.CertidaoTabelaView.as_view(), name='certidao_tabela'),
     path('certidoes/registros/<int:pk>/', certidao_views.CertidaoRegistroDetailView.as_view(), name='certidao_registro_detail'),
     path('certidoes/transito-julgado/', transito_julgado_views.TransitoJulgadoView.as_view(), name='transito_julgado'),
@@ -112,7 +114,8 @@ urlpatterns = [
     path('movimentacoes/fila/', movimentacao_views.MovimentacaoFilaView.as_view(), name='movimentacao_fila'),
     path('movimentacoes/lista/', movimentacao_views.MovimentacaoListView.as_view(), name='movimentacao_list'),
     path('movimentacoes/sync/', movimentacao_views.MovimentacaoSyncView.as_view(), name='movimentacao_sync'),
-    path('movimentacoes/rag/criar/', certidao_views.CriarRagMovimentacaoView.as_view(), name='movimentacao_criar_rag'),
+    path('movimentacoes/rag/criar/', rag_certidao_views.CriarRagMovimentacaoView.as_view(), name='movimentacao_criar_rag'),
+    path('movimentacoes/rag/executar/', rag_certidao_views.ExecutarRagMovimentacaoView.as_view(), name='executar_rag_movimentacao'),
     path('movimentacoes/<int:pk>/', movimentacao_views.MovimentacaoDetailView.as_view(), name='movimentacao_detail'),
     path('movimentacoes/<int:pk>/executar/', movimentacao_views.MovimentacaoExecutarView.as_view(), name='movimentacao_executar'),
     path('movimentacoes/<int:pk>/dispensar/', movimentacao_views.MovimentacaoDispensarView.as_view(), name='movimentacao_dispensar'),

@@ -469,6 +469,19 @@ class RAGExample(TimeStampedModel):
     despacho_data = models.CharField('Data Despacho', max_length=20, blank=True)
     despacho_autor = models.CharField('Juiz', max_length=200, blank=True)
     evento_despacho = models.CharField('Evento Despacho', max_length=20, blank=True)
+    evento_peticao = models.CharField(
+        'Evento da Petição', max_length=20, blank=True,
+        help_text='Evento da impugnação/embargos/recurso, quando aplicável.')
+    evento_intimacao = models.CharField(
+        'Evento da Intimação', max_length=20, blank=True,
+        help_text='Evento da intimação/DJEN, quando aplicável.')
+    intimacoes = models.JSONField(
+        'Intimações por evento', default=list, blank=True,
+        help_text='Lista de {evento, parte} para certidão com vários '
+                  'intimados.')
+    import_key = models.CharField(
+        'Chave de importação', max_length=64, blank=True, db_index=True,
+        help_text='Identificador estável para importar/atualizar sem duplicar.')
     cumprimentos = models.JSONField('Atos de Cumprimento', default=list, blank=True,
         help_text='Lista de dicts com ato, observacao, data, autor, tipo')
     documentos = models.JSONField('Documentos do Despacho', default=list, blank=True,
@@ -482,8 +495,13 @@ class RAGExample(TimeStampedModel):
         ('pagamento_impugnacao_penhora',
          'Impugnação/Decurso da Penhora'),
         ('decurso_pagamento', 'Decurso de Pagamento Voluntário'),
+        ('decurso_manifestacao_adjudicacao',
+         'Decurso de Manifestação sobre Adjudicação'),
+        ('decurso_cumprimento_liminar',
+         'Decurso de Prazo para Cumprimento de Decisão Liminar'),
         ('impugnacao_embargos_execucao',
          'Impugnação/Embargos à Execução'),
+        ('transito_julgado', 'Trânsito em Julgado'),
     ]
     tipo_certidao = models.CharField(
         'Certidão sugerida', max_length=40, blank=True,
@@ -520,6 +538,45 @@ class RAGExample(TimeStampedModel):
         help_text='Login do juiz em loginConclusaoPessoal. '
                   'Default da tela: 41201 (Dr. Martinho).',
     )
+    SEGURANCA_CHOICES = [
+        ('', 'Não informar / usar o formulário'),
+        ('integral', 'Integral'),
+        ('parcial', 'Depósito parcial'),
+        ('nenhuma', 'Não houve'),
+    ]
+    seguranca_juizo = models.CharField(
+        'Segurança do juízo padrão', max_length=20,
+        choices=SEGURANCA_CHOICES, blank=True, default='',
+        help_text='Pré-seleciona a segurança na geração. Em branco não '
+                  'altera o formulário.',
+    )
+    similaridade_minima = models.PositiveSmallIntegerField(
+        'Similaridade mínima (%)', null=True, blank=True,
+        help_text='Só sugere esta RAG se o despacho tiver pelo menos este '
+                  'percentual de similaridade. Em branco usa o padrão.',
+    )
+    acoes_fluxo = models.JSONField(
+        'Fluxo da certidão', default=list, blank=True,
+        help_text='Ações pré-selecionadas na geração da certidão: '
+                  'juntar, intimar, localizador, contadoria, conclusão, MP.')
+    prazo_dias = models.PositiveSmallIntegerField(
+        'Prazo da certidão (dias)', null=True, blank=True,
+        help_text='Sobrescreve o prazo padrão do tipo de certidão. '
+                  'Deixe vazio para usar o padrão.',
+    )
+    MODO_SAIDA_CHOICES = [
+        ('certidao', 'Gerar certidão'),
+        ('observacao_11383', 'Apenas observação — 11383'),
+        ('intimacao_581', 'Intimação da observação — 581'),
+    ]
+    modo_saida = models.CharField(
+        'Saída', max_length=20, choices=MODO_SAIDA_CHOICES,
+        default='certidao',
+    )
+    observacao_tempestiva = models.TextField(
+        'Observação se tempestivo', blank=True)
+    observacao_intempestiva = models.TextField(
+        'Observação se intempestivo', blank=True)
     active = models.BooleanField('Ativo p/ RAG', default=True,
         help_text='Usar como exemplo nas buscas')
 
@@ -587,6 +644,10 @@ class RAGExample(TimeStampedModel):
             self.sequencia_cumprimento = []
         if self.frases_bloqueio is None:
             self.frases_bloqueio = []
+        if self.intimacoes is None:
+            self.intimacoes = []
+        if self.acoes_fluxo is None:
+            self.acoes_fluxo = []
         super().save(*args, **kwargs)
 
     def get_template_context(self, parte_id=None):

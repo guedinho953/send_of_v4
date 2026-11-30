@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+
+{% block title %}Nova RAG de Certidão — Send of v4{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-card { background:#fff; border-radius:10px; padding:20px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+    .campo { margin-bottom:14px; }
+    label { display:block; font-size:12px; font-weight:600; color:#374151; margin-bottom:4px; }
+    input[type="text"], textarea, select {
+        width:100%; padding:8px 10px; border:1px solid #cbd5e1;
+        border-radius:6px; font-size:13px; box-sizing:border-box;
+    }
+    textarea { min-height:130px; resize:vertical; }
+    textarea.grande { min-height:260px; font-family:'Courier New',monospace; }
+    .ajuda { font-size:11px; color:#6b7280; margin-top:4px; line-height:1.45; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+    .fluxo { background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px 12px; margin-bottom:14px; }
+    .fluxo label { display:inline-flex; align-items:center; gap:5px; font-weight:500; margin:3px 12px 3px 0; }
+    .btn-green { background:#0f766e; color:#fff; }
+    .btn-outline { background:#fff; border:1px solid #d1d5db; color:#374151; text-decoration:none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+    <div>
+        <h1 class="section-title" style="font-size:22px; margin:0;">🧠 Nova RAG de Certidão</h1>
+        <p style="font-size:13px; color:#6b7280; margin:4px 0 0;">
+            Escreva o texto do despacho e o texto da certidão. A RAG e o
+            modelo serão criados e vinculados automaticamente.
+        </p>
+    </div>
+    <div style="display:flex; gap:8px;">
+        <a href="{% url 'projudi:rag_certidoes' %}" class="btn btn-outline">← RAGs</a>
+        <a href="{% url 'projudi:certidao_modelos' %}" class="btn btn-outline">🧩 Modelos</a>
+    </div>
+</div>
+
+<div class="form-card">
+    <form method="post">
+        {% csrf_token %}
+
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px 14px; margin-bottom:14px;">
+            <strong style="display:block; font-size:12px; color:#1e40af; margin-bottom:6px;">
+                1. Aproveitar um modelo existente (opcional)
+            </strong>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select name="modelo_base" style="max-width:520px; flex:1;">
+                    <option value="">Selecione um modelo para copiar o texto...</option>
+                    {% for m in modelos_base %}
+                    <option value="{{ m.id }}" {% if modelo_base == m.id|stringformat:'s' %}selected{% endif %}>
+                        {{ m.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <button type="submit" name="acao" value="carregar_modelo"
+                        class="btn" style="background:#2563eb; color:#fff;">
+                    Carregar texto do modelo
+                </button>
+                <span style="font-size:11px; color:#1e40af;">
+                    O modelo original não é alterado.
+                </span>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="campo">
+                <label for="processo">Processo *</label>
+                <input id="processo" name="processo" required
+                       value="{{ processo }}"
+                       placeholder="0000000-00.0000.8.05.0191">
+            </div>
+            <div class="campo">
+                <label for="processo_url">URL do processo (opcional)</label>
+                <input id="processo_url" name="processo_url"
+                       value="{{ processo_url }}"
+                       placeholder="https://projudi.tjba.jus.br/.../DadosProcesso?...">
+            </div>
+            <div class="campo">
+                <label for="evento_despacho">Evento do despacho</label>
+                <input id="evento_despacho" name="evento_despacho"
+                       value="{{ evento_despacho }}" placeholder="ex.: 28">
+                <div class="ajuda">
+                    Se informar o evento e deixar o texto em branco, o
+                    sistema busca o texto no Projudi.
+                </div>
+            </div>
+            <div class="campo">
+                <label for="ato">Ato</label>
+                <select id="ato" name="ato">
+                    <option value="DESPACHO" {% if ato == 'DESPACHO' %}selected{% endif %}>DESPACHO</option>
+                    <option value="DECISÃO" {% if ato == 'DECISÃO' %}selected{% endif %}>DECISÃO</option>
+                    <option value="SENTENÇA" {% if ato == 'SENTENÇA' %}selected{% endif %}>SENTENÇA</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="campo">
+                <label for="evento_peticao">Evento da petição</label>
+                <input id="evento_peticao" name="evento_peticao"
+                       value="{{ evento_peticao }}" placeholder="ex.: 32">
+            </div>
+            <div class="campo">
+                <label for="evento_intimacao">Evento da intimação</label>
+                <input id="evento_intimacao" name="evento_intimacao"
+                       value="{{ evento_intimacao }}" placeholder="ex.: 31">
+            </div>
+            <div class="campo" style="grid-column:1 / -1;">
+                <label for="intimacoes_texto">Intimações por evento (opcional)</label>
+                <textarea id="intimacoes_texto" name="intimacoes_texto"
+                          placeholder="423; HAPVIDA; 380; integral&#10;424; MASTER; 381; parcial">{{ intimacoes_texto }}</textarea>
+                <div class="ajuda">
+                    Uma linha por intimado:
+                    <code>evento da intimação; parte; evento da petição; segurança</code>.
+                    A segurança pode ser <strong>integral</strong>,
+                    <strong>parcial</strong> ou <strong>nenhuma</strong>.
+                    O sistema busca a data da intimação e a data do protocolo
+                    pelos eventos e calcula a tempestividade de cada parte.
+                    Se não houver evento da petição, informe apenas
+                    <code>evento; parte; segurança</code>.
+                </div>
+            </div>
+            <div class="campo campo-protocolo">
+                <label for="data_protocolo">Data do protocolo</label>
+                <input id="data_protocolo" name="data_protocolo"
+                       value="{{ data_protocolo }}" placeholder="DD/MM/AAAA">
+            </div>
+            <div class="campo campo-seguranca">
+                <label for="seguranca_juizo">Segurança do juízo</label>
+                <select id="seguranca_juizo" name="seguranca_juizo">
+                    <option value="" {% if not seguranca_juizo %}selected{% endif %}>Não informar / usar o formulário</option>
+                    <option value="integral" {% if seguranca_juizo == 'integral' %}selected{% endif %}>Integral</option>
+                    <option value="parcial" {% if seguranca_juizo == 'parcial' %}selected{% endif %}>Depósito parcial</option>
+                    <option value="nenhuma" {% if seguranca_juizo == 'nenhuma' %}selected{% endif %}>Não houve</option>
+                </select>
+            </div>
+        </div>
+
+        {% if calculo %}
+        <div style="background:{% if calculo.tempestivo %}#dcfce7; border:1px solid #86efac; color:#166534{% else %}#fee2e2; border:1px solid #fecaca; color:#991b1b{% endif %}; border-radius:8px; padding:12px 14px; margin-bottom:16px;">
+            <strong style="font-size:15px;">
+                {% if calculo.tempestivo %}TEMPESTIVO{% else %}INTEMPESTIVO{% endif %}
+            </strong>
+            <div style="font-size:12px; margin-top:4px;">
+                Protocolo: {{ calculo.data_protocolo|date:"d/m/Y" }}
+                · Último dia: {{ calculo.ultimo_dia|date:"d/m/Y" }}
+                · Decurso: {{ calculo.data_decurso|date:"d/m/Y" }}
+            </div>
+            {% if calculo.evento_intimacao %}
+            <div style="font-size:12px;">
+                Intimação: evento {{ calculo.evento_intimacao }}
+                {% if calculo.data_intimacao %}em {{ calculo.data_intimacao|date:"d/m/Y" }}{% endif %}
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="campo">
+            <label for="texto_despacho">Texto do despacho/decisão</label>
+            <textarea id="texto_despacho" name="texto_despacho"
+                      placeholder="Cole aqui o texto que será usado como gatilho da RAG ou informe o evento acima.">{{ texto_despacho }}</textarea>
+            <div class="ajuda">
+                Este é o texto comparado com as movimentações. Pode deixar o
+                título DESPACHO/DECISÃO/SENTENÇA no início. Preencha o texto
+                ou informe o evento.
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="campo">
+                <label for="tipo_certidao">Tipo de certidão *</label>
+                <select id="tipo_certidao" name="tipo_certidao" required>
+                    <option value="">Selecione...</option>
+                    {% for t in tipos_certidao %}
+                    <option value="{{ t.valor }}" {% if tipo_certidao == t.valor %}selected{% endif %}>
+                        {{ t.label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="campo">
+                <label for="prazo_dias">Prazo da certidão (dias)</label>
+                <input id="prazo_dias" name="prazo_dias" type="number"
+                       min="1" max="365" value="{{ prazo_dias }}"
+                       placeholder="vazio = padrão do tipo">
+                <div class="ajuda">Sobrescreve o prazo do tipo.</div>
+            </div>
+            <div class="campo">
+                <label for="modo_saida">Saída</label>
+                <select id="modo_saida" name="modo_saida">
+                    <option value="certidao" {% if modo_saida == 'certidao' %}selected{% endif %}>Gerar certidão</option>
+                    <option value="observacao_11383" {% if modo_saida == 'observacao_11383' %}selected{% endif %}>Apenas observação — 11383</option>
+                    <option value="intimacao_581" {% if modo_saida == 'intimacao_581' %}selected{% endif %}>Intimação da observação — 581</option>
+                </select>
+            </div>
+            <div class="campo">
+                <label for="nome_modelo">Nome do modelo</label>
+                <input id="nome_modelo" name="nome_modelo"
+                       value="{{ nome_modelo }}"
+                       placeholder="Ex.: Certidão de Tempestividade — Embargos">
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="campo">
+                <label for="observacao_tempestiva">Observação se TEMPESTIVO</label>
+                <textarea id="observacao_tempestiva" name="observacao_tempestiva"
+                          placeholder="Texto que vai na observação/Mov581.">{{ observacao_tempestiva }}</textarea>
+            </div>
+            <div class="campo">
+                <label for="observacao_intempestiva">Observação se INTEMPESTIVO</label>
+                <textarea id="observacao_intempestiva" name="observacao_intempestiva"
+                          placeholder="Texto que vai na observação/Mov581.">{{ observacao_intempestiva }}</textarea>
+            </div>
+        </div>
+        <div class="ajuda" style="margin-bottom:14px;">
+            Usadas quando a saída for “Apenas observação” ou “Intimação da observação”.
+            Placeholders: <code>&#123;&#123; prazo_dias &#125;&#125;</code>,
+            <code>&#123;&#123; evento_intimacao &#125;&#125;</code>,
+            <code>&#123;&#123; data_intimacao &#125;&#125;</code>,
+            <code>&#123;&#123; ultimo_dia &#125;&#125;</code>,
+            <code>&#123;&#123; data_decurso &#125;&#125;</code>.
+            Eles são preenchidos na geração.
+        </div>
+
+        <div class="campo">
+            <label for="texto_certidao">Texto da certidão que será gerada</label>
+            <div class="ajuda" style="margin-bottom:6px;">
+                Se ficar vazio, será usado o texto da observação
+                (intempestiva, se preenchida; senão a tempestiva).
+            </div>
+            <textarea id="texto_certidao" name="texto_certidao" class="grande"
+                      placeholder="Ex.: Certifico, para os devidos fins, a TEMPESTIVIDADE...">{{ texto_certidao }}</textarea>
+            <div class="ajuda">Obrigatório para salvar a RAG; pode calcular a
+                tempestividade antes de escrever o texto.</div>
+            <div class="ajuda">
+                Pode escrever texto normal ou HTML. Placeholders disponíveis:
+                <code>{% templatetag openvariable %} processo {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} parte {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} data {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} servidor {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} servidor_cargo {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} observacao_prazo {% templatetag closevariable %}</code>.
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="campo">
+                <label for="tipo_localizador">Tipo de localizador (opcional)</label>
+                <input id="tipo_localizador" name="tipo_localizador"
+                       value="{{ tipo_localizador }}" placeholder="ex.: 15286">
+            </div>
+            <div class="campo">
+                <label for="localizador">Localizador (opcional)</label>
+                <input id="localizador" name="localizador"
+                       value="{{ localizador }}" placeholder="ex.: 1">
+            </div>
+            <div class="campo">
+                <label for="tipo_conclusao">Tipo de conclusão</label>
+                <input id="tipo_conclusao" name="tipo_conclusao"
+                       value="{{ tipo_conclusao }}" placeholder="18">
+            </div>
+            <div class="campo">
+                <label for="juiz_conclusao">Login do Juiz</label>
+                <input id="juiz_conclusao" name="juiz_conclusao"
+                       value="{{ juiz_conclusao }}" placeholder="41201">
+            </div>
+        </div>
+
+        <div class="fluxo">
+            <strong style="display:block; font-size:12px; color:#166534; margin-bottom:4px;">
+                Fluxo sugerido para a geração da certidão
+            </strong>
+            <label><input type="checkbox" name="fluxo_juntar"
+                {% if 'juntar' in acoes_fluxo or not acoes_fluxo %}checked{% endif %}> Juntar</label>
+            <label><input type="checkbox" name="fluxo_intimar"
+                {% if 'intimar' in acoes_fluxo %}checked{% endif %}> Intimar</label>
+            <label><input type="checkbox" name="fluxo_localizador"
+                {% if 'localizador' in acoes_fluxo %}checked{% endif %}> Localizador</label>
+            <label><input type="checkbox" name="fluxo_contadoria"
+                {% if 'contadoria' in acoes_fluxo %}checked{% endif %}> Contadoria</label>
+            <label><input type="checkbox" name="fluxo_conclusao"
+                {% if 'conclusao' in acoes_fluxo %}checked{% endif %}> Conclusão</label>
+            <label><input type="checkbox" name="fluxo_mp"
+                {% if 'mp' in acoes_fluxo %}checked{% endif %}> Vistas ao MP</label>
+            <div class="ajuda">
+                Essas ações ficam pré-selecionadas quando a certidão for
+                gerada pela fila de movimentações.
+            </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="submit" name="acao" value="calcular" class="btn"
+                    style="background:#0891b2; color:#fff;">
+                🧮 Calcular tempestividade
+            </button>
+            <button type="submit" name="acao" value="salvar" class="btn btn-green">
+                💾 Criar RAG e modelo
+            </button>
+            <a href="{% url 'projudi:rag_certidoes' %}" class="btn btn-outline">Cancelar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+{% verbatim %}
+(function () {
+    const tipo = document.getElementById('tipo_certidao');
+    if (!tipo) return;
+
+    function atualizarCampos() {
+        const impugnacao = ['impugnacao_embargos_execucao', 'decurso_pagamento', 'decurso_manifestacao_adjudicacao', 'decurso_cumprimento_liminar'].includes(tipo.value);
+        document.querySelectorAll('.campo-protocolo')
+            .forEach(function (campo) {
+                campo.style.display = impugnacao ? 'block' : 'none';
+            });
+    }
+
+    tipo.addEventListener('change', atualizarCampos);
+    atualizarCampos();
+
+    const modo = document.getElementById('modo_saida');
+    const obsTemp = document.getElementById('observacao_tempestiva');
+    const obsIntemp = document.getElementById('observacao_intempestiva');
+    const modeloObservacao =
+        'Certifico para os devidos fins o decurso do prazo ' +
+        '({{ prazo_dias }} dias), conforme intimação - evento ' +
+        '{{ evento_intimacao }}, em {{ data_intimacao }} ' +
+        '(ÚLTIMO DIA - {{ ultimo_dia }}) e DECURSO DO PRAZO ' +
+        'em {{ data_decurso }}.';
+
+    function preencherObservacao() {
+        if (!modo || !obsTemp || !obsIntemp) return;
+        if (modo.value === 'certidao') return;
+        if (!obsTemp.value.trim()) obsTemp.value = modeloObservacao;
+        if (!obsIntemp.value.trim()) obsIntemp.value = modeloObservacao;
+    }
+
+    if (modo) {
+        modo.addEventListener('change', preencherObservacao);
+        preencherObservacao();
+    }
+})();
+{% endverbatim %}
+</script>
+{% endblock %}

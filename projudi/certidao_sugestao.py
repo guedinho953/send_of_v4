@@ -41,9 +41,24 @@ TIPOS_CERTIDAO = [
         'dias': 15,
     },
     {
+        'valor': 'decurso_manifestacao_adjudicacao',
+        'label': 'Decurso de Manifestação sobre Adjudicação',
+        'dias': 5,
+    },
+    {
+        'valor': 'decurso_cumprimento_liminar',
+        'label': 'Decurso de Prazo para Cumprimento de Decisão Liminar',
+        'dias': 5,
+    },
+    {
         'valor': 'impugnacao_embargos_execucao',
         'label': 'Impugnação/Embargos à Execução',
         'dias': 15,
+    },
+    {
+        'valor': 'transito_julgado',
+        'label': 'Trânsito em Julgado (geral ou por parte)',
+        'dias': 0,
     },
 ]
 
@@ -63,6 +78,54 @@ def _normalizar(texto):
     texto = unicodedata.normalize('NFKD', str(texto or ''))
     texto = ''.join(c for c in texto if not unicodedata.combining(c))
     return re.sub(r'\s+', ' ', texto).strip().upper()
+
+
+def limpar_texto_despacho(texto):
+    """Extrai o corpo útil do despacho/decisão.
+
+    Remove o cabeçalho do tribunal e o bloco de assinatura/eletrônica que
+    costumam vir no PDF, mantendo apenas o texto que interessa para a RAG.
+    """
+    texto = (
+        str(texto or '')
+        .replace('\xa0', ' ')
+        .replace('\r\n', '\n')
+        .replace('\r', '\n')
+    )
+    if not texto.strip():
+        return ''
+
+    inicio = re.search(
+        r'\b(DESPACHO|DECIS[ÃA]O|SENTEN[ÇC]A|ATO\s+ORDINAT[ÓO]RIO)\b',
+        texto,
+        re.I,
+    )
+    if inicio:
+        texto = texto[inicio.start():]
+
+    assinatura = re.search(
+        r'(?i)(?:Paulo\s+Afonso(?:-BA)?,\s*'
+        r'(?:data\s+da\s+assinatura|\d{1,2}\s+de\s+[a-zç]+\s+de\s+\d{4})'
+        r'|Documento\s+Assinado\s+Eletronicamente'
+        r'|Assinado\s+eletronicamente\s+por'
+        r'|C[óo]digo\s+de\s+valida[çc][ãa]o'
+        r'|Este\s+documento\s+foi\s+assinado)',
+        texto,
+    )
+    if assinatura:
+        texto = texto[:assinatura.start()]
+
+    linhas = []
+    for linha in texto.splitlines():
+        linha = re.sub(r'\s+', ' ', linha).strip()
+        if not linha or linha.isdigit():
+            continue
+        if re.match(r'^(P[ÁA]GINA|PAG\.?)\s*\d+', linha, re.I):
+            continue
+        linhas.append(linha)
+    texto = re.sub(r'\s+', ' ', ' '.join(linhas)).strip()
+    texto = re.sub(r'\s+([,.;:!?])', r'\1', texto)
+    return texto
 
 
 def _texto_documento(session, url):
@@ -98,6 +161,14 @@ def _tipo_por_texto(texto):
         return 'contrarrazoes_inominado'
     if 'RECURSO INOMINADO' in alvo:
         return 'inominado'
+    if 'TRANSITO' in alvo and 'JULGADO' in alvo:
+        return 'transito_julgado'
+    if 'LIMINAR' in alvo and (
+            'DECURSO' in alvo or 'CUMPRIMENTO' in alvo):
+        return 'decurso_cumprimento_liminar'
+    if 'ADJUDICACAO' in alvo and (
+            'DECURSO' in alvo or 'MANIFESTACAO' in alvo):
+        return 'decurso_manifestacao_adjudicacao'
     if 'EMBARGOS' in alvo and 'EXECUCAO' in alvo:
         return 'impugnacao_embargos_execucao'
     if 'IMPUGNACAO' in alvo and 'EXECUCAO' in alvo:
@@ -321,6 +392,11 @@ def sugerir_certidao(user, processo, documento_url, processo_url=''):
         resultado['url_form'] = (
             reverse('projudi:certidao_decurso_pagamento')
             + '?' + urlencode(params)
+        )
+    elif tipo == 'transito_julgado':
+        resultado['url_form'] = (
+            reverse('projudi:transito_julgado')
+            + '?' + urlencode({'processo': processo})
         )
     elif rag and template_certidao:
         params = {'processo': processo, 'rag_id': rag.id}

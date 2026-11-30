@@ -809,6 +809,9 @@ class OficioExpedirPorTipoView(LoginRequiredMixin, View):
             assinante = ASSINANTE_PADRAO
 
         usar_planilha = request.POST.get('planilha') == '1'
+        depol_copia = (request.POST.get('depol_copia') or 'auto').strip()
+        if depol_copia not in ('auto', 'com', 'sem'):
+            depol_copia = 'auto'
 
         script_path = os.path.join(settings.BASE_DIR, 'expedir_oficios_por_tipo.py')
         env = {**os.environ, 'DJANGO_ALLOW_ASYNC_UNSAFE': 'true'}
@@ -817,6 +820,7 @@ class OficioExpedirPorTipoView(LoginRequiredMixin, View):
             '--user-id', str(request.user.id),
             '--limite', str(limite),
             '--assinante', assinante,
+            '--depol-copia', depol_copia,
         ]
         if tipo:
             cmd += ['--tipo', tipo]

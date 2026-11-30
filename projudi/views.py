@@ -129,6 +129,16 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             {'chave': chave, 'nome': dados[0], 'cargo': dados[1]}
             for chave, dados in ASSINANTES.items()
         ]
+        from processes.models import RAGExample
+        from processes.rag_movimentacao import rag_movimentacao_simples
+        context['rags_movimentacao'] = [
+            rag for rag in (
+                RAGExample.objects.filter(active=True)
+                .select_related('process')
+                .order_by('-created_at')[:300]
+            )
+            if rag_movimentacao_simples(rag, incluir_intimacao=True)
+        ][:100]
         return context
 
 
