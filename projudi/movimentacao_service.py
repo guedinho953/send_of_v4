@@ -2346,7 +2346,6 @@ class MovimentacaoService:
                                     or p.get('has_domicilio_cnj')
                                     or p.get('recebe_intimacao_email')
                                     or p.get('receives_email_intimation')
-                                    or p.get('recebe_email')
                                     or p.get('tem_advogado')
                                     or p.get('has_lawyer')):
                                 continue
