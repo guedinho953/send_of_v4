@@ -32,11 +32,47 @@
         {% csrf_token %}
         <input type="hidden" name="template_id" value="{{ template_id }}">
 
+        {% if template_nome %}
+        <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:6px; padding:8px 10px; margin-bottom:12px; font-size:12px; color:#166534;">
+            Modelo da RAG: <strong>{{ template_nome }}</strong>
+        </div>
+        {% endif %}
+
         <div style="margin-bottom:14px;">
             <label for="processo" style="display:block; font-size:13px; font-weight:600; color:#374151; margin-bottom:4px;">Processo *</label>
             <input id="processo" name="processo" required value="{{ processo }}"
                    placeholder="0000000-00.0000.8.05.0191"
                    style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+        </div>
+
+        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+            <div>
+                <label for="data_intimacao" style="display:block; font-size:13px; font-weight:600; color:#374151; margin-bottom:4px;">Data da intimação manual (opcional)</label>
+                <input id="data_intimacao" name="data_intimacao"
+                       value="{{ data_intimacao }}" placeholder="DD/MM/AAAA"
+                       style="width:130px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+                <div style="font-size:11px; color:#6b7280; margin-top:4px; max-width:270px;">
+                    Juizado: use a data da intimação (ex.: 19/11/2026).
+                    Se vazio, o sistema usa o evento.
+                </div>
+            </div>
+            <div>
+                <label for="evento_intimacao" style="display:block; font-size:13px; font-weight:600; color:#374151; margin-bottom:4px;">Evento da intimação (opcional)</label>
+                <input id="evento_intimacao" name="evento_intimacao"
+                       value="{{ evento_intimacao }}" placeholder="ex.: 310"
+                       style="width:130px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+            </div>
+            <div>
+                <label for="meio" style="display:block; font-size:13px; font-weight:600; color:#374151; margin-bottom:4px;">Meio (opcional)</label>
+                <select id="meio" name="meio"
+                        style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+                    <option value="" {% if not meio %}selected{% endif %}>Automático</option>
+                    <option value="eletronico" {% if meio == 'eletronico' %}selected{% endif %}>Eletrônico / DJEN</option>
+                    <option value="mandado" {% if meio == 'mandado' %}selected{% endif %}>Mandado / Oficial</option>
+                    <option value="ar" {% if meio == 'ar' %}selected{% endif %}>AR / Correios</option>
+                    <option value="intimacao" {% if meio == 'intimacao' %}selected{% endif %}>Intimação (não identificado)</option>
+                </select>
+            </div>
         </div>
 
         <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
