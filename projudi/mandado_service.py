@@ -39,6 +39,111 @@ class MandadoService:
     # ------------------------------------------------------------------
     # BUSCA
     # ------------------------------------------------------------------
+    def listar_pendentes_projudi(self, pagina: int = 1) -> List[Dict]:
+        """Lê a fila real de mandados em CumprimentoCartorio.
+
+        A página não traz links ``ExpedirCumprimentoCartorio`` prontos:
+        cada linha tem um ``form[name=formCumprimentoNNN]`` com
+        ``codCumprimento``, ``codModelo`` e ``gerarar``. Este método
+        devolve os campos da linha + URLs de "Redigir sem AR" e "Redigir
+        com AR" para a tela de expedição.
+        """
+        from urllib.parse import urljoin
+
+        result = self.projudi_service._get_session_from_cookie_jar()
+        if result is None:
+            raise Exception(
+                "Sessão do Projudi não disponível. "
+                "Sincronize a sessão primeiro (Sessão > Sincronizar)."
+            )
+
+        session = result
+        pagina = max(1, int(pagina or 1))
+        resp = session.get(
+            f'{self.URL_MANDADOS}&pagina={pagina}', timeout=20)
+        if resp.status_code != 200:
+            raise Exception(
+                f'Erro ao acessar mandados: HTTP {resp.status_code}')
+        if 'sessão expirou' in resp.text.lower():
+            raise Exception(
+                'Sessão do Projudi expirada. Sincronize novamente.')
+
+        from bs4 import BeautifulSoup
+
+        soup = BeautifulSoup(resp.text, 'html.parser')
+        base = 'https://projudi.tjba.jus.br'
+        itens = []
+
+        forms = soup.find_all(
+            'form',
+            attrs={'name': lambda x: x and x.startswith('formCumprimento')},
+        )
+        for form in forms:
+            tr = form.find_parent('tr')
+            if not tr:
+                continue
+            cells = tr.find_all('td', recursive=False)
+            if len(cells) < 6:
+                continue
+
+            proc_link = cells[1].find('a', href=True)
+            processo_cnj = (
+                proc_link.get_text(' ', strip=True) if proc_link else '')
+            processo_url = (
+                urljoin(base, proc_link['href']) if proc_link else '')
+            m_proc = re.search(
+                r'numeroProcesso=(\d+)', processo_url or '')
+            processo_interno = m_proc.group(1) if m_proc else ''
+
+            destinatario = cells[2].get_text(' ', strip=True)
+            documento = cells[3].get_text(' ', strip=True)
+            tipo = cells[4].get_text(' ', strip=True)
+            entrada = cells[5].get_text(' ', strip=True)
+
+            cod_input = form.find(
+                'input', attrs={'name': 'codCumprimento'})
+            cod = (cod_input.get('value') if cod_input else '') or ''
+            cod = cod.strip() or form.get('name', '').replace(
+                'formCumprimento', '')
+
+            sel = form.find('select', attrs={'name': 'codModelo'})
+            modelo = ''
+            modelo_valor = ''
+            if sel:
+                escolhida = sel.find('option', selected=True) or sel.find(
+                    'option')
+                if escolhida:
+                    modelo = escolhida.get_text(' ', strip=True)
+                    modelo_valor = (escolhida.get('value') or '').strip()
+
+            url_sem_ar = (
+                f'{base}/projudi/acoes/ExpedirCumprimentoCartorio'
+                f'?codCumprimento={cod}&gerarar=false'
+            )
+            url_com_ar = (
+                f'{base}/projudi/acoes/ExpedirCumprimentoCartorio'
+                f'?codCumprimento={cod}&gerarar=true'
+            )
+
+            itens.append({
+                'cod_cumprimento': cod,
+                'numero_mandado': f'MAN-{cod}',
+                'processo': processo_interno,
+                'numero_processo_cnj': processo_cnj,
+                'url_processo': processo_url,
+                'url_mandado': url_sem_ar,
+                'url_sem_ar': url_sem_ar,
+                'url_com_ar': url_com_ar,
+                'parte_nome': destinatario,
+                'documento': documento,
+                'tipo': tipo,
+                'entrada': entrada,
+                'modelo': modelo,
+                'modelo_valor': modelo_valor,
+            })
+
+        return itens
+
     def buscar_mandados_pendentes(self, quantidade: int = 3) -> List[Dict]:
         """
         Busca mandados pendentes no Projudi.

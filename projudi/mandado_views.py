@@ -84,6 +84,43 @@ class MandadoListView(LoginRequiredMixin, ListView):
         return False
 
 
+class MandadoExpedicaoView(LoginRequiredMixin, TemplateView):
+    """Fila real de mandados pendentes no CumprimentoCartorio do Projudi.
+
+    Lista o que está em ``tipo=mandado&acao=expedir`` e oferece os links
+    de "Redigir sem AR"/"Redigir com AR" — mesmo ponto de partida do
+    fluxo de ofícios. A automação de preenchimento/registro pode ser
+    acoplada depois sem mudar a tela.
+    """
+    template_name = 'projudi/mandado_expedicao.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        try:
+            pagina = max(1, int(self.request.GET.get('pagina') or 1))
+        except (TypeError, ValueError):
+            pagina = 1
+
+        service = MandadoService(self.request.user)
+        mandados = []
+        erro = ''
+        try:
+            mandados = service.listar_pendentes_projudi(pagina=pagina)
+        except Exception as exc:
+            erro = str(exc)
+        finally:
+            try:
+                service.fechar()
+            except Exception:
+                pass
+
+        context['mandados'] = mandados
+        context['total'] = len(mandados)
+        context['pagina'] = pagina
+        context['erro'] = erro
+        return context
+
+
 class MandadoDetailView(LoginRequiredMixin, DetailView):
     template_name = 'projudi/mandado_detail.html'
     model = MandadoRecord
@@ -106,13 +143,11 @@ class MandadoSyncView(LoginRequiredMixin, View):
     def post(self, request):
         service = MandadoService(request.user)
         try:
-            pendentes = service.buscar_mandados_pendentes(quantidade=3)
+            pendentes = service.listar_pendentes_projudi()
             importados = 0
             for dados in pendentes:
-                dados_completos = service.extrair_mandado(dados)
-                if dados_completos:
-                    service.importar_mandado(dados_completos)
-                    importados += 1
+                service.importar_mandado(dados)
+                importados += 1
 
             msg = f"Sincronizado! {importados} mandados importados do Projudi."
             if importados == 0:

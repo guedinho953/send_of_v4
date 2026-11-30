@@ -925,6 +925,42 @@ partes de intimação — a 848 conclui só com código + descrição +
 observação. Tentar usar o grid/auto-preenchimento de intimação faz o
 Projudi exigir prazo de Autor/Testemunha/Réu e dá erro.
 
+## 7.10 Mandados — fila de expedição
+
+O menu **Mandados** abre a tela **Expedição**:
+
+`/projudi/mandados/expedicao/`
+
+Ela lê ao vivo a lista do Projudi:
+
+`CumprimentoCartorio?tipo=mandado&acao=expedir`
+
+e mostra, por mandado:
+
+- processo CNJ e número interno do Projudi;
+- destinatário;
+- documento relativo;
+- tipo do mandado;
+- data de entrada;
+- modelo selecionado no Projudi.
+
+Ações disponíveis nesta primeira versão:
+
+- **Redigir sem AR** e **Redigir com AR** — abrem o editor do Projudi já
+  no `codCumprimento` escolhido;
+- **Sincronizar para o banco** — importa/atualiza os `MandadoRecord`;
+- **Abrir processo** — link direto para o `DadosProcesso`.
+
+A leitura usa `form[name=formCumprimento*]` (o `codCumprimento` está em
+campo oculto; a página não traz link pronto de expedição). O botão
+**Rastrear & Expedir** do dashboard continua sendo o fluxo automático
+por RAG/template.
+
+> **Próxima etapa:** acoplar na mesma tela o preenchimento automático do
+> editor/FCKeditor e o Registrar, no mesmo padrão do
+> `expedir_oficios_por_tipo.py`. Nesta versão o editor abre no Projudi e
+> o registro é concluído lá.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual
