@@ -58,6 +58,63 @@ class TransitoJulgadoView(LoginRequiredMixin, View):
             messages.error(request, 'Informe o número do processo.')
             return redirect('projudi:transito_julgado')
 
+        if request.POST.get('acao') == 'intimacao_manual':
+            parte_nome = (request.POST.get('parte_nome') or '').strip()
+            data_txt = (request.POST.get('data') or '').strip()
+            evento_int = (request.POST.get('evento') or '').strip()
+            meio = (request.POST.get('meio') or 'ar').strip()
+            if not parte_nome or not data_txt:
+                messages.error(
+                    request,
+                    'Informe a parte e a data da intimação manual.')
+                return redirect('projudi:transito_julgado')
+            from base.utils import normalize_process_number
+            from accounts.models import Tenant
+            from processes.models import Process
+            from .models import TransitoIntimacaoManual
+
+            data_manual = None
+            for formato in ('%Y-%m-%d', '%d/%m/%Y'):
+                try:
+                    data_manual = datetime.strptime(
+                        data_txt, formato).date()
+                    break
+                except ValueError:
+                    continue
+            if not data_manual:
+                messages.error(
+                    request, 'Data da intimação manual inválida.')
+                return redirect('projudi:transito_julgado')
+
+            normalizado = normalize_process_number(processo).zfill(20)
+            proc = Process.objects.filter(
+                number_normalized=normalizado).first()
+            if not proc:
+                tenant = getattr(request.user, 'tenant', None)
+                if tenant is None:
+                    tenant = Tenant.objects.first()
+                proc = Process.objects.create(
+                    number=processo,
+                    number_normalized=normalizado,
+                    tenant=tenant,
+                    status='analyzing',
+                )
+            TransitoIntimacaoManual.objects.update_or_create(
+                process=proc,
+                parte_nome=parte_nome,
+                defaults={
+                    'data': data_manual,
+                    'evento': evento_int,
+                    'meio': meio if meio in ('ar', 'mandado', 'outro') else 'ar',
+                    'user': request.user,
+                    'observacao': 'Intimação informada manualmente.',
+                },
+            )
+            messages.success(
+                request,
+                f'Intimação manual registrada para {parte_nome} em '
+                f'{data_manual:%d/%m/%Y}.')
+
         if request.POST.get('acao') == 'renuncia':
             parte_nome = (request.POST.get('parte_nome') or '').strip()
             data_txt = (request.POST.get('data') or '').strip()

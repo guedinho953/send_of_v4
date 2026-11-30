@@ -133,6 +133,15 @@ class TransitoJulgadoService:
             )[0].strip()
             parte['nome'] = nome
 
+        # Intimações informadas manualmente (AR/mandado), por parte.
+        from .models import TransitoIntimacaoManual
+
+        manuais = {
+            _nome_compacto(item.parte_nome): item
+            for item in TransitoIntimacaoManual.objects.filter(
+                process__number_normalized=digitos)
+        }
+
         # Usa a leitura rica de movimentações: data_djen, categoria e
         # destinatário são essenciais para separar a sentença da intimação.
         movs_ricas = carregar_movimentacoes(self.user, localizado['url'])
@@ -184,7 +193,15 @@ class TransitoJulgadoService:
             nome = (parte.get('nome') or '').strip()
             if not nome:
                 continue
-            intima = self._intimacao_da_parte(movs, nome, sentenca)
+            manual = manuais.get(_nome_compacto(nome))
+            if manual:
+                intima = {
+                    'evento': manual.evento or 'manual',
+                    'data': manual.data,
+                    'meio': manual.meio or 'ar',
+                }
+            else:
+                intima = self._intimacao_da_parte(movs, nome, sentenca)
             status, info = self._status_parte(
                 parte, intima, recurso, recorrentes, movs, sentenca,
                 renuncias.get(_nome_compacto(nome)),
@@ -575,10 +592,15 @@ class TransitoJulgadoService:
                 f"{prazo.data_decurso:%d/%m/%Y} (art. 436 do CPC)."
             )
         else:
+            meio_txt = {
+                'ar': 'AR/Correios',
+                'mandado': 'mandado/oficial de justiça',
+            }.get(intima['meio'], intima['meio'])
             explicacao = (
-                f"Intimação pelo meio {intima['meio']}; início "
-                f"{intima['data']:%d/%m/%Y}; 10 dias úteis; último dia "
-                f"{prazo.ultimo_dia:%d/%m/%Y}; trânsito "
+                f"Intimação por {meio_txt} em "
+                f"{intima['data']:%d/%m/%Y}; início "
+                f"{(inicio or intima['data']):%d/%m/%Y}; 10 dias úteis; "
+                f"último dia {prazo.ultimo_dia:%d/%m/%Y}; trânsito "
                 f"{prazo.data_decurso:%d/%m/%Y} (art. 436 do CPC)."
             )
         info = {

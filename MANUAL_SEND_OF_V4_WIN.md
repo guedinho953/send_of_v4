@@ -837,6 +837,24 @@ caminho não aplica o localizador e falha. O padrão do executor
 Se o executor retornar falha no localizador, a tela mostra aviso
 (“Localizador não alterado”) em vez de “RAG executada com sucesso”.
 
+## 7.9 Trânsito em julgado com intimação manual (AR/mandado)
+
+Na prévia do **Trânsito em Julgado**, existe o bloco
+**“Intimação manual (AR / mandado)”**:
+
+- escolha a parte;
+- informe a data da intimação (ex.: 15/10/2026);
+- informe o evento (opcional, ex.: 144);
+- escolha o meio: AR/Correios, Mandado/Oficial ou Outro.
+
+O sistema grava essa data por parte e usa no cálculo do prazo de 10 dias
+úteis. Para AR/mandado, o **início da contagem é o primeiro dia útil
+seguinte** à intimação. A parte intimada por DJEN continua sendo
+detectada automaticamente.
+
+Se a data mudar, basta salvar novamente; o registro da mesma parte é
+atualizado.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual

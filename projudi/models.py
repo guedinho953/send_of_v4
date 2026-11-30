@@ -918,3 +918,39 @@ class TransitoRenuncia(models.Model):
 
     def __str__(self):
         return f'{self.parte_nome} — {self.data:%d/%m/%Y}'
+
+
+class TransitoIntimacaoManual(models.Model):
+    """Data de intimação informada manualmente (AR/mandado) por parte."""
+
+    MEIO_CHOICES = [
+        ('ar', 'AR / Correios'),
+        ('mandado', 'Mandado / Oficial'),
+        ('outro', 'Outro'),
+    ]
+
+    process = models.ForeignKey(
+        'processes.Process', on_delete=models.CASCADE,
+        related_name='transito_intimacoes_manuais')
+    parte_nome = models.CharField('Parte', max_length=300)
+    data = models.DateField('Data da intimação')
+    evento = models.CharField('Evento', max_length=20, blank=True)
+    meio = models.CharField(
+        'Meio', max_length=20, choices=MEIO_CHOICES, default='ar')
+    observacao = models.TextField('Observação', blank=True)
+    user = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='transito_intimacoes_manuais')
+    created_at = models.DateTimeField('Criado em', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Intimação manual do trânsito'
+        verbose_name_plural = 'Intimações manuais do trânsito'
+        ordering = ['-created_at']
+        unique_together = ('process', 'parte_nome')
+
+    def __str__(self):
+        return (
+            f'{self.parte_nome} — {self.data:%d/%m/%Y} '
+            f'({self.get_meio_display()})')
