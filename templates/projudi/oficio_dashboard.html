@@ -182,7 +182,7 @@
             <option value="">Todos os modelos</option>
             <option value="CIAP">CIAP — Central Integrada de Alternativas Penais Paulo Afonso</option>
             <option value="RPV">RPV</option>
-            <option value="DEPOL">DEPOL — Cumprimento de Diligências (MP)</option>
+            <option value="DEPOL">DEPOL — Cumprimento de Diligências</option>
             <option value="OFICIO COMUM">Ofício comum</option>
             {% for nome in tipos_oficio %}
                 {% if nome != 'Ofício CIAP' and nome != 'Ofício RPV' %}
@@ -206,10 +206,14 @@
         </select>
         <select name="depol_copia" title="Somente para o ofício DEPOL"
                 style="padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px; background:#fff; color:#374151;">
-            <option value="auto">DEPOL: detectar no despacho</option>
-            <option value="com">DEPOL: com cópia do parecer do MP</option>
-            <option value="sem">DEPOL: sem cópia, só diligências</option>
+            <option value="auto">DEPOL: automático (decidir pelo despacho)</option>
+            <option value="com">DEPOL: COM cópia integral do parecer do MP</option>
+            <option value="sem">DEPOL: SEM cópia — só a lista de diligências</option>
         </select>
+        <span style="font-size:10px; color:#6b7280; max-width:230px; line-height:1.25;">
+            “Com cópia” anexa o parecer inteiro do MP;
+            “sem cópia” lista apenas as diligências extraídas dele.
+        </span>
         <label title="Lê o último número da planilha Google, soma 1 e adiciona a linha"
                style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">
             <input type="checkbox" name="planilha" value="1" checked>
