@@ -144,6 +144,221 @@ class MandadoService:
 
         return itens
 
+    def _texto_documento(self, session, url: str) -> str:
+        """Extrai texto de um documento do Projudi (HTML ou PDF)."""
+        if not url:
+            return ''
+        if not url.startswith('http'):
+            from urllib.parse import urljoin
+            url = urljoin('https://projudi.tjba.jus.br/projudi/', url)
+        try:
+            resp = session.get(url, timeout=30)
+            if resp.status_code != 200:
+                return ''
+            ctype = (resp.headers.get('Content-Type') or '').lower()
+            if 'pdf' in ctype or url.lower().endswith('.pdf'):
+                try:
+                    import io
+                    import PyPDF2
+
+                    reader = PyPDF2.PdfReader(io.BytesIO(resp.content))
+                    return '\n'.join(
+                        (page.extract_text() or '')
+                        for page in reader.pages
+                    ).strip()
+                except Exception:
+                    return ''
+            from bs4 import BeautifulSoup
+
+            return BeautifulSoup(
+                resp.text, 'html.parser').get_text(' ', strip=True)
+        except Exception:
+            return ''
+
+    def _endereco_parte(self, parte: Dict) -> str:
+        if not parte:
+            return ''
+        if parte.get('endereco'):
+            return str(parte['endereco']).strip()
+        campos = (
+            'logradouro', 'numero', 'complemento', 'bairro',
+            'cidade', 'uf', 'cep',
+        )
+        valores = [str(parte[c]).strip() for c in campos if parte.get(c)]
+        return ', '.join(valores)
+
+    def montar_mandado_da_fila(self, item: Dict, user) -> Dict:
+        """Monta o HTML do mandado a partir do último despacho do processo.
+
+        Usa o processo da própria fila (`url_processo`), pega a última
+        movimentação de despacho/decisão/sentença e renderiza o modelo
+        ``template_type='mandado'`` com o texto da decisão, o destinatário
+        e a assinatura do servidor.
+        """
+        from datetime import date
+
+        processo_url = item.get('url_processo') or ''
+        if not processo_url:
+            raise Exception('Processo do mandado sem URL.')
+
+        result = self.projudi_service._get_session_from_cookies()
+        if not result:
+            raise Exception(
+                'Sessão do Projudi não disponível. Sincronize primeiro.')
+        session = result[0]
+
+        resp = session.get(processo_url, timeout=30)
+        if resp.status_code != 200:
+            raise Exception(
+                f'Erro ao abrir o processo: HTTP {resp.status_code}')
+        if 'sessão expirou' in resp.text.lower():
+            raise Exception('Sessão do Projudi expirada. Sincronize.')
+
+        from projudiProcessNavigator import ProcessoParser
+
+        parser = ProcessoParser(resp.text)
+        movs, _ = parser.extrair_movimentacoes()
+        if not movs:
+            raise Exception('Nenhuma movimentação encontrada no processo.')
+
+        alvos = [
+            m for m in movs
+            if any(k in (m.get('ato') or '').lower() for k in (
+                'despacho', 'decisão', 'decisao', 'sentença', 'sentenca'))
+        ]
+        candidatos = alvos or movs
+
+        def _ordem(m):
+            evento = 0
+            try:
+                evento = int(m.get('evento') or 0)
+            except (TypeError, ValueError):
+                pass
+            return (m.get('data_obj') or date.min, evento)
+
+        alvo = max(candidatos, key=_ordem)
+        texto = (alvo.get('observacao') or '').strip()
+        docs = list(alvo.get('documentos') or [])
+
+        # Se a observação não tem o teor, o primeiro documento costuma ser
+        # o próprio despacho. Ele vira o corpo principal.
+        doc_principal = None
+        if len(texto) < 50:
+            for doc in docs:
+                txt = self._texto_documento(
+                    session, doc.get('url') or '')
+                if len(txt) >= 50:
+                    texto = txt
+                    doc_principal = doc
+                    break
+        if len(texto) < 50:
+            texto = (alvo.get('ato') or '').strip()
+        if not texto:
+            raise Exception('Não foi possível obter o texto do despacho.')
+
+        # Alguns mandados são o despacho + 1 ou 2 documentos anexos ao
+        # mesmo evento (petição, decisão, planilha etc.). Copia até dois,
+        # sem repetir o documento que já virou corpo principal.
+        documentos = []
+        for doc in docs:
+            if doc is doc_principal:
+                continue
+            if len(documentos) >= 2:
+                break
+            txt = self._texto_documento(
+                session, doc.get('url') or '')
+            if len(txt) < 30:
+                continue
+            if txt in texto or texto in txt:
+                continue
+            documentos.append({
+                'titulo': (
+                    (doc.get('nome') or '').strip()
+                    or f'Documento {len(documentos) + 1}'
+                ),
+                'texto': txt,
+            })
+
+        # Destinatário: prioriza o nome que veio na fila.
+        partes = parser.extrair_partes(parser.soup) or []
+        alvo_nome = (item.get('parte_nome') or '').strip()
+        parte = None
+        if alvo_nome:
+            chave = re.sub(r'\s+', ' ', alvo_nome).upper()
+            for p in partes:
+                nome = re.sub(
+                    r'\s+', ' ', (p.get('nome') or '')).upper()
+                if chave and (chave in nome or nome in chave):
+                    parte = p
+                    break
+        if parte is None and partes:
+            parte = next(
+                (p for p in partes
+                 if (p.get('tipo') or '').upper() in (
+                     'EXECUTADO', 'REU', 'RÉU', 'PROMOVIDO')),
+                partes[-1],
+            )
+
+        nome_parte = (
+            (parte or {}).get('nome') or alvo_nome or 'Destinatário')
+        parte_ctx = {
+            'nome': nome_parte,
+            'endereco': self._endereco_parte(parte or {}),
+            'telefone': (
+                (parte or {}).get('telefone')
+                or (parte or {}).get('tel') or ''),
+            'email': (parte or {}).get('email') or '',
+            'cpf_cnpj': (
+                (parte or {}).get('cpf_cnpj')
+                or (parte or {}).get('cpf/cnpj') or ''),
+        }
+
+        from processes.models import DocumentTemplate
+
+        template = (
+            DocumentTemplate.objects.filter(
+                template_type='mandado', active=True,
+                name__icontains='cópia da decisão',
+            ).order_by('-id').first()
+            or DocumentTemplate.objects.filter(
+                template_type='mandado', active=True,
+            ).order_by('-id').first()
+        )
+        if not template:
+            raise Exception('Modelo de mandado ativo não encontrado.')
+
+        servidor_nome = ''
+        if user is not None:
+            servidor_nome = (
+                getattr(user, 'get_full_name', lambda: '')()
+                or getattr(user, 'first_name', '')
+                or getattr(user, 'email', '')
+            )
+
+        html = template.render({
+            'processo': (
+                item.get('numero_processo_cnj')
+                or item.get('processo') or ''),
+            'decisao': texto,
+            'documentos': documentos,
+            'despacho_autor': alvo.get('autor') or '',
+            'parte': parte_ctx,
+            'servidor_nome': servidor_nome,
+            'servidor_cargo': 'Servidor(a) de Secretaria',
+            'data': date.today().strftime('%d/%m/%Y'),
+        })
+
+        return {
+            'html': html,
+            'decisao': texto,
+            'documentos': documentos,
+            'evento': alvo.get('evento') or '',
+            'data_evento': alvo.get('data_texto') or '',
+            'parte': parte_ctx,
+            'template': template,
+            'item': item,
+        }
+
     def buscar_mandados_pendentes(self, quantidade: int = 3) -> List[Dict]:
         """
         Busca mandados pendentes no Projudi.

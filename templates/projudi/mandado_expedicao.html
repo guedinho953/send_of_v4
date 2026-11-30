@@ -78,6 +78,9 @@
                     <td class="muted">{{ m.modelo|default:"—" }}</td>
                     <td>
                         <div class="acoes">
+                            <a class="btn btn-sm btn-outline" href="{% url 'projudi:mandado_preview' %}?cod={{ m.cod_cumprimento }}">
+                                👁️ Prévia
+                            </a>
                             <a class="btn btn-sm btn-redigir" href="{{ m.url_sem_ar }}" target="_blank" rel="noopener">
                                 ✍️ Redigir sem AR
                             </a>

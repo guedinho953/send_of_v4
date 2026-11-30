@@ -67,6 +67,20 @@ HTML = """
     {% if decisao %}{{ decisao|safe }}{% else %}{{ despacho_observacao|safe }}{% endif %}
   </div>
 
+  {% if documentos %}
+  <div style="font-size:10pt; font-weight:bold; text-transform:uppercase; margin:20px 0 8px;">
+    Documento(s) integrante(s)
+  </div>
+  {% for d in documentos %}
+    <div style="font-size:10pt; font-weight:bold; margin:12px 0 4px;">
+      {{ d.titulo }}
+    </div>
+    <div style="font-size:10pt; line-height:1.45; text-align:justify;">
+      {{ d.texto|linebreaksbr }}
+    </div>
+  {% endfor %}
+  {% endif %}
+
   <div style="font-size:10pt; line-height:1.45; margin-top:24px; text-align:left;">
     <strong>Destinatário(a):</strong> {{ parte.nome }}<br>
     {% if parte.endereco %}{{ parte.endereco|safe }}<br>{% endif %}

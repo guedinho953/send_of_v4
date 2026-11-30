@@ -1,9 +1,9 @@
 """Testes da fila de expedição de mandados (parser do CumprimentoCartorio)."""
 
-from types import SimpleNamespace
-from unittest.mock import Mock
+from datetime import date
+from unittest.mock import Mock, patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from projudi.mandado_service import MandadoService
 
@@ -66,3 +66,112 @@ class MandadoExpedicaoParserTest(SimpleTestCase):
         self.assertIn('codCumprimento=987654', item['url_sem_ar'])
         self.assertIn('gerarar=false', item['url_sem_ar'])
         self.assertIn('gerarar=true', item['url_com_ar'])
+
+
+class FakeProcessPage:
+    status_code = 200
+    text = '<html>processo</html>'
+
+
+class FakeProcessSession:
+    def get(self, *args, **kwargs):
+        return FakeProcessPage()
+
+
+class FakeParser:
+    soup = None
+
+    def __init__(self, html):
+        pass
+
+    def extrair_movimentacoes(self):
+        return ([{
+            'evento': '126',
+            'ato': 'DECISÃO - COMPLEMENTAÇÃO DA SEGURANÇA DO JUÍZO',
+            'observacao': (
+                'Converto o feito em diligência para determinar a '
+                'intimação da parte embargante para complementar a '
+                'segurança do Juízo no valor de R$ 771,66.'),
+            'data_obj': date(2026, 11, 30),
+            'data_texto': '30/11/26',
+            'autor': 'MARTINHO FERRAZ DA NOBREGA JUNIOR',
+            'documentos': [
+                {'nome': 'Petição inicial', 'url': 'http://x/doc1'},
+                {'nome': 'Planilha de cálculos', 'url': 'http://x/doc2'},
+                {'nome': 'Documento ignorado', 'url': 'http://x/doc3'},
+            ],
+        }], [])
+
+    def extrair_partes(self, soup):
+        return [{
+            'nome': 'FULANO DE TAL',
+            'tipo': 'EXECUTADO',
+            'logradouro': 'Rua das Flores',
+            'numero': '100',
+            'bairro': 'Centro',
+            'cidade': 'Paulo Afonso',
+            'uf': 'BA',
+            'cep': '48600-000',
+            'email': 'fulano@example.com',
+            'tel': '(75) 99999-9999',
+        }]
+
+
+class MandadoPreviewServiceTest(TestCase):
+    def setUp(self):
+        from processes.models import DocumentTemplate
+
+        self.template = DocumentTemplate.objects.create(
+            name='Mandado — cópia da decisão (teste)',
+            template_type='mandado',
+            html_template=(
+                '<div>{{ processo }}|{{ decisao }}|{{ despacho_autor }}'
+                '|{{ parte.nome }}|{{ parte.endereco }}'
+                '|{{ servidor_nome }}'
+                '{% for d in documentos %}|{{ d.titulo }}:{{ d.texto }}'
+                '{% endfor %}</div>'
+            ),
+            active=True,
+        )
+
+    def test_monta_mandado_com_ultimo_despacho_e_endereco(self):
+        from processes.models import DocumentTemplate
+
+        service = MandadoService(Mock())
+        service.projudi_service = Mock()
+        service.projudi_service._get_session_from_cookies.return_value = (
+            FakeProcessSession(), {})
+
+        def fake_texto(session, url):
+            if url.endswith('doc1'):
+                return 'DOCUMENTO UM — petição inicial.'
+            if url.endswith('doc2'):
+                return 'DOCUMENTO DOIS — planilha de cálculos.'
+            return 'DOCUMENTO QUE NÃO DEVE ENTRAR.'
+
+        service._texto_documento = fake_texto
+
+        user = Mock()
+        user.get_full_name.return_value = 'IVAN GUEDES'
+        item = {
+            'url_processo': (
+                'https://projudi.tjba.jus.br/projudi/listagens/'
+                'DadosProcesso?numeroProcesso=41020260000001'),
+            'numero_processo_cnj': '0000001-11.2026.8.05.0191',
+            'parte_nome': 'FULANO DE TAL',
+        }
+
+        with patch(
+                'projudiProcessNavigator.ProcessoParser', FakeParser):
+            dados = service.montar_mandado_da_fila(item, user)
+
+        self.assertIn('0000001-11.2026.8.05.0191', dados['html'])
+        self.assertIn('R$ 771,66', dados['html'])
+        self.assertIn('MARTINHO FERRAZ', dados['html'])
+        self.assertIn('FULANO DE TAL', dados['html'])
+        self.assertIn('Rua das Flores', dados['html'])
+        self.assertIn('IVAN GUEDES', dados['html'])
+        self.assertIn('DOCUMENTO UM', dados['html'])
+        self.assertIn('DOCUMENTO DOIS', dados['html'])
+        self.assertNotIn('DOCUMENTO QUE NÃO DEVE ENTRAR', dados['html'])
+        self.assertEqual(len(dados['documentos']), 2)

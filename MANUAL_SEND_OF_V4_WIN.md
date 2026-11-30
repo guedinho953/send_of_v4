@@ -946,10 +946,18 @@ e mostra, por mandado:
 
 Ações disponíveis nesta primeira versão:
 
+- **Prévia** — monta o mandado com o **último despacho/decisão/sentença
+  do processo** (busca no `DadosProcesso`, baixa o documento se a
+  observação for curta) + **até 2 documentos anexos ao mesmo evento**
+  (petição, planilha etc.) + endereço do destinatário + assinatura do
+  servidor logado, usando o modelo #13;
 - **Redigir sem AR** e **Redigir com AR** — abrem o editor do Projudi já
   no `codCumprimento` escolhido;
 - **Sincronizar para o banco** — importa/atualiza os `MandadoRecord`;
 - **Abrir processo** — link direto para o `DadosProcesso`.
+
+A prévia não cola o HTML automaticamente no editor nesta versão; ela
+serve para conferir o texto antes de abrir o Projudi.
 
 A leitura usa `form[name=formCumprimento*]` (o `codCumprimento` está em
 campo oculto; a página não traz link pronto de expedição). O botão
@@ -964,6 +972,8 @@ por RAG/template.
 - linha **“De ordem do Exmo. Sr. Dr. {{ despacho_autor }}”**;
 - corpo com **cópia da decisão** (`{{ decisao }}` ou
   `{{ despacho_observacao }}`);
+- quando o evento tiver anexos, **até 2 documentos** são copiados depois
+  da decisão (`{{ documentos }}` — título + texto);
 - endereço do destinatário embaixo (`{{ parte.nome }}`,
   `{{ parte.endereco }}`, telefone/e-mail);
 - assinatura do servidor (`{{ servidor_nome }}` / `{{ servidor_cargo }}`).
