@@ -498,6 +498,14 @@ ADV ou domicílio CNJ. Se alguma parte do polo não tiver canal eletrônico,
 não executa. Exceções podem gravar `"exigir_todos_eletronicos": false`
 no passo.
 
+**Exemplo — custas do desarquivamento:** no despacho “INTIMEM-SE AS
+PARTES PARA CIÊNCIA DO DESPACHO REF. A CUSTAS DO DESARQUIVAMENTO”, o
+passo usa `"polo": "todos"` e `"exigir_todos_eletronicos": true`: intima
+autor e réu (inclusive o réu que pediu o desarquivamento) somente se
+**todos** tiverem canal eletrônico. Se algum não tiver, não executa e a
+intimação é feita manualmente. Não usar fallback AR/mandado nesse caso.
+Script: `criar_rag_custas_desarquivamento_partes.py`.
+
 **ADV e e-mail habilitado contam como eletrônico:** parte com advogado
 constituído (`tem_advogado`/`has_lawyer`) ou com **e-mail habilitado para
 receber intimações** (`recebe_intimacao_email`/`receives_email_intimation`

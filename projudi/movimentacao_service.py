@@ -2577,7 +2577,7 @@ class MovimentacaoService:
                 self._motivo_intimacao = (
                     'Polo com parte(s) sem intimação eletrônica: '
                     + ', '.join(faltantes[:5])
-                    + ' (regra todos ou nada).')
+                    + ' (regra todos ou nada — fazer manualmente).')
                 print('   ⏸️ ' + self._motivo_intimacao
                       + ' — não executando.')
                 return False
