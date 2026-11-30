@@ -150,6 +150,13 @@
                               style="font-size:11px; color:{% if m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}#166534{% elif m.sugestao_cache.rag_encontrada %}#4f46e5{% elif m.sugestao_cache.alternativas %}#92400e{% else %}#6b7280{% endif %};">{% if m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}✅ Sim{% elif m.sugestao_cache.rag_encontrada %}📄 Certidão{% elif m.sugestao_cache.alternativas %}⚠️ Manual{% else %}—{% endif %}</span>
                     </td>
                     <td>
+                        {% if m.sugestao_cache.tipo_certidao == 'decurso_pagamento' and m.sugestao_cache.rag_encontrada %}
+                        <a class="btn btn-sm"
+                           style="background:#0891b2; color:#fff; margin-bottom:4px; display:inline-block;"
+                           href="{% url 'projudi:certidao_decurso_pagamento' %}?processo={{ m.processo }}">
+                            📄 Gerar decurso de pagamento
+                        </a>
+                        {% endif %}
                         <a class="btn btn-sm link-form-completo"
                            id="link-form-{{ forloop.counter }}"
                            style="display:none;"
@@ -203,6 +210,7 @@
                               onsubmit="return confirm('Executar esta RAG de movimentação simples no Projudi?');">
                             {% csrf_token %}
                             <select name="rag_id" class="rag-id-mov" required
+                                    data-rag-inicial="{% if m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}{{ m.sugestao_cache.rag_id }}{% endif %}"
                                     onfocus="popularRagSelect(this)"
                                     onchange="this.dataset.manual = '1'"
                                     style="max-width:190px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;">
