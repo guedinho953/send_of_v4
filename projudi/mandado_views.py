@@ -570,6 +570,11 @@ class CartaAdjudicacaoExpedirView(LoginRequiredMixin, View):
         if tipo not in ('cartaAdju', 'mandado'):
             tipo = 'cartaAdju'
         simular = request.POST.get('simular') == '1'
+        template_nome = (
+            'Mandado de Entrega'
+            if tipo == 'mandado'
+            else 'Carta de Adjudicação'
+        )
 
         try:
             resultado = CartaAdjudicacaoService(
@@ -579,6 +584,7 @@ class CartaAdjudicacaoExpedirView(LoginRequiredMixin, View):
                         int(documento_id)
                         if documento_id.isdigit() else None),
                     tipo=tipo,
+                    template_nome=template_nome,
                     processo_numero=processo,
                     simular=simular,
                 )
@@ -592,11 +598,11 @@ class CartaAdjudicacaoExpedirView(LoginRequiredMixin, View):
             else:
                 messages.success(
                     request,
-                    '✅ Carta expedida e registrada no Projudi.'
+                    '✅ Documento expedido e registrado no Projudi.'
                 )
         except Exception as exc:
             messages.error(
-                request, f'Falha ao expedir a carta: {str(exc)[:300]}')
+                request, f'Falha ao expedir: {str(exc)[:300]}')
 
         url = reverse('projudi:carta_adjudicacao_nova')
         if processo:

@@ -65,6 +65,29 @@
         <strong>nº {{ mandado_salvo_numero }}</strong>
         (id {{ mandado_salvo_id }}).
     </div>
+
+    <div class="ca-card" style="margin-bottom:16px; border-left:4px solid #0f766e;">
+        <h3>Expedir mandado no Projudi</h3>
+        <form method="post"
+              action="{% url 'projudi:carta_adjudicacao_expedir' %}"
+              onsubmit="return confirm('Abrir o mandado no editor do Projudi?');">
+            {% csrf_token %}
+            <input type="hidden" name="documento_id" value="{{ mandado_salvo_id }}">
+            <input type="hidden" name="processo" value="{{ processo_numero }}">
+            <input type="hidden" name="tipo" value="mandado">
+            <label style="display:flex; gap:6px; align-items:center; font-size:13px; margin-bottom:10px;">
+                <input type="checkbox" name="simular" value="1" checked>
+                🧪 Simular: abrir o editor e colar o HTML, mas não clicar em
+                Submeter/Registrar
+            </label>
+            <button type="submit" class="btn" style="background:#0f766e; color:#fff;">
+                📤 Expedir mandado no Projudi
+            </button>
+            <span class="ca-muted" style="margin-left:8px;">
+                A fila usada é CumprimentoCartorio?tipo=mandado&acao=expedir.
+            </span>
+        </form>
+    </div>
 {% endif %}
 
 {% if erro_salvar %}
