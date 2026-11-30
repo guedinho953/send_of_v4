@@ -492,6 +492,15 @@ Com **`exigir_todos_eletronicos: true`**, a regra é “todos ou nada”: se
 um autor recebe eletronicamente e outro não, **não executa nenhum**. Se
 a chave for `false`, ele intima somente os que recebem eletronicamente.
 
+**ADV e e-mail cadastrado contam como eletrônico:** parte com advogado
+constituído (`tem_advogado`/`has_lawyer`) ou com e-mail cadastrado para
+recebimento (`recebe_intimacao_email`/`receives_email_intimation`)
+recebe pelo DJEN/meio eletrônico, mesmo que não tenha domicílio CNJ
+próprio. O sistema considera qualquer um destes como canal eletrônico:
+
+`domicilio_cnj`, `has_domicilio_cnj`, `recebe_intimacao_email`,
+`receives_email_intimation`, `tem_advogado` ou `has_lawyer`.
+
 **Configurar em outro PC (RAG #37 ou pelo processo):**
 
 ```powershell

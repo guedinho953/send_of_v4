@@ -2164,6 +2164,7 @@ class MovimentacaoService:
         """
         from playwright.sync_api import sync_playwright
 
+        self._motivo_intimacao = ''
         result = self.projudi_service._get_session_from_cookies()
         if not result:
             print('   ❌ Sessão do Projudi não disponível.')
@@ -2336,8 +2337,18 @@ class MovimentacaoService:
                                 partes_todas_autoras.append(nome)
                             elif reu:
                                 partes_todas_res.append(nome)
-                            if not (p.get('domicilio_cnj')
-                                    or p.get('recebe_intimacao_email')):
+                            # Advogado constituído também recebe pelo
+                            # DJEN/meio eletrônico (o parser expõe
+                            # tem_advogado). Não exigir apenas o
+                            # domicílio CNJ da própria parte.
+                            if not (
+                                    p.get('domicilio_cnj')
+                                    or p.get('has_domicilio_cnj')
+                                    or p.get('recebe_intimacao_email')
+                                    or p.get('receives_email_intimation')
+                                    or p.get('recebe_email')
+                                    or p.get('tem_advogado')
+                                    or p.get('has_lawyer')):
                                 continue
                             if autor:
                                 partes_eletronicas_autoras.append(nome)
@@ -2526,9 +2537,12 @@ class MovimentacaoService:
             eletronicos = set(n for n in eletronicos if n)
             faltantes = [n for n in todos if n not in eletronicos]
             if faltantes:
-                print('   ⏸️ Polo com parte(s) sem intimação eletrônica '
-                      f'({", ".join(faltantes[:3])}) — não executando '
-                      '(regra todos ou nada).')
+                self._motivo_intimacao = (
+                    'Polo com parte(s) sem intimação eletrônica: '
+                    + ', '.join(faltantes[:5])
+                    + ' (regra todos ou nada).')
+                print('   ⏸️ ' + self._motivo_intimacao
+                      + ' — não executando.')
                 return False
 
         # Polo escolhido sem nenhuma parte eletrônica: NÃO executar.
