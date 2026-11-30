@@ -70,6 +70,11 @@ urlpatterns = [
         mandado_views.CartaAdjudicacaoNovaView.as_view(),
         name='carta_adjudicacao_nova',
     ),
+    path(
+        'mandados/cartas-adjudicacao/expedir/',
+        mandado_views.CartaAdjudicacaoExpedirView.as_view(),
+        name='carta_adjudicacao_expedir',
+    ),
     path('mandados/expedicao/preview/', mandado_views.MandadoPreviewView.as_view(), name='mandado_preview'),
     path('mandados/lista/', mandado_views.MandadoListView.as_view(), name='mandado_list'),
     path('mandados/sync/', mandado_views.MandadoSyncView.as_view(), name='mandado_sync'),

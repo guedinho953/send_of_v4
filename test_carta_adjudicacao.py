@@ -7,6 +7,7 @@ from projudi.carta_adjudicacao_service import (
     _limpar_nome,
     bens_para_texto,
     parse_bens,
+    parse_total,
 )
 
 
@@ -32,6 +33,21 @@ class CartaAdjudicacaoBensTest(SimpleTestCase):
         self.assertEqual(len(itens), 1)
         self.assertEqual(itens[0]['quantidade'], 2)
         self.assertEqual(itens[0]['valor'], 2800.0)
+
+    def test_parse_bens_multilinha_e_total_do_documento(self):
+        texto = (
+            '02 Ar Condicionado Split Gree 12000,\n'
+            '220w, pouco usado\n'
+            'R$ 2.800,00\n'
+            '01 Mesa Diretor office\n'
+            'R$ 1.000,00\n'
+            'Valor total da AVALIAÇÃO do(s) bem(ns): R$ 4.550,00\n'
+        )
+        itens = parse_bens(texto)
+        self.assertEqual(len(itens), 2)
+        self.assertEqual(itens[0]['descricao'],
+                         'Ar Condicionado Split Gree 12000, 220w, pouco usado')
+        self.assertEqual(parse_total(texto), 4550.0)
 
     def test_bens_para_texto_roundtrip(self):
         itens = parse_bens(BENS)
@@ -67,3 +83,26 @@ class CartaAdjudicacaoBensTest(SimpleTestCase):
         self.assertIn('Ar Condicionado Split', html)
         self.assertIn('R$ 4.550,00', html)
         self.assertIn('JOSE LEONICIO', html)
+
+    def test_mandado_entrega_reutiliza_bens_da_carta(self):
+        bens = parse_bens(BENS)
+        html = render_to_string(
+            'projudi/mandado_entrega_documento.html',
+            {
+                'processo': '0001870-06.2025.8.05.0191',
+                'exequente': 'JOSE LEONICIO RODRIGUES LIMA',
+                'executado': 'UNIVERSO ASSOCIACAO',
+                'bens': bens,
+                'valor_total': '4.550,00',
+                'valor_extenso': 'Quatro mil, quinhentos e cinquenta reais',
+                'cidade': 'Paulo Afonso',
+                'data': '30/11/2026',
+                'juiz': 'MARTINHO FERRAZ DA NÓBREGA JUNIOR',
+                'destinatario': 'UNIVERSO ASSOCIACAO',
+                'endereco': 'Avenida Augusto Maynard, 475, Aracaju/SE',
+            },
+        )
+        self.assertIn('MANDADO DE ENTREGA', html)
+        self.assertIn('Ar Condicionado Split', html)
+        self.assertIn('R$ 4.550,00', html)
+        self.assertIn('UNIVERSO ASSOCIACAO', html)

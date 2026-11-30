@@ -194,6 +194,8 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             'destinatario': '',
             'endereco': '',
             'bens_texto': '',
+            'bens_auto': False,
+            'total_documento': '',
             'valor_total': '',
             'valor_extenso': '',
             'cidade': 'Paulo Afonso',
@@ -202,6 +204,9 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             'evento': None,
             'erro_evento': '',
             'carta_html': '',
+            'mandado_entrega_html': '',
+            'mandado_salvo_id': None,
+            'mandado_salvo_numero': '',
         }
 
     def get(self, request):
@@ -236,6 +241,9 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
                     'destinatario': proc.get('destinatario') or '',
                     'endereco': proc.get('endereco') or '',
                     'bens_texto': dados.get('bens_texto') or '',
+                    'bens_auto': bool(dados.get('bens_auto')),
+                    'total_documento': (
+                        dados.get('total_documento') or ''),
                     'valor_total': dados.get('valor_total') or '',
                     'evento': dados.get('evento'),
                     'erro_evento': dados.get('erro_evento') or '',
@@ -302,13 +310,19 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
 
         from processes.models import DocumentTemplate
 
-        template = DocumentTemplate.objects.filter(
+        template_carta = DocumentTemplate.objects.filter(
             template_type='mandado',
             active=True,
             name__icontains='Carta de Adjudicação',
         ).order_by('-id').first()
-        if template:
-            ctx['carta_html'] = template.render(contexto_doc)
+        template_entrega = DocumentTemplate.objects.filter(
+            template_type='mandado',
+            active=True,
+            name__icontains='Mandado de Entrega',
+        ).order_by('-id').first()
+
+        if template_carta:
+            ctx['carta_html'] = template_carta.render(contexto_doc)
         else:
             ctx['carta_html'] = render_to_string(
                 'projudi/carta_adjudicacao_documento.html',
@@ -316,7 +330,19 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
                 request=request,
             )
 
-        if acao == 'salvar':
+        gerar_entrega = acao in ('mandado_entrega', 'salvar_mandado')
+        if gerar_entrega:
+            if template_entrega:
+                ctx['mandado_entrega_html'] = template_entrega.render(
+                    contexto_doc)
+            else:
+                ctx['mandado_entrega_html'] = render_to_string(
+                    'projudi/mandado_entrega_documento.html',
+                    contexto_doc,
+                    request=request,
+                )
+
+        if acao in ('salvar', 'salvar_mandado'):
             try:
                 from datetime import date
 
@@ -338,27 +364,68 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
                 if not proc.number_normalized:
                     proc.number_normalized = normalize_process_number(numero)
                     proc.save(update_fields=['number_normalized'])
-                if template:
+
+                template_salvar = (
+                    template_entrega
+                    if acao == 'salvar_mandado'
+                    else template_carta
+                )
+                html_salvar = (
+                    ctx['mandado_entrega_html']
+                    if acao == 'salvar_mandado'
+                    else ctx['carta_html']
+                )
+                if template_salvar:
                     ano = date.today().year
-                    seq = GeneratedDocument.proximo_numero(template, ano)
+                    seq = GeneratedDocument.proximo_numero(
+                        template_salvar, ano)
                     doc = GeneratedDocument.objects.create(
                         tenant=tenant,
                         process=proc,
-                        template=template,
+                        template=template_salvar,
                         sequential_number=seq,
                         year=ano,
                         recipient_name=ctx['destinatario'],
                         recipient_email='',
-                        html_content=ctx['carta_html'],
+                        html_content=html_salvar,
                         exported_to_projudi=False,
                     )
-                    ctx['documento_salvo_id'] = doc.id
-                    ctx['documento_salvo_numero'] = (
-                        f'{seq:03d}/{ano}')
+                    if acao == 'salvar_mandado':
+                        ctx['mandado_salvo_id'] = doc.id
+                        ctx['mandado_salvo_numero'] = f'{seq:03d}/{ano}'
+                    else:
+                        ctx['documento_salvo_id'] = doc.id
+                        ctx['documento_salvo_numero'] = f'{seq:03d}/{ano}'
             except Exception as exc:
                 ctx['erro_salvar'] = str(exc)
 
         return render(request, self.template_name, ctx)
+
+
+class CartaAdjudicacaoExpedirView(LoginRequiredMixin, View):
+    """POST — Redigir sem AR + colar HTML + Submeter/Registrar no Projudi."""
+
+    def post(self, request):
+        from django.shortcuts import redirect
+
+        from .carta_adjudicacao_service import CartaAdjudicacaoService
+
+        cod = (request.POST.get('cod') or '').strip()
+        documento_id = request.POST.get('documento_id') or None
+        service = CartaAdjudicacaoService(request.user)
+        try:
+            resultado = service.expedir(
+                cod, documento_id=documento_id)
+            messages.success(
+                request,
+                'Carta expedida no Projudi'
+                f'{" — documento #" + str(resultado.get("documento_id")) if resultado.get("documento_id") else ""}.'
+            )
+        except Exception as exc:
+            messages.error(
+                request, f'Falha ao expedir a carta: {str(exc)[:300]}')
+
+        return redirect('projudi:mandado_cartas_adjudicacao')
 
 
 class MandadoDetailView(LoginRequiredMixin, DetailView):

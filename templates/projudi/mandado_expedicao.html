@@ -102,6 +102,16 @@
                                    href="{% url 'projudi:carta_adjudicacao_nova' %}?processo={{ m.numero_processo_cnj }}">
                                     📜 Nova carta
                                 </a>
+                                <form method="post"
+                                      action="{% url 'projudi:carta_adjudicacao_expedir' %}"
+                                      style="display:inline;"
+                                      onsubmit="return confirm('Expedir a última carta salva para este processo? O Projudi vai colar o HTML e clicar em Submeter/Registrar.');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="cod" value="{{ m.cod_cumprimento }}">
+                                    <button type="submit" class="btn btn-sm" style="background:#059669;">
+                                        📤 Expedir
+                                    </button>
+                                </form>
                             {% endif %}
                             <a class="btn btn-sm btn-outline" href="{% url 'projudi:mandado_preview' %}?cod={{ m.cod_cumprimento }}&tipo={{ tipo }}">
                                 👁️ Prévia

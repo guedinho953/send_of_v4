@@ -14,7 +14,7 @@
 
     <hr style="border:0.5px solid #000; margin:8px 0 14px;">
 
-    <div style="font-size:11pt; margin:4px 0;"><strong>PROCESSO:</strong> {{ processo }}</div>
+    <div style="font-size:11pt; margin:4px 0;"><strong>PROCESSO Nº:</strong> {{ processo }}</div>
     <div style="font-size:11pt; margin:4px 0;"><strong>EXEQÜENTE:</strong> {{ exequente }}</div>
     <div style="font-size:11pt; margin:4px 0;"><strong>EXECUTADO:</strong> {{ executado }}</div>
 
@@ -23,24 +23,25 @@
     </div>
 
     <p style="text-align:justify; text-indent:40px;">
-        CARTA DE ADJUDICAÇÃO PASSADA a pedido de <strong>{{ exequente }}</strong>,
-        extraída do processo <strong>{{ processo }}</strong>, para título de
-        conservação dos seus direitos na forma adiante declarada.
+        CARTA DE ADJUDICAÇÃO passada a pedido do(a) exequente
+        <strong>{{ exequente }}</strong>, extraída dos autos do processo
+        nº <strong>{{ processo }}</strong>, para que surta os efeitos legais
+        e sirva de título de propriedade dos bens abaixo adjudicados.
     </p>
 
     <p style="text-align:justify; text-indent:40px;">
-        O(a) Dr(a). Juiz(a) de Direito deste 2ª Vara do Sistema dos Juizados -
-        PAULO AFONSO da Comarca da Capital, na forma da lei etc.
+        O EXMO. SR. DR. <strong>{{ juiz }}</strong>, JUIZ DE DIREITO DA
+        2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO
+        AFONSO, ESTADO DA BAHIA, NA FORMA DA LEI, ETC.
     </p>
 
     <p style="text-align:justify; text-indent:40px;">
-        Faz saber a quem conhecimento e cumprimento desta couber, que perante
-        este Juízo e Cartório mandei dar e passar a presente
-        <strong>CARTA DE ADJUDICAÇÃO</strong> em favor de
-        <strong>{{ exequente }}</strong>, a fim de produzir os jurídicos devidos
-        efeitos onde necessário se fizer, referente à penhora efetuada no
-        processo de execução promovida contra <strong>{{ executado }}</strong>
-        do(s) seguinte(s) bem(ns):
+        FAZ SABER aos que a presente virem ou dela tiverem conhecimento que,
+        em cumprimento à decisão proferida nos autos do processo em epígrafe,
+        foi adjudicado ao(à) exequente <strong>{{ exequente }}</strong> o(s)
+        bem(ns) a seguir descrito(s), penhorado(s) e avaliado(s) nos autos da
+        execução movida em face de <strong>{{ executado }}</strong>, conforme
+        auto de penhora e avaliação:
     </p>
 
     <div style="margin:16px 0 16px 40px; text-align:justify;">
@@ -55,23 +56,23 @@
 
     <p style="text-align:justify; text-indent:40px;">
         Avaliado(s) no valor total de <strong>R$ {{ valor_total }}</strong>
-        ({{ valor_extenso }}); o(s) qual(is) foi(ram) licitado(s) e
-        adjudicado(s) à parte exeqüente, e mando a mesma autenticada pela
-        Secretaria ou a quem as vezes fizer assinada por mim Juiz de Direito,
-        no seu encerramento.
+        ({{ valor_extenso }}), o(s) qual(is) foi(ram) adjudicado(s) ao(à)
+        exequente, servindo a presente carta como título de propriedade e
+        para que produza os efeitos legais onde necessário se fizer.
     </p>
 
-    <div style="margin-top:32px; text-align:right;">
-        {{ cidade }}, {{ data }}.
-    </div>
+    <p style="text-align:justify; text-indent:40px;">
+        Dado e passado nesta cidade de {{ cidade }}, aos {{ data }}.
+    </p>
 
-    <div style="margin-top:36px; text-align:center;">
+    <div style="margin-top:34px; text-align:center;">
         <strong>{{ juiz }}</strong><br>
         JUIZ DE DIREITO<br>
-        <span style="font-size:9pt;">Documento assinado eletronicamente.</span>
+        <span style="font-size:9pt;">Documento assinado eletronicamente, conforme
+        os arts. 1º e 2º da Lei nº 11.419/2006.</span>
     </div>
 
-    <div style="margin-top:36px; font-size:10pt; line-height:1.45;">
+    <div style="margin-top:34px; font-size:10pt; line-height:1.45;">
         <strong>DESTINATÁRIO:</strong><br>
         {{ destinatario|default:executado }}<br>
         {% if endereco %}{{ endereco|linebreaksbr }}{% endif %}

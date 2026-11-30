@@ -985,9 +985,31 @@ O fluxo segue o mesmo padrão dos ofícios:
 O modelo #14 fica no `DocumentTemplate` (editável no admin), como os
 modelos de ofício. Script: `criar_modelo_carta_adjudicacao.py`.
 
-> **Próxima etapa:** usar esse `GeneratedDocument` para colar o HTML no
-> editor do Projudi e registrar, no mesmo padrão do
-> `expedir_oficios_por_tipo.py`.
+### Mandado de entrega dos bens adjudicados
+
+Depois de gerar a carta, use **“Gerar mandado de entrega”** na mesma
+tela. Ele reaproveita **os mesmos bens e o mesmo valor total da carta**,
+sem redigitar, e monta o **Mandado de Entrega** (modelo #15) com:
+
+- cabeçalho e logo;
+- processo, exequente e executado;
+- “De ordem do Exmo. Sr. Dr. …”;
+- bens adjudicados e valor total;
+- endereço do executado;
+- assinatura do juiz.
+
+**“Salvar mandado de entrega”** cria outro `GeneratedDocument` vinculado
+ao processo. Na fila de mandados, o botão **📤 Expedir** executa o mesmo
+procedimento dos ofícios: abre “Redigir sem AR”, cola o HTML no
+FCKeditor, clica em **Submeter** e **Registrar**.
+
+Script do modelo: `criar_modelo_mandado_entrega.py`.
+
+> **Extração automática:** para PDF com camada de texto, o sistema lê os
+> bens e o valor total automaticamente ao informar processo/evento/página.
+> Em página digitalizada ou manuscrita (como o evento 72, p. 28 do
+> `0001870-06.2025.8.05.0191`), a imagem é exibida para conferência e a
+> transcrição é confirmada manualmente.
 
 A leitura usa `form[name=formCumprimento*]` (o `codCumprimento` está em
 campo oculto; a página não traz link pronto de expedição). O botão

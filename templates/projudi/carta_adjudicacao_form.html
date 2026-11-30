@@ -31,8 +31,16 @@
 
 {% if documento_salvo_id %}
     <div class="alert alert-success">
-        Documento salvo no banco: <strong>nº {{ documento_salvo_numero }}</strong>
+        Carta salva no banco: <strong>nº {{ documento_salvo_numero }}</strong>
         (id {{ documento_salvo_id }}).
+    </div>
+{% endif %}
+
+{% if mandado_salvo_id %}
+    <div class="alert alert-success">
+        Mandado de entrega salvo no banco:
+        <strong>nº {{ mandado_salvo_numero }}</strong>
+        (id {{ mandado_salvo_id }}).
     </div>
 {% endif %}
 
@@ -113,6 +121,11 @@
             </div>
             <div class="ca-muted" style="margin:-4px 0 10px;">
                 Formato: <code>quantidade; descrição; valor</code>. O total é calculado automaticamente.
+                {% if bens_auto %}
+                    <br><strong style="color:#059669;">✅ Bens e total extraídos automaticamente do evento.</strong>
+                {% elif total_documento %}
+                    <br><strong style="color:#059669;">✅ Total do documento: R$ {{ total_documento }}.</strong>
+                {% endif %}
             </div>
 
             <div class="ca-row">
@@ -140,7 +153,13 @@
                     📄 Gerar carta
                 </button>
                 <button type="submit" name="acao" value="salvar" class="btn" style="background:#7c3aed;">
-                    💾 Salvar documento
+                    💾 Salvar carta
+                </button>
+                <button type="submit" name="acao" value="mandado_entrega" class="btn" style="background:#0f766e;">
+                    📦 Gerar mandado de entrega
+                </button>
+                <button type="submit" name="acao" value="salvar_mandado" class="btn" style="background:#115e59;">
+                    💾 Salvar mandado de entrega
                 </button>
             </div>
         </form>
@@ -182,6 +201,19 @@
     </div>
     <div class="ca-preview">
         {{ carta_html|safe }}
+    </div>
+{% endif %}
+
+{% if mandado_entrega_html %}
+    <h2 class="section-title" style="margin-top:24px;">Prévia do mandado de entrega</h2>
+    <div class="ca-muted" style="margin-bottom:8px;">
+        Usa os mesmos bens da carta de adjudicação.
+    </div>
+    <div class="ca-actions">
+        <button type="button" class="btn" onclick="window.print()">🖨️ Imprimir</button>
+    </div>
+    <div class="ca-preview">
+        {{ mandado_entrega_html|safe }}
     </div>
 {% endif %}
 

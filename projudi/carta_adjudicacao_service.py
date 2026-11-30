@@ -65,49 +65,92 @@ def _endereco_parte(parte):
     return re.sub(r'^\s*ENDERE[ÇC]O\s+', '', endereco, flags=re.I).strip()
 
 
+def _item(qtd, descricao, valor_txt):
+    valor = _valor_float(valor_txt)
+    descricao = re.sub(r'\s+', ' ', descricao or '').strip(' -;')
+    if not descricao or valor <= 0:
+        return None
+    try:
+        quantidade = int(re.sub(r'\D', '', str(qtd)) or 1)
+    except ValueError:
+        quantidade = 1
+    return {
+        'quantidade': quantidade,
+        'descricao': descricao,
+        'valor': valor,
+        'valor_fmt': _fmt_valor(valor),
+    }
+
+
 def parse_bens(texto):
     """Converte a lista de bens em itens.
 
     Aceita o formato manual (um por linha):
         02; Ar Condicionado Split Gree 12000, 220w; 2.800,00
-    e também tenta reconhecer linhas de PDF:
+    e também tenta reconhecer o texto de PDFs digitais:
         02 Ar Condicionado ... R$ 2.800,00
+    inclusive com a descrição quebrada em várias linhas.
     """
     itens = []
+    buffer = None
+
     for linha in str(texto or '').splitlines():
-        linha = linha.strip()
+        linha = re.sub(r'\s+', ' ', linha).strip()
         if not linha:
             continue
+        low = linha.lower()
+        if 'valor total' in low or 'total da avalia' in low:
+            buffer = None
+            continue
 
+        # Formato manual com ponto e vírgula.
         partes = [p.strip() for p in re.split(r'\s*;\s*', linha)]
         if len(partes) >= 3:
-            qtd = partes[0]
-            valor_txt = partes[-1]
-            descricao = '; '.join(partes[1:-1])
-        else:
-            m = re.match(
-                r'^(\d{1,3})\s*[xX]?\s+(.+?)\s+R?\$?\s*'
-                r'([\d.]+,\d{2})\s*$',
-                linha,
-            )
-            if not m:
-                continue
-            qtd, descricao, valor_txt = m.groups()
-
-        valor = _valor_float(valor_txt)
-        if not descricao.strip() or valor <= 0:
+            item = _item(partes[0], '; '.join(partes[1:-1]), partes[-1])
+            if item:
+                itens.append(item)
+            buffer = None
             continue
-        try:
-            quantidade = int(re.sub(r'\D', '', qtd) or 1)
-        except ValueError:
-            quantidade = 1
-        itens.append({
-            'quantidade': quantidade,
-            'descricao': descricao.strip(),
-            'valor': valor,
-            'valor_fmt': _fmt_valor(valor),
-        })
+
+        # Linha que começa com quantidade.
+        m_qtd = re.match(r'^(\d{1,3})\s*[xX]?\s+(.*)$', linha)
+        if m_qtd:
+            qtd, resto = m_qtd.groups()
+            m_val = re.search(r'R?\$?\s*([\d.]+,\d{2})\s*$', resto)
+            if m_val:
+                desc = resto[:m_val.start()]
+                item = _item(qtd, desc, m_val.group(1))
+                if item:
+                    itens.append(item)
+                buffer = None
+            else:
+                buffer = {'qtd': qtd, 'desc': resto}
+            continue
+
+        # Continuação da descrição anterior até achar o valor.
+        if buffer:
+            m_val = re.search(r'R?\$?\s*([\d.]+,\d{2})\s*$', linha)
+            if m_val:
+                desc = buffer['desc'] + ' ' + linha[:m_val.start()]
+                item = _item(buffer['qtd'], desc, m_val.group(1))
+                if item:
+                    itens.append(item)
+                buffer = None
+            else:
+                buffer['desc'] += ' ' + linha
+
     return itens
+
+
+def parse_total(texto):
+    """Tenta ler o total de avaliação do texto do PDF."""
+    m = re.search(
+        r'(?:valor\s+total|total\s+da\s+avalia[çc][ãa]o)'
+        r'.{0,120}?R?\$?\s*([\d.]+,\d{2})',
+        str(texto or ''),
+        re.I | re.S,
+    )
+    return _valor_float(m.group(1)) if m else 0.0
 
 
 def bens_para_texto(itens):
@@ -254,6 +297,242 @@ class CartaAdjudicacaoService:
             'documento': docs[0].get('nome') or '',
         }
 
+    def expedir(self, cod_cumprimento, documento_id=None):
+        """Expede a carta no Projudi: Redigir sem AR → FCKeditor → Registrar.
+
+        Usa o ``GeneratedDocument`` mais recente do processo com o modelo
+        de Carta de Adjudicação. É o mesmo fluxo do
+        ``expedir_oficios_por_tipo.py``.
+        """
+        from processes.models import (
+            DocumentTemplate,
+            GeneratedDocument,
+            Process,
+        )
+
+        cod = str(cod_cumprimento or '').strip()
+        if not cod:
+            raise Exception('Código do cumprimento não informado.')
+
+        # Descobre o processo pela fila do Projudi.
+        itens = self.listar_fila()
+        item = next(
+            (i for i in itens
+             if str(i.get('cod_cumprimento')) == cod),
+            None,
+        )
+        if item is None:
+            raise Exception(
+                'Carta não encontrada na fila atual do Projudi.')
+
+        processo_numero = item.get('numero_processo_cnj') or ''
+        proc = Process.objects.filter(number=processo_numero).first()
+        if proc is None:
+            raise Exception(
+                f'Processo {processo_numero} não cadastrado no banco.')
+
+        template = DocumentTemplate.objects.filter(
+            template_type='mandado',
+            active=True,
+            name__icontains='Carta de Adjudicação',
+        ).order_by('-id').first()
+
+        qs = GeneratedDocument.objects.filter(process=proc)
+        if template:
+            qs = qs.filter(template=template)
+        if documento_id:
+            qs = qs.filter(id=documento_id)
+        doc = qs.order_by('-id').first()
+        if doc is None or not (doc.html_content or '').strip():
+            raise Exception(
+                'Gere e salve a carta antes de expedir.')
+
+        result = self.projudi._get_session_from_cookies()
+        if not result:
+            raise Exception(
+                'Sessão do Projudi não disponível. Sincronize primeiro.')
+        _, cookies = result
+
+        import time
+        from playwright.sync_api import sync_playwright
+        from .playwright_firefox import launch_firefox
+
+        url_lista = (
+            'https://projudi.tjba.jus.br/projudi/listagens/'
+            'CumprimentoCartorio?tipo=cartaAdju&acao=expedir'
+        )
+        form_name = f'formCumprimento{cod}'
+
+        js_redigir = r'''(name) => {
+            const form = document.forms[name];
+            if (!form) return {ok: false, motivo: 'form não encontrado'};
+            const links = Array.from(document.querySelectorAll('a'));
+            const link = links.find(a => {
+                const texto = (a.innerText || '').trim();
+                const href = a.getAttribute('href')
+                    || a.getAttribute('onclick') || '';
+                return texto === 'Redigir sem AR' && href.includes(name);
+            });
+            if (link) {
+                link.click();
+                return {ok: true, via: 'link Redigir sem AR'};
+            }
+            if (form.gerarar) {
+                form.gerarar.value = 'false';
+            } else {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'gerarar';
+                input.value = 'false';
+                form.appendChild(input);
+            }
+            form.submit();
+            return {ok: true, via: 'submit do form'};
+        }'''
+
+        js_colar = r'''(html) => {
+            try {
+                const ed = FCKeditorAPI.GetInstance('FCKeditor1');
+                ed.SetHTML('');
+                ed.SetHTML(html);
+                return 'OK';
+            } catch (e) {
+                try {
+                    const ed2 = window.parent.FCKeditorAPI
+                        .GetInstance('FCKeditor1');
+                    ed2.SetHTML('');
+                    ed2.SetHTML(html);
+                    return 'OK parent';
+                } catch (e2) {
+                    const ifr = document.querySelector(
+                        'iframe[title*="editor"], iframe[src*="FCKeditor"]');
+                    if (ifr) {
+                        const doc = ifr.contentDocument
+                            || ifr.contentWindow.document;
+                        const body = doc.querySelector('body');
+                        if (body) {
+                            body.innerHTML = html;
+                            return 'OK iframe';
+                        }
+                    }
+                    return 'ERRO: ' + e2.message;
+                }
+            }
+        }'''
+
+        browser = None
+        try:
+            with sync_playwright() as pw:
+                browser = launch_firefox(pw, slow_mo=300)
+                ctx = browser.new_context(
+                    viewport={'width': 1500, 'height': 950},
+                    locale='pt-BR',
+                )
+                ctx.add_cookies([
+                    {
+                        'name': str(k),
+                        'value': str(v),
+                        'domain': 'projudi.tjba.jus.br',
+                        'path': '/',
+                    }
+                    for k, v in cookies.items()
+                ])
+                page = ctx.new_page()
+                page.on('dialog', lambda dialog: dialog.accept())
+                page.goto(url_lista, wait_until='networkidle',
+                          timeout=60000)
+                time.sleep(2)
+
+                if 'expirou' in (page.title() or '').lower():
+                    raise Exception(
+                        'Sessão do Projudi expirada. Sincronize.')
+
+                resultado = page.evaluate(js_redigir, form_name)
+                if not resultado.get('ok'):
+                    raise Exception(
+                        'Não encontrei o formulário da carta: '
+                        + str(resultado.get('motivo') or ''))
+                time.sleep(4)
+
+                if 'ExpedirCumprimento' not in page.url:
+                    raise Exception(
+                        'O Projudi não abriu o editor da carta.')
+
+                try:
+                    page.wait_for_function(
+                        "() => !!(window.FCKeditorAPI || "
+                        "document.querySelector('iframe[src*=\"FCKeditor\"]'))",
+                        timeout=15000,
+                    )
+                except Exception:
+                    pass
+
+                colou = page.evaluate(
+                    js_colar, doc.html_content)
+                if str(colou).startswith('ERRO'):
+                    raise Exception(f'FCKeditor: {colou}')
+                time.sleep(2)
+
+                submeter = page.locator(
+                    'input[src*="bot-submeter"]').first
+                if not submeter.count():
+                    submeter = page.locator(
+                        "input[value='Submeter']").first
+                if not submeter.count():
+                    submeter = page.locator('input[type="image"]').first
+                if not submeter.count():
+                    raise Exception('Botão Submeter não encontrado.')
+                submeter.scroll_into_view_if_needed()
+                time.sleep(1)
+                submeter.click()
+                time.sleep(5)
+                try:
+                    page.wait_for_load_state('networkidle', timeout=10000)
+                except Exception:
+                    pass
+
+                registrar = page.locator(
+                    "input[value='Registrar'], "
+                    "button:has-text('Registrar'), "
+                    "input[src*='registrar']").first
+                if not registrar.count():
+                    raise Exception(
+                        'Botão Registrar não encontrado após Submeter.')
+                registrar.scroll_into_view_if_needed()
+                time.sleep(1)
+                registrar.click()
+                time.sleep(4)
+
+                try:
+                    doc.exported_to_projudi = True
+                    doc.save(update_fields=['exported_to_projudi'])
+                except Exception:
+                    pass
+
+                return {
+                    'sucesso': True,
+                    'documento_id': doc.id,
+                    'processo': processo_numero,
+                }
+        finally:
+            if browser:
+                try:
+                    browser.close()
+                except Exception:
+                    pass
+
+    def listar_fila(self):
+        from .mandado_service import MandadoService
+
+        svc = MandadoService(self.user)
+        try:
+            return svc.listar_pendentes_projudi(tipo='cartaAdju')
+        finally:
+            try:
+                svc.fechar()
+            except Exception:
+                pass
+
     def preparar(self, numero, evento='', pagina=1):
         proc = self.carregar_processo(numero)
         extra = None
@@ -264,13 +543,17 @@ class CartaAdjudicacaoService:
                     proc['url'], evento, pagina)
             except Exception as exc:
                 erro = str(exc)
-        itens = parse_bens((extra or {}).get('texto') or '')
-        total = sum(i['valor'] for i in itens)
+        texto_evento = (extra or {}).get('texto') or ''
+        itens = parse_bens(texto_evento)
+        total_doc = parse_total(texto_evento)
+        total = total_doc or sum(i['valor'] for i in itens)
         return {
             'processo': proc,
             'evento': extra,
             'erro_evento': erro,
             'bens': itens,
+            'bens_auto': bool(itens),
+            'total_documento': _fmt_valor(total_doc) if total_doc else '',
             'bens_texto': bens_para_texto(itens),
             'valor_total': _fmt_valor(total),
         }
