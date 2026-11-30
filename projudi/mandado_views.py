@@ -293,15 +293,31 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             digitos = normalize_process_number(numero).lstrip('0')
             cache = None
             if digitos:
-                for candidato in BensEventoAdjudicacao.objects.order_by(
-                        '-updated_at'):
+                candidatos = []
+                for candidato in BensEventoAdjudicacao.objects.all():
                     if not (candidato.bens_texto or '').strip():
                         continue
                     cand_digitos = normalize_process_number(
                         candidato.processo).lstrip('0')
-                    if cand_digitos == digitos:
-                        cache = candidato
-                        break
+                    if cand_digitos != digitos:
+                        continue
+                    itens = parse_bens(candidato.bens_texto)
+                    candidatos.append((
+                        len(itens),
+                        sum(i.get('valor') or 0 for i in itens),
+                        candidato.updated_at,
+                        candidato,
+                    ))
+                if candidatos:
+                    # Prefere a transcrição mais completa. Pode haver
+                    # mais de um cadastro do mesmo processo (CNJ x
+                    # número interno); o cache com menos bens não pode
+                    # esconder a lista boa.
+                    candidatos.sort(
+                        key=lambda item: (item[0], item[1], item[2]),
+                        reverse=True,
+                    )
+                    cache = candidatos[0][3]
             if cache is not None:
                 ctx.update({
                     'bens_texto': cache.bens_texto,
@@ -342,17 +358,42 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             try:
                 from .models import BensEventoAdjudicacao
 
-                BensEventoAdjudicacao.objects.update_or_create(
-                    processo=ctx['processo_numero'],
-                    evento=str(ctx['evento_numero']),
-                    pagina=int(ctx['pagina'] or 1),
-                    defaults={
-                        'bens_texto': bens_texto,
-                        'valor_total': ctx['valor_total'],
-                        'valor_extenso': ctx['valor_extenso'],
-                        'user': request.user,
-                    },
-                )
+                digitos_proc = normalize_process_number(
+                    ctx['processo_numero']).lstrip('0')
+                existentes = []
+                for candidato in BensEventoAdjudicacao.objects.filter(
+                        evento=str(ctx['evento_numero']),
+                        pagina=int(ctx['pagina'] or 1)):
+                    if (normalize_process_number(candidato.processo)
+                            .lstrip('0') == digitos_proc):
+                        existentes.append(candidato)
+                if existentes:
+                    existentes.sort(
+                        key=lambda item: (
+                            len(parse_bens(item.bens_texto or '')),
+                            item.updated_at,
+                        ),
+                        reverse=True,
+                    )
+                    alvo = existentes[0]
+                    alvo.bens_texto = bens_texto
+                    alvo.valor_total = ctx['valor_total']
+                    alvo.valor_extenso = ctx['valor_extenso']
+                    alvo.user = request.user
+                    alvo.save(update_fields=[
+                        'bens_texto', 'valor_total', 'valor_extenso',
+                        'user', 'updated_at',
+                    ])
+                else:
+                    BensEventoAdjudicacao.objects.create(
+                        processo=ctx['processo_numero'],
+                        evento=str(ctx['evento_numero']),
+                        pagina=int(ctx['pagina'] or 1),
+                        bens_texto=bens_texto,
+                        valor_total=ctx['valor_total'],
+                        valor_extenso=ctx['valor_extenso'],
+                        user=request.user,
+                    )
             except Exception:
                 pass
 
