@@ -807,6 +807,36 @@ corrigir uma juntada anterior, marque **“Juntar novamente mesmo já
 constando uma juntada anterior”**, confirme e execute. Use somente quando
 a certidão anterior estiver errada.
 
+## 7.8 RAGs de localizador (11383)
+
+Todas as RAGs de localizador usam o fluxo existente de **11383 +
+`tipo_localizador`**, via `executar_requests`:
+
+```json
+{
+  "tipo": "localizar",
+  "codigo_mov": "11383",
+  "descricao_mov": "Cumprimento de Oficio",
+  "tipo_localizador": "22614",
+  "tipo_documento": "CUMPRIMENTO",
+  "observacao": "Ao loc 1"
+}
+```
+
+Códigos usados:
+
+- `22614` — SISBAJUD / Bacenjud;
+- `11916` — Renajud;
+- `22644` — SNIPER;
+- `9376` — pesquisa de endereço.
+
+Não usar `movimentacao`/581 “Mero expediente” para localizador: esse
+caminho não aplica o localizador e falha. O padrão do executor
+`localizar` agora é `11383`.
+
+Se o executor retornar falha no localizador, a tela mostra aviso
+(“Localizador não alterado”) em vez de “RAG executada com sucesso”.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual

@@ -258,6 +258,13 @@ class ExecutarRagMovimentacaoView(LoginRequiredMixin, View):
                     f'⚠️ A RAG #{rag.id} foi processada, mas a intimação '
                     'eletrônica NÃO foi confirmada. Confira os logs e o '
                     'Projudi antes de repetir.')
+            elif resultado and resultado.get('falhou'):
+                motivo = (resultado.get('motivo_falha') or '').strip()
+                messages.warning(
+                    request,
+                    f'⚠️ A RAG #{rag.id} foi processada, mas '
+                    + (motivo or 'um passo não foi confirmado.')
+                    + ' Confira os logs e o Projudi antes de repetir.')
             else:
                 messages.success(
                     request,

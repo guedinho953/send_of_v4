@@ -672,6 +672,8 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
 
     print(f'   📋 Sequência de {len(sequencia)} passo(s):')
     intimacao_falhou = False
+    falhou = False
+    motivo_falha = ''
 
     # Contexto de prazo calculado no passo 'movimentacao' (certidão de prazo),
     # compartilhado para preencher placeholders de passos seguintes.
@@ -728,6 +730,8 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     print('   ✅ Mov581 concluída')
                 else:
                     print('   ⚠️ Mov581 pode ter falhado')
+                    falhou = True
+                    motivo_falha = 'Mov581 não confirmada'
 
             elif tipo == 'solicitar_expedicao':
                 """Mov581 para solicitar expedição de mandado (sem confecção)."""
@@ -823,7 +827,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
             elif tipo == 'localizar':
                 """Só altera o localizador do processo (movimentação simples, via requests)."""
                 service = MovimentacaoService(user)
-                cod_mov = str(passo.get('codigo_mov', '581'))
+                cod_mov = str(passo.get('codigo_mov', '11383'))
                 tipo_doc = passo.get('tipo_documento', 'CUMPRIMENTO')
                 if cod_mov == '11383':
                     desc_padrao = passo.get('descricao_mov', 'Cumprimento de Oficio')
@@ -837,7 +841,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     categoria='outro',
                     processo_cnj=proc_num,
                     url_processo=mov.get('link_processo', ''),
-                    codigo_movimentacao=str(passo.get('codigo_mov', '581')),
+                    codigo_movimentacao=cod_mov,
                     descricao_movimentacao=desc_mov,
                     localizador=passo.get('localizador', ''),
                     tipo_localizador=passo.get('tipo_localizador', ''),
@@ -848,6 +852,8 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     print(f'   ✅ Localizador alterado')
                 else:
                     print(f'   ⚠️ Falha ao alterar localizador')
+                    falhou = True
+                    motivo_falha = 'Localizador não alterado'
 
             elif tipo == 'contadoria':
                 """Remessa dos autos à contadoria (11383 + envio ao contador)."""
@@ -874,6 +880,8 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     print('   ✅ Remessa à contadoria concluída')
                 else:
                     print('   ⚠️ Falha na remessa à contadoria')
+                    falhou = True
+                    motivo_falha = 'Remessa à contadoria não confirmada'
 
             elif tipo == 'vistas_mp':
                 """Vistas ao Ministério Público (Mov 493 + enviaMP).
@@ -1589,7 +1597,11 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
             print(f'erro: {e}')
             import traceback; traceback.print_exc()
 
-    return {'intimacao_falhou': intimacao_falhou}
+    return {
+        'intimacao_falhou': intimacao_falhou,
+        'falhou': falhou,
+        'motivo_falha': motivo_falha,
+    }
 
 
 def _criar_processo(session, mov, proc_num, user):
