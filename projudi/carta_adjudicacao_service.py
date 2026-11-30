@@ -297,13 +297,15 @@ class CartaAdjudicacaoService:
             'documento': docs[0].get('nome') or '',
         }
 
-    def expedir(self, cod_cumprimento, documento_id=None):
-        """Expede a carta no Projudi: Redigir sem AR → FCKeditor → Registrar.
+    def expedir(
+            self, cod_cumprimento, documento_id=None,
+            tipo='cartaAdju', template_nome='Carta de Adjudicação'):
+        """Expede carta/mandado no Projudi: Redigir sem AR → FCKeditor → Registrar.
 
         Usa o ``GeneratedDocument`` mais recente do processo com o modelo
-        de Carta de Adjudicação. É o mesmo fluxo do
-        ``expedir_oficios_por_tipo.py``.
+        indicado. É o mesmo fluxo do ``expedir_oficios_por_tipo.py``.
         """
+        tipo = tipo if tipo in ('mandado', 'cartaAdju') else 'cartaAdju'
         from processes.models import (
             DocumentTemplate,
             GeneratedDocument,
@@ -315,7 +317,7 @@ class CartaAdjudicacaoService:
             raise Exception('Código do cumprimento não informado.')
 
         # Descobre o processo pela fila do Projudi.
-        itens = self.listar_fila()
+        itens = self.listar_fila(tipo)
         item = next(
             (i for i in itens
              if str(i.get('cod_cumprimento')) == cod),
@@ -334,7 +336,7 @@ class CartaAdjudicacaoService:
         template = DocumentTemplate.objects.filter(
             template_type='mandado',
             active=True,
-            name__icontains='Carta de Adjudicação',
+            name__icontains=template_nome,
         ).order_by('-id').first()
 
         qs = GeneratedDocument.objects.filter(process=proc)
@@ -359,7 +361,7 @@ class CartaAdjudicacaoService:
 
         url_lista = (
             'https://projudi.tjba.jus.br/projudi/listagens/'
-            'CumprimentoCartorio?tipo=cartaAdju&acao=expedir'
+            f'CumprimentoCartorio?tipo={tipo}&acao=expedir'
         )
         form_name = f'formCumprimento{cod}'
 
@@ -521,12 +523,12 @@ class CartaAdjudicacaoService:
                 except Exception:
                     pass
 
-    def listar_fila(self):
+    def listar_fila(self, tipo='cartaAdju'):
         from .mandado_service import MandadoService
 
         svc = MandadoService(self.user)
         try:
-            return svc.listar_pendentes_projudi(tipo='cartaAdju')
+            return svc.listar_pendentes_projudi(tipo=tipo)
         finally:
             try:
                 svc.fechar()

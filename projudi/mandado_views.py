@@ -412,19 +412,30 @@ class CartaAdjudicacaoExpedirView(LoginRequiredMixin, View):
 
         cod = (request.POST.get('cod') or '').strip()
         documento_id = request.POST.get('documento_id') or None
+        tipo = (request.POST.get('tipo') or 'cartaAdju').strip()
+        template_nome = (
+            request.POST.get('template_nome')
+            or 'Carta de Adjudicação'
+        ).strip()
         service = CartaAdjudicacaoService(request.user)
         try:
             resultado = service.expedir(
-                cod, documento_id=documento_id)
+                cod,
+                documento_id=documento_id,
+                tipo=tipo,
+                template_nome=template_nome,
+            )
             messages.success(
                 request,
-                'Carta expedida no Projudi'
-                f'{" — documento #" + str(resultado.get("documento_id")) if resultado.get("documento_id") else ""}.'
+                'Documento expedido no Projudi'
+                f'{" — #" + str(resultado.get("documento_id")) if resultado.get("documento_id") else ""}.'
             )
         except Exception as exc:
             messages.error(
-                request, f'Falha ao expedir a carta: {str(exc)[:300]}')
+                request, f'Falha ao expedir: {str(exc)[:300]}')
 
+        if tipo == 'mandado':
+            return redirect('projudi:mandado_expedicao')
         return redirect('projudi:mandado_cartas_adjudicacao')
 
 
