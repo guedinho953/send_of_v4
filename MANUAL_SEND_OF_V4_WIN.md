@@ -956,6 +956,23 @@ campo oculto; a página não traz link pronto de expedição). O botão
 **Rastrear & Expedir** do dashboard continua sendo o fluxo automático
 por RAG/template.
 
+**Corpo do mandado — modelo #13:** o modelo
+`Mandado — cópia da decisão (cabeçalho + endereço + assinatura)` monta:
+
+- cabeçalho do Juizado em cima;
+- título `MANDADO` e número do processo;
+- linha **“De ordem do Exmo. Sr. Dr. {{ despacho_autor }}”**;
+- corpo com **cópia da decisão** (`{{ decisao }}` ou
+  `{{ despacho_observacao }}`);
+- endereço do destinatário embaixo (`{{ parte.nome }}`,
+  `{{ parte.endereco }}`, telefone/e-mail);
+- assinatura do servidor (`{{ servidor_nome }}` / `{{ servidor_cargo }}`).
+
+Script: `criar_modelo_mandado_decisao.py`. O modelo já está no banco
+(#13). Falta apenas ligar a origem do texto da decisão na tela de
+expedição (documento relativo da fila, RAG do processo ou campo para
+colar/selecionar).
+
 > **Próxima etapa:** acoplar na mesma tela o preenchimento automático do
 > editor/FCKeditor e o Registrar, no mesmo padrão do
 > `expedir_oficios_por_tipo.py`. Nesta versão o editor abre no Projudi e
