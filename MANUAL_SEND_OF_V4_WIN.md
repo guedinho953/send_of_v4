@@ -717,6 +717,16 @@ comprovante. Exemplo:
 Para o prazo do Juizado, o termo inicial é **19/11/2026**. A juntada em
 20/11 entra apenas na narrativa da certidão.
 
+Na certidão de decurso, a moldura mostra:
+
+- **DESPACHO** — evento do despacho;
+- **INTIMAÇÃO** — data da intimação e evento;
+- **PUBLICAÇÃO** — só aparece quando existe data de publicação; se não
+  houver, a linha é omitida;
+- **INÍCIO DO PRAZO** — primeiro dia útil seguinte à intimação
+  (`data_inicio_contagem`);
+- **ÚLTIMO DIA DO PRAZO** — calculado em dias úteis.
+
 Na geração da certidão, o campo **“Data da intimação manual (opcional)”**
 tem prioridade sobre a data extraída do evento. Se ficar vazio, o sistema
 continua usando o evento automaticamente. Placeholders:

@@ -42,11 +42,13 @@ def texto_certidao(resultado) -> str:
         f', evento {evento}' if evento.isdigit()
         else ', evento não informado'
     )
+    publicacao_txt = (
+        f' Publicação em {publicacao};' if publicacao else '')
     return (
         'Certifico, para os devidos fins, o DECURSO DO PRAZO de 15 (quinze) '
         'dias úteis para cumprimento voluntário da sentença/impugnação '
         'pelo(a)(s) executado(a)(s), referente à intimação eletrônica '
-        f'(DJEN){evento_txt}. Publicação em {publicacao or "?"}; início do '
+        f'(DJEN){evento_txt}.{publicacao_txt} início do '
         f'prazo em {inicio or "?"}; decurso em {decurso}.'
     )
 
