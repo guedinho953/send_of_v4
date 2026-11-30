@@ -479,6 +479,7 @@ caracteres** no formulário.
   "motivo_intimacao": "3",
   "tipo_intimacao": "geral",
   "intimacao_individual": true,
+  "exigir_todos_eletronicos": true,
   "observacao": "DESPACHO ¹ Intime(m)-se o(a) credor(a) para apresentar manifestação no prazo de 05 (cinco) dias, sob pena de arquivamento, conforme o Despacho retro."
 }
 ```
@@ -486,6 +487,10 @@ caracteres** no formulário.
 O executor só marca as partes eletrônicas do polo `autores`. Se nenhuma
 parte do polo receber por meio eletrônico, ele **não executa** a
 movimentação — não intima os réus nem usa fallback.
+
+Com **`exigir_todos_eletronicos: true`**, a regra é “todos ou nada”: se
+um autor recebe eletronicamente e outro não, **não executa nenhum**. Se
+a chave for `false`, ele intima somente os que recebem eletronicamente.
 
 **Configurar em outro PC (RAG #37 ou pelo processo):**
 

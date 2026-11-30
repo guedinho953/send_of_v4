@@ -1161,6 +1161,8 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     partes_intimar=_partes_intimar_do_passo(passo),
                     intimacao_individual=_intimacao_individual_padrao(
                         passo, rag),
+                    exigir_todos_eletronicos=bool(
+                        passo.get('exigir_todos_eletronicos', False)),
                     fallback_template_id=passo.get('fallback_template_id'),
                     fallback_subtipo=passo.get('fallback_subtipo'),
                     fallback_prazo=passo.get('fallback_prazo'),
@@ -1256,6 +1258,8 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     partes_intimar=_partes_intimar_do_passo(passo),
                     intimacao_individual=_intimacao_individual_padrao(
                         passo, rag),
+                    exigir_todos_eletronicos=bool(
+                        passo.get('exigir_todos_eletronicos', False)),
                     fallback_template_id=passo.get('fallback_template_id'),
                     fallback_subtipo=passo.get('fallback_subtipo'),
                     fallback_prazo=passo.get('fallback_prazo'),

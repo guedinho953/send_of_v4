@@ -2086,6 +2086,7 @@ class MovimentacaoService:
         # intimacao_individual=True, usa só as partes eletrônicas do polo.
         partes_intimar=None,
         intimacao_individual: bool = False,
+        exigir_todos_eletronicos: bool = False,
         # ── Localizador aplicado na MESMA movimentação da intimação ──
         tipo_localizador: str = '',
         localizador: str = '',
@@ -2247,6 +2248,8 @@ class MovimentacaoService:
         # Nomes das partes eletrônicas por polo (para intimação individual).
         partes_eletronicas_autoras = []
         partes_eletronicas_res = []
+        partes_todas_autoras = []
+        partes_todas_res = []
 
         # ── PRE-CHECK: como a parte recebe as comunicações (match do histórico) ──
         # Usa analisar_movimentacao/meio_comunicacao das movimentações do processo:
@@ -2319,21 +2322,26 @@ class MovimentacaoService:
                         )
 
                         for p in extrair_partes_processo(parser, parser.soup):
-                            if not (p.get('domicilio_cnj')
-                                    or p.get('recebe_intimacao_email')):
-                                continue
                             nome = (p.get('nome') or '').strip()
                             if not nome:
                                 continue
                             papel = (
                                 p.get('papel') or p.get('tipo') or ''
                             ).upper()
-                            if any(k in papel for k in (
-                                    'PROMOVENTE', 'AUTOR', 'EXEQUENTE')):
+                            autor = any(k in papel for k in (
+                                'PROMOVENTE', 'AUTOR', 'EXEQUENTE'))
+                            reu = any(k in papel for k in (
+                                'PROMOVIDO', 'REU', 'RÉU', 'EXECUTADO'))
+                            if autor:
+                                partes_todas_autoras.append(nome)
+                            elif reu:
+                                partes_todas_res.append(nome)
+                            if not (p.get('domicilio_cnj')
+                                    or p.get('recebe_intimacao_email')):
+                                continue
+                            if autor:
                                 partes_eletronicas_autoras.append(nome)
-                            elif any(k in papel for k in (
-                                    'PROMOVIDO', 'REU', 'RÉU',
-                                    'EXECUTADO')):
+                            elif reu:
                                 partes_eletronicas_res.append(nome)
                         tem_eletronico = bool(
                             partes_eletronicas_autoras
@@ -2480,6 +2488,48 @@ class MovimentacaoService:
             if partes_intimar:
                 print('   🎯 Intimação individual: '
                       f'{len(partes_intimar)} parte(s) eletrônica(s)')
+
+        # Regra "todos ou nada": se qualquer parte do polo escolhido não
+        # receber por meio eletrônico, não executa a intimação.
+        if exigir_todos_eletronicos:
+            polo_norm = str(polo_intimacao or 'todos').lower()
+            marcar_autoras = polo_norm in (
+                'todos', 'ambos', 'todas', 'todas_as_partes',
+                'autores_e_res', 'autoreseres',
+                'autores', 'autoras', 'autor', 'autora', 'promovente',
+                'exequente', 'promoventes', 'exequentes',
+                'autor_especifico', 'autora_especifica',
+                'autora_especifico', 'especifico_autor',
+                'especifica_autora', 'author', 'authors',
+            )
+            marcar_res = polo_norm in (
+                'todos', 'ambos', 'todas', 'todas_as_partes',
+                'autores_e_res', 'autoreseres',
+                'res', 'réus', 'reus', 'réu', 'reu', 'promovido',
+                'executado', 'promovidos', 'executados',
+                'reu_especifico', 'reus_especificos', 'reu_especifica',
+                'executado_especifico', 'promovido_especifico',
+                'res_especifico', 'especifico_reu',
+                'especifico_executado',
+            )
+            if not marcar_autoras and not marcar_res:
+                marcar_autoras = marcar_res = True
+            todos = []
+            eletronicos = []
+            if marcar_autoras:
+                todos.extend(partes_todas_autoras)
+                eletronicos.extend(partes_eletronicas_autoras)
+            if marcar_res:
+                todos.extend(partes_todas_res)
+                eletronicos.extend(partes_eletronicas_res)
+            todos = list(dict.fromkeys(n for n in todos if n))
+            eletronicos = set(n for n in eletronicos if n)
+            faltantes = [n for n in todos if n not in eletronicos]
+            if faltantes:
+                print('   ⏸️ Polo com parte(s) sem intimação eletrônica '
+                      f'({", ".join(faltantes[:3])}) — não executando '
+                      '(regra todos ou nada).')
+                return False
 
         # Polo escolhido sem nenhuma parte eletrônica: NÃO executar.
         # Vale principalmente para "só o autor/exequente": se ele não
