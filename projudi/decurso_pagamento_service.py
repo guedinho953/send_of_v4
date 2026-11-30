@@ -284,6 +284,10 @@ class DecursoPagamentoService:
             return {'erro': f'Erro no cálculo do prazo: {exc}'}
 
         hoje = hoje or date.today()
+        prazo_info = prazo.to_dict()
+        prazo_info['meio'] = intima['meio']
+        prazo_info['meio_label'] = MEIO_LABEL.get(
+            intima['meio'], intima['meio'])
         return {
             'processo': numero,
             'url': url,
@@ -305,7 +309,7 @@ class DecursoPagamentoService:
             'data_inicio_contagem': prazo.data_inicio_contagem,
             'ultimo_dia': prazo.ultimo_dia,
             'data_decurso': prazo.data_decurso,
-            'prazo_info': prazo.to_dict(),
+            'prazo_info': prazo_info,
             'decorrido': hoje >= prazo.data_decurso,
             'hoje': hoje,
             'intimacao_manual': intimacao_manual,

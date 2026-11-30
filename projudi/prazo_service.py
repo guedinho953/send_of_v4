@@ -431,6 +431,7 @@ class PrazoService:
             motivos_excluidos=motivos,
             modo=modo,
             djen=djen,
+            data_inicio_contagem=(contados[0] if contados else None),
         )
 
     def _proximo_dia_util(self, data: date, incluir: bool = False) -> date:

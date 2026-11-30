@@ -42,14 +42,24 @@ def texto_certidao(resultado) -> str:
         f', evento {evento}' if evento.isdigit()
         else ', evento não informado'
     )
+    meio = str(
+        resultado.get('meio') or info.get('meio') or '').lower()
+    if meio == 'mandado':
+        canal = 'intimação por mandado'
+    elif meio == 'ar':
+        canal = 'intimação por AR'
+    elif meio == 'eletronico':
+        canal = 'intimação eletrônica (DJEN)'
+    else:
+        canal = 'intimação'
     publicacao_txt = (
         f' Publicação em {publicacao};' if publicacao else '')
     return (
         'Certifico, para os devidos fins, o DECURSO DO PRAZO de 15 (quinze) '
         'dias úteis para cumprimento voluntário da sentença/impugnação '
-        'pelo(a)(s) executado(a)(s), referente à intimação eletrônica '
-        f'(DJEN){evento_txt}.{publicacao_txt} início do '
-        f'prazo em {inicio or "?"}; decurso em {decurso}.'
+        f'pelo(a)(s) executado(a)(s), referente à {canal}{evento_txt}.'
+        f'{publicacao_txt} início do prazo em {inicio or "?"}; '
+        f'decurso em {decurso}.'
     )
 
 
@@ -84,6 +94,9 @@ def _contexto(resultado, servidor, servidor_cargo):
         'evento_despacho': resultado['evento_despacho'],
         'evento_intimacao': resultado.get('evento_intimacao') or '',
         'data_intimacao': resultado['data_intimacao'].strftime('%d/%m/%Y'),
+        'meio': resultado.get('meio') or info.get('meio') or '',
+        'meio_label': (
+            resultado.get('meio_label') or info.get('meio_label') or ''),
         'data_publicacao': _fmt_data(
             resultado.get('data_publicacao')
             or info.get('data_publicacao')),
@@ -93,6 +106,10 @@ def _contexto(resultado, servidor, servidor_cargo):
             or resultado.get('data_inicio')),
         'ultimo_dia': resultado['ultimo_dia'].strftime('%d/%m/%Y'),
         'data_decurso': resultado['data_decurso'].strftime('%d/%m/%Y'),
+        'prazo_dias': (
+            resultado.get('prazo_dias')
+            or resultado.get('dias')
+            or 15),
         'data': date.today().strftime('%d/%m/%Y'),
         'servidor': servidor,
         'servidor_cargo': servidor_cargo,

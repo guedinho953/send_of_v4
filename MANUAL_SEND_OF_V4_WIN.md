@@ -723,6 +723,10 @@ Na certidão de decurso, a moldura mostra:
 - **INTIMAÇÃO** — data da intimação e evento;
 - **PUBLICAÇÃO** — só aparece quando existe data de publicação; se não
   houver, a linha é omitida;
+- **mandado e AR** — a observação não inclui as linhas
+  `DISPONIBILIZAÇÃO` nem `PUBLICAÇÃO`, porque não passam pelo DJEN; ficam
+  apenas `INTIMAÇÃO`, `INÍCIO DO PRAZO`, `PRAZO`, `ÚLTIMO DIA` e
+  `DECURSO`;
 - **INÍCIO DO PRAZO** — primeiro dia útil seguinte à intimação
   (`data_inicio_contagem`);
 - **ÚLTIMO DIA DO PRAZO** — calculado em dias úteis.

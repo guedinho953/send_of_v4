@@ -301,16 +301,36 @@ def _observacao_decurso(registro) -> str:
     def data(valor):
         return valor.strftime('%d/%m/%Y') if valor else 'não informada'
 
+    info_prazo = registro.prazo_info or {}
+    meio = str(info_prazo.get('meio') or '').strip().lower()
+    if not meio:
+        busca = (
+            f'{registro.motivo or ""} {registro.texto_certidao or ""}'
+        ).lower()
+        if ('mandado' in busca or 'oficial de justiça' in busca
+                or 'oficial de justica' in busca):
+            meio = 'mandado'
+        elif ('aviso de recebimento' in busca or 'correios' in busca
+                or ' por ar' in busca or '(ar)' in busca):
+            meio = 'ar'
+
     linhas = [
         f'INTIMAÇÃO - evento '
         f'{registro.evento_intimacao or "não informado"}',
-        f'DISPONIBILIZAÇÃO - {data(registro.data_disponibilizacao)}',
-        f'PUBLICAÇÃO - {data(registro.data_publicacao)}',
+    ]
+    # Mandado e AR não passam por disponibilização/publicação no DJEN.
+    if meio not in ('mandado', 'ar'):
+        linhas.append(
+            f'DISPONIBILIZAÇÃO - {data(registro.data_disponibilizacao)}')
+        if registro.data_publicacao:
+            linhas.append(
+                f'PUBLICAÇÃO - {data(registro.data_publicacao)}')
+    linhas.extend([
         f'INÍCIO DO PRAZO - {data(registro.data_inicio_contagem)}',
         f'PRAZO - {dias} dias úteis',
         f'ÚLTIMO DIA - {data(registro.ultimo_dia)}',
         f'DECURSO - {data(registro.data_decurso)}',
-    ]
+    ])
     # Uma única linha, com hífen ASCII e caracteres compatíveis com Latin-1.
     texto = texto + ' ' + ', '.join(linhas)
     return (
