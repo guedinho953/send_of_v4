@@ -285,6 +285,46 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             'servidor_nome': servidor_nome,
             'servidor_cargo': servidor_cargo,
         })
+
+        if acao == 'importar_bens':
+            from .models import BensEventoAdjudicacao
+
+            numero = ctx.get('processo_numero') or ''
+            digitos = normalize_process_number(numero).lstrip('0')
+            cache = None
+            if digitos:
+                for candidato in BensEventoAdjudicacao.objects.order_by(
+                        '-updated_at'):
+                    if not (candidato.bens_texto or '').strip():
+                        continue
+                    cand_digitos = normalize_process_number(
+                        candidato.processo).lstrip('0')
+                    if cand_digitos == digitos:
+                        cache = candidato
+                        break
+            if cache is not None:
+                ctx.update({
+                    'bens_texto': cache.bens_texto,
+                    'valor_total': cache.valor_total,
+                    'valor_extenso': cache.valor_extenso,
+                    'evento_numero': cache.evento or ctx['evento_numero'],
+                    'pagina': cache.pagina or ctx['pagina'],
+                    'bens_auto': True,
+                    'bens_origem': 'cache',
+                })
+                messages.info(
+                    request,
+                    'Bens importados da última carta salva para este '
+                    'processo. Confira e clique em '
+                    '“Gerar mandado de entrega”.'
+                )
+            else:
+                ctx['erro_bens'] = (
+                    'Não encontrei bens salvos para este processo. '
+                    'Preencha os bens manualmente.'
+                )
+            return render(request, self.template_name, ctx)
+
         if not ctx['destinatario']:
             ctx['destinatario'] = ctx['executado']
 
@@ -389,7 +429,6 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             try:
                 from datetime import date
 
-                from base.utils import normalize_process_number
                 from processes.models import GeneratedDocument, Process
 
                 numero = ctx['processo_numero']
