@@ -5,6 +5,21 @@
 > Referência: `/mnt/d/send_of_v4_win_snapshot`
 > Objetivo: trazer do win apenas o que agrega, preservando as melhorias locais e separando RAGs de movimentação simples das RAGs complexas (certidão, mandado, ofício, intimação etc.).
 
+## Atualização de escopo — 2026-11-30
+
+Decisão atual:
+
+1. **Não excluir** RAGs complexas. Apenas **desativá-las**.
+2. Trabalhar, por enquanto, com:
+   - RAGs de **movimentação simples**;
+   - módulo de **certidões**;
+   - módulo de **ofícios**;
+   - módulo de **mandados**.
+3. Importar do win as **RAGs de certidão**, incluindo **trânsito em julgado** e variações.
+4. As RAGs complexas de movimentação ficam `active=False`; as RAGs de certidão permanecem ativas no canal de certidões.
+
+> **Achado importante da inspeção:** as pastas do win encontradas em `E:\send_of_v4_win` e `E:\send_of_v4_portable_win` têm **0 RAGs** no SQLite e nos dados PostgreSQL copiados. O banco local tem 111 RAGs. Portanto, para importar as RAGs reais do win é necessário um dump/export do banco onde elas realmente estão. Se esse banco não existir mais, as RAGs de certidão terão de ser recriadas a partir dos templates/scripts/documentação do win (`prazo_djen`, `RAG_DESPACHO_IMPUGNACAO_EMBARGOS.md`, `processes/0021...`).
+
 ---
 
 ## 1. Princípios
@@ -129,7 +144,34 @@ Adicionar ao relatório de auditoria:
 
 ---
 
-## 5. Importação das RAGs simples do win
+## 5. Importação das RAGs de certidão e das simples
+
+### 5.0 RAG de certidão × RAG complexa de movimentação
+
+São coisas diferentes:
+
+- **RAG de certidão**: sugere um modelo de certidão, normalmente com `tipo_certidao` e `suggested_templates`. Deve continuar ativa no canal de certidões.
+- **RAG complexa de movimentação**: executa vários atos (mandado, ofício, intimação, contadoria, conclusão). Deve ser **desativada** neste momento, sem apagar.
+
+Exemplos de RAGs de certidão a trazer/recriar do win:
+
+- trânsito em julgado;
+- tempestividade;
+- decurso de pagamento;
+- impugnação/embargos à execução;
+- custas da execução;
+- contrarrazões/recurso inominado;
+- outras certidões de prazo.
+
+O win tem a base para isso em:
+
+- `projudi/management/commands/prazo_djen.py`;
+- template `processes/0021_certidao_tempestividade_djen.py`;
+- `docs/PRAZO_DJEN.md`;
+- `docs/RAG_DESPACHO_IMPUGNACAO_EMBARGOS.md`;
+- registros históricos `var/prazo_djen.jsonl`.
+
+Antes de importar, mapear cada RAG para um `tipo_certidao` local válido. Se o win usar `inominado` com `transito=True` para trânsito, decidir se o local cria um tipo novo `transito_julgado` ou reutiliza o tipo existente.
 
 ### 5.1 Exportação no win
 
@@ -284,15 +326,17 @@ Uma tela simples em `/projudi/rags/diagnostico/` para colar um despacho e ver:
 
 **Aceite:** toda RAG local classificada; nenhuma alteração de comportamento ainda.
 
-### Fase 2 — Exportação/importação das simples (2–3 dias)
+### Fase 2 — Backup, desativação e RAGs de certidão (2–4 dias)
 
-- Criar exportador no win e importador local com `--dry-run`.
-- Exportar RAGs do win.
-- Revisar relatório de duplicatas/processos/templates.
-- Importar somente simples/bloqueio aprovados.
-- Segregar complexas do canal simples, sem apagar.
+- Exportar todas as RAGs locais em JSON.
+- Classificar localmente simples × certidão × complexa.
+- **Desativar** (`active=False`) as RAGs complexas de movimentação, sem excluir.
+- Manter ativas as RAGs de certidão existentes e as dos módulos de ofício/mandado.
+- Importar do win as RAGs de certidão disponíveis (trânsito em julgado, tempestividade etc.).
+- Se o banco do win não tiver as RAGs, recriá-las a partir de `prazo_djen`/templates/documentação, começando por trânsito em julgado.
+- Revisar duplicatas, templates e processos ausentes com `--dry-run`.
 
-**Aceite:** RAGs simples do win importadas; locais preservadas; complexas fora do canal simples; importação idempotente.
+**Aceite:** complexas de movimentação desativadas; certidões continuam funcionando; RAGs de certidão importadas ou recriadas; backup disponível.
 
 ### Fase 3 — Separação no runtime (2–4 dias)
 
@@ -325,7 +369,8 @@ Ordem sugerida:
    - opção no dashboard de ofícios.
 3. `juntar_service`/`acoes_agendadas` que ainda faltarem no local.
 4. Partes/recorrente e textos de prazo que ainda faltarem.
-5. Tracker de penhora/decurso do `cumprimento_service`, com testes.
+5. Certidão de trânsito em julgado e RAG correspondente, usando o template e o `prazo_djen` do win como referência.
+6. Tracker de penhora/decurso do `cumprimento_service`, com testes.
 
 **Aceite:** DEPOL gera preview com/sem cópia; nenhuma regressão nos fluxos locais.
 
@@ -400,15 +445,17 @@ Ordem sugerida:
 ## 11. Decisões pendentes
 
 1. **Desativar complexas globalmente ou só no canal simples?**
-   - Recomendação: só no canal simples (`participa_movimentacao_simples=False`), mantendo ativas para certidão/mandado/ofício.
+   - Decisão atual: desativar (`active=False`) as RAGs complexas de movimentação, sem apagar. As RAGs de certidão permanecem ativas no canal de certidões.
 2. **Persistir categoria no banco ou calcular em runtime?**
    - Recomendação: persistir para filtro rápido e gestão; recalcular por comando.
 3. **Fonte das RAGs do win**: PostgreSQL do win ou dump JSON?
-   - Necessário confirmar acesso; o `db.sqlite3` do snapshot não contém RAGs.
+   - As pastas `E:\send_of_v4_win` e `E:\send_of_v4_portable_win` foram inspecionadas e estavam com 0 RAGs. É necessário um dump do banco onde as RAGs reais estão, ou recriar as RAGs de certidão a partir de `prazo_djen`/templates/documentação.
 4. **Quais RAGs simples são a fonte de verdade em caso de duplicata?**
    - Recomendação: local primeiro; importar do win só o que não existir.
 5. **Portar DEPOL antes ou depois da separação de RAGs?**
    - Recomendação: depois da Fase 2, pois é um fluxo independente e de baixo risco.
+6. **Trânsito em julgado**: reutilizar `inominado` com `transito=True` ou criar `tipo_certidao='transito_julgado'`?
+   - Decidir antes da importação/recriação da RAG.
 
 ---
 
