@@ -39,6 +39,29 @@ class CertidaoDecursoPagamentoView(LoginRequiredMixin, View):
         return context
 
     @staticmethod
+    def _template_id_para_processo(processo):
+        """Modelo da RAG de decurso do processo, quando não veio na URL."""
+        if not processo:
+            return None
+        from processes.models import RAGExample
+
+        rag = (
+            RAGExample.objects
+            .filter(
+                process__number__icontains=processo,
+                tipo_certidao='decurso_pagamento',
+                active=True,
+            )
+            .order_by('-updated_at')
+            .first()
+        )
+        if not rag:
+            return None
+        template = rag.suggested_templates.filter(
+            template_type='certidao', active=True).first()
+        return template.id if template else None
+
+    @staticmethod
     def _template_nome(template_id):
         if not template_id:
             return ''
@@ -52,14 +75,17 @@ class CertidaoDecursoPagamentoView(LoginRequiredMixin, View):
         )
 
     def get(self, request):
+        processo = (request.GET.get('processo') or '').strip()
         template_txt = (
             request.GET.get('template_id') or '').strip()
-        template_id = int(template_txt) if template_txt.isdigit() else ''
+        template_id = (
+            int(template_txt) if template_txt.isdigit()
+            else self._template_id_para_processo(processo))
         return render(
             request,
             self.template_name,
             self._contexto(
-                processo=(request.GET.get('processo') or '').strip(),
+                processo=processo,
                 evento=(request.GET.get('evento') or '').strip(),
                 executado=(request.GET.get('executado') or '').strip(),
                 data_intimacao=(
@@ -67,7 +93,7 @@ class CertidaoDecursoPagamentoView(LoginRequiredMixin, View):
                 evento_intimacao=(
                     request.GET.get('evento_intimacao') or '').strip(),
                 meio=(request.GET.get('meio') or '').strip(),
-                template_id=template_id,
+                template_id=template_id or '',
                 template_nome=self._template_nome(template_id),
             ),
         )
@@ -121,6 +147,9 @@ class CertidaoDecursoPagamentoView(LoginRequiredMixin, View):
                     template_nome=self._template_nome(template_id),
                 ))
         meio = (request.POST.get('meio') or '').strip()
+
+        if not template_id:
+            template_id = self._template_id_para_processo(processo)
 
         if not processo:
             messages.error(request, 'Informe o processo.')
