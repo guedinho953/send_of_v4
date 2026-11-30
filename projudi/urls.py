@@ -121,6 +121,7 @@ urlpatterns = [
     path('movimentacoes/sync/', movimentacao_views.MovimentacaoSyncView.as_view(), name='movimentacao_sync'),
     path('movimentacoes/rag/criar/', rag_certidao_views.CriarRagMovimentacaoView.as_view(), name='movimentacao_criar_rag'),
     path('movimentacoes/rag/executar/', rag_certidao_views.ExecutarRagMovimentacaoView.as_view(), name='executar_rag_movimentacao'),
+    path('movimentacoes/rag/observacao/', rag_certidao_views.GerarObservacaoRagView.as_view(), name='gerar_observacao_rag'),
     path('movimentacoes/<int:pk>/', movimentacao_views.MovimentacaoDetailView.as_view(), name='movimentacao_detail'),
     path('movimentacoes/<int:pk>/executar/', movimentacao_views.MovimentacaoExecutarView.as_view(), name='movimentacao_executar'),
     path('movimentacoes/<int:pk>/dispensar/', movimentacao_views.MovimentacaoDispensarView.as_view(), name='movimentacao_dispensar'),

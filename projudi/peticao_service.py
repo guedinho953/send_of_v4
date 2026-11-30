@@ -120,6 +120,8 @@ TIPOS_MOVIMENTACAO = {
         'impugnacao_embargos_execucao',
         'decurso_manifestacao_adjudicacao',
         'decurso_cumprimento_liminar',
+        'recurso_inominado',
+        'contrarrazoes',
     )
 }
 

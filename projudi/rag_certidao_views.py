@@ -951,3 +951,179 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
                 f'{rag.get_modo_saida_display()}. Revise na lista de RAGs.',
             )
         return HttpResponseRedirect(reverse('projudi:rag_certidoes'))
+
+
+class GerarObservacaoRagView(LoginRequiredMixin, View):
+    """Gera uma observação 11383 ou uma prévia de intimação 581 pela RAG.
+
+    A escolha entre a observação tempestiva e a intempestiva é feita pela
+    data do protocolo em relação ao último dia do prazo. Se não houver
+    protocolo, usa a observação tempestiva (ou a única preenchida).
+    """
+
+    def post(self, request):
+        from datetime import datetime
+        from django.template import Context, Template
+        from projudi.cumprimento_service import CumprimentoService
+        from projudi.evento_processo_service import (
+            localizar_intimacao_do_processo,
+        )
+        from projudi.movimentacao_service import MovimentacaoService
+        from processes.models import Process, RAGExample
+
+        rag_id = (request.POST.get('rag_id') or '').strip()
+        processo = (request.POST.get('processo') or '').strip()
+        processo_url = (request.POST.get('processo_url') or '').strip()
+        evento_despacho = (
+            request.POST.get('evento_despacho') or '').strip()
+        evento_intimacao = (
+            request.POST.get('evento_intimacao') or '').strip()
+        parte = (request.POST.get('parte') or '').strip()
+        obs_temp = (
+            request.POST.get('observacao_tempestiva') or '').strip()
+        obs_intemp = (
+            request.POST.get('observacao_intempestiva') or '').strip()
+        data_protocolo_txt = (
+            request.POST.get('data_protocolo') or '').strip()
+        data_intimacao_txt = (
+            request.POST.get('data_intimacao') or '').strip()
+
+        voltar = HttpResponseRedirect(reverse('projudi:movimentacoes'))
+        if not rag_id.isdigit() or not processo:
+            messages.error(request, 'RAG ou processo não informado.')
+            return voltar
+        rag = RAGExample.objects.filter(
+            pk=int(rag_id), active=True).first()
+        if not rag:
+            messages.error(request, 'RAG não encontrada ou inativa.')
+            return voltar
+        modo = (rag.modo_saida or 'certidao').strip()
+        if modo not in ('observacao_11383', 'intimacao_581'):
+            messages.error(
+                request,
+                'Esta RAG está configurada para gerar certidão, não '
+                'observação.')
+            return voltar
+
+        obs_temp = obs_temp or (rag.observacao_tempestiva or '')
+        obs_intemp = obs_intemp or (rag.observacao_intempestiva or '')
+        if not (obs_temp or obs_intemp):
+            messages.error(
+                request,
+                'A RAG não tem observação tempestiva/intempestiva.')
+            return voltar
+
+        def _data(txt):
+            for fmt in ('%d/%m/%Y', '%Y-%m-%d'):
+                try:
+                    return datetime.strptime(txt, fmt).date()
+                except (TypeError, ValueError):
+                    continue
+            return None
+
+        data_protocolo = _data(data_protocolo_txt)
+        data_intimacao = _data(data_intimacao_txt)
+        evento_busca = evento_intimacao or evento_despacho
+        if not data_intimacao and evento_busca and processo_url:
+            try:
+                intima = localizar_intimacao_do_processo(
+                    request.user, processo_url, evento_busca, parte=parte)
+                if intima:
+                    data_intimacao = intima['data']
+                    evento_intimacao = (
+                        evento_intimacao or intima.get('evento') or '')
+            except Exception:
+                pass
+
+        dias = rag.prazo_dias or 15
+        ultimo_dia = None
+        data_decurso = None
+        if data_intimacao:
+            try:
+                prazo = CumprimentoService(
+                    request.user).contar_prazo_por_fluxo(
+                        'eletronico', data_intimacao, dias,
+                        modo='uteis',
+                        tenant=getattr(request.user, 'tenant', None))
+                ultimo_dia = prazo.ultimo_dia
+                data_decurso = prazo.data_decurso
+            except Exception:
+                pass
+
+        tempestivo = None
+        if data_protocolo and ultimo_dia:
+            tempestivo = data_protocolo <= ultimo_dia
+        if tempestivo is True:
+            texto = obs_temp
+        elif tempestivo is False:
+            texto = obs_intemp
+        else:
+            texto = obs_temp or obs_intemp
+
+        def _fmt(valor):
+            return valor.strftime('%d/%m/%Y') if valor else ''
+
+        ctx = {
+            'processo': processo,
+            'parte': parte,
+            'prazo_dias': dias,
+            'evento_despacho': evento_despacho,
+            'evento_intimacao': evento_intimacao,
+            'data_intimacao': _fmt(data_intimacao),
+            'ultimo_dia': _fmt(ultimo_dia),
+            'data_decurso': _fmt(data_decurso),
+        }
+        try:
+            texto = Template(texto).render(
+                Context(ctx, autoescape=False))
+        except Exception:
+            pass
+
+        proc = Process.objects.filter(number=processo).first()
+        if proc is None:
+            from base.utils import normalize_process_number
+            proc = Process.objects.filter(
+                number_normalized=normalize_process_number(
+                    processo).zfill(20)).first()
+        try:
+            record = MovimentacaoService(request.user).importar(
+                processo_numero=processo,
+                act_verb=(
+                    'certifique-se'
+                    if modo == 'observacao_11383' else 'intimar'),
+                observacao=texto,
+                categoria=(
+                    'registro' if modo == 'observacao_11383'
+                    else 'intimacao'),
+                origem='movimentacao',
+                processo_cnj=(proc.number if proc else processo),
+                parte_nome=parte,
+                rag_example=rag,
+                url_processo=processo_url,
+                codigo_movimentacao=(
+                    '11383' if modo == 'observacao_11383' else '581'),
+                descricao_movimentacao=(
+                    'Cumprimento de Ofício'
+                    if modo == 'observacao_11383' else 'Intimação'),
+            )
+        except Exception as exc:
+            messages.error(request, f'Erro ao criar observação: {exc}')
+            return voltar
+
+        if tempestivo is not None:
+            messages.info(
+                request,
+                'Texto escolhido: '
+                + ('TEMPESTIVO' if tempestivo else 'INTEMPESTIVO'))
+        if modo == 'observacao_11383':
+            messages.success(
+                request,
+                f'✅ Observação criada na fila (#{record.id}, 11383). '
+                'Confira e execute na Fila de Movimentações.')
+        else:
+            messages.success(
+                request,
+                f'✅ Prévia de intimação criada na fila (#{record.id}, 581). '
+                'Confira e use Intimar para confirmar.')
+        return HttpResponseRedirect(reverse(
+            'projudi:movimentacao_detail', args=[record.id]))

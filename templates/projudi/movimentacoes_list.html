@@ -43,6 +43,18 @@
     .campos-embargos { display:none; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:7px; padding:8px 10px; margin:8px 0 4px; gap:8px; flex-wrap:wrap; }
     .campos-embargos .campo label { color:#065f46; }
     .campos-decurso { display:none; gap:8px; flex-wrap:wrap; width:100%; }
+    .campos-recurso { display:none; gap:8px; flex-wrap:wrap; width:100%; background:#eff6ff; border:1px solid #bfdbfe; border-radius:7px; padding:8px 10px; }
+    .campos-recurso .campo label { color:#1e40af; }
+    .obs-rag-card { display:none; margin-top:12px; padding:12px 14px; border:1px solid #fde68a; background:#fffbeb; border-radius:8px; }
+    .obs-rag-card h4 { margin:0 0 4px; font-size:13px; color:#92400e; }
+    .obs-rag-card .obs-help { margin:0 0 10px; font-size:11px; color:#92400e; line-height:1.35; }
+    .obs-rag-card .obs-grid { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+    .obs-rag-card .obs-grid .campo { min-width:120px; }
+    .obs-rag-card label { font-size:11px; font-weight:600; color:#78350f; display:block; margin-bottom:3px; }
+    .obs-rag-card input, .obs-rag-card textarea { width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #fcd34d; border-radius:6px; font-size:11px; background:#fff; }
+    .obs-rag-card textarea { min-height:72px; resize:vertical; }
+    .obs-rag-card .obs-textos { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; }
+    @media (max-width:700px) { .obs-rag-card .obs-textos { grid-template-columns:1fr; } }
     .acoes { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:10px; }
     .btn-sm { padding:5px 10px; font-size:11px; border-radius:5px; }
     .rag-acoes { margin-top:8px; }
@@ -250,6 +262,28 @@
             </div>
         </div>
 
+        <div class="campos-recurso">
+            <div class="campo">
+                <label>Evento do recurso/petição</label>
+                <input name="evento_recurso" placeholder="ex.: 35" style="width:125px;">
+                <small>Usado na certidão de recurso/contrarrazões.</small>
+            </div>
+            <div class="campo">
+                <label>Recorrente / parte</label>
+                <input name="recorrente" placeholder="nome da parte" style="width:220px;">
+                <small>Opcional; ajuda a localizar a intimação e o polo.</small>
+            </div>
+            <div class="campo campo-situacao-recurso">
+                <label>Situação do recurso</label>
+                <select name="situacao_recurso" style="min-width:190px;">
+                    <option value="gratuidade">Tempestivo — gratuidade</option>
+                    <option value="preparo">Tempestivo — com preparo</option>
+                    <option value="intempestivo">Intempestivo</option>
+                </select>
+                <small>Usado na certidão de Recurso Inominado.</small>
+            </div>
+        </div>
+
         <div class="campos">
             <div class="campo">
                 <label>Data da intimação</label>
@@ -294,6 +328,60 @@
             </div>
         </div>
     </form>
+
+    <div class="obs-rag-card">
+        <h4 class="obs-titulo">📝 Gerar observação pela RAG</h4>
+        <p class="obs-help">
+            Esta RAG está configurada para gerar observação ou intimação,
+            não certidão. Escolha a data e confira os textos.
+        </p>
+        <form method="post" action="{% url 'projudi:gerar_observacao_rag' %}"
+              class="obs-rag-form"
+              onsubmit="return confirm('Criar esta observação na fila de movimentações?');">
+            {% csrf_token %}
+            <input type="hidden" name="rag_id" value="">
+            <input type="hidden" name="processo" value="{{ m.processo }}">
+            <input type="hidden" name="processo_url" value="{{ m.link_processo|default:'' }}">
+            <div class="obs-grid">
+                <div class="campo">
+                    <label>Evento do despacho</label>
+                    <input name="evento_despacho" placeholder="ex.: 74">
+                </div>
+                <div class="campo">
+                    <label>Evento da intimação</label>
+                    <input name="evento_intimacao" placeholder="ex.: 77">
+                </div>
+                <div class="campo">
+                    <label>Data da intimação</label>
+                    <input name="data_intimacao" placeholder="dd/mm/aaaa">
+                </div>
+                <div class="campo">
+                    <label>Data do protocolo</label>
+                    <input name="data_protocolo" placeholder="dd/mm/aaaa">
+                </div>
+                <div class="campo" style="flex:1;">
+                    <label>Parte</label>
+                    <input name="parte" placeholder="parte intimada (opcional)">
+                </div>
+            </div>
+            <div class="obs-textos">
+                <div>
+                    <label>Observação se TEMPESTIVO</label>
+                    <textarea name="observacao_tempestiva"></textarea>
+                </div>
+                <div>
+                    <label>Observação se INTEMPESTIVO</label>
+                    <textarea name="observacao_intempestiva"></textarea>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-sm" style="background:#b45309; color:#fff;">
+                📝 Criar observação
+            </button>
+            <span style="font-size:10px; color:#92400e; margin-left:6px;">
+                A escolha tempestiva/intempestiva usa a data do protocolo.
+            </span>
+        </form>
+    </div>
 
     <div class="acoes">
         <form method="post" action="{% url 'projudi:movimentacao_criar_rag' %}"
@@ -702,6 +790,49 @@ function atualizarAssinatura() {
                     if (campo && dados.movimentacao_simples
                             && dados.rag_id) {
                         campo.value = String(dados.rag_id);
+                    }
+                }
+
+                const obsCard = card.querySelector('.obs-rag-card');
+                const obsForm = obsCard
+                    ? obsCard.querySelector('.obs-rag-form') : null;
+                if (obsCard && obsForm) {
+                    const modo = dados.modo_saida || 'certidao';
+                    const mostrarObs = (
+                        modo === 'observacao_11383'
+                        || modo === 'intimacao_581'
+                    );
+                    obsCard.style.display = mostrarObs ? 'block' : 'none';
+                    if (mostrarObs) {
+                        const set = function (name, value) {
+                            const campo = obsForm.querySelector(
+                                '[name="' + name + '"]');
+                            if (campo) campo.value = value || '';
+                        };
+                        set('rag_id', dados.rag_id || '');
+                        set('evento_despacho', dados.evento_despacho || '');
+                        set('evento_intimacao', dados.evento_intimacao || '');
+                        set('observacao_tempestiva',
+                            dados.observacao_tempestiva || '');
+                        set('observacao_intempestiva',
+                            dados.observacao_intempestiva || '');
+                        const titulo = obsCard.querySelector('.obs-titulo');
+                        if (titulo) {
+                            titulo.textContent = (
+                                modo === 'observacao_11383'
+                                ? '📝 Gerar observação (11383)'
+                                : '📨 Preparar intimação (581)'
+                            );
+                        }
+                        const botao = obsForm.querySelector(
+                            'button[type="submit"]');
+                        if (botao) {
+                            botao.textContent = (
+                                modo === 'observacao_11383'
+                                ? '📝 Criar observação'
+                                : '📨 Preparar intimação'
+                            );
+                        }
                     }
                 }
             }
