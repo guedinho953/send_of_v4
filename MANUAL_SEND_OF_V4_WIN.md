@@ -1012,6 +1012,12 @@ Script do modelo: `criar_modelo_mandado_entrega.py`.
 > Em página digitalizada ou manuscrita (como o evento 72, p. 28 do
 > `0001870-06.2025.8.05.0191`), a imagem é exibida para conferência e a
 > transcrição é confirmada manualmente.
+>
+> A transcrição confirmada fica salva em `BensEventoAdjudicacao`
+> (processo + evento + página). Na próxima abertura o campo **Bens
+> penhorados** já vem preenchido, com os valores, e pode ser editado.
+> Migração: `0029_benseventoadjudicacao`. Para semear o evento 72, rode
+> `seed_bens_evento_72_carta.py`.
 
 A leitura usa `form[name=formCumprimento*]` (o `codCumprimento` está em
 campo oculto; a página não traz link pronto de expedição). O botão

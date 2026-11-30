@@ -121,7 +121,9 @@
             </div>
             <div class="ca-muted" style="margin:-4px 0 10px;">
                 Formato: <code>quantidade; descrição; valor</code>. O total é calculado automaticamente.
-                {% if bens_auto %}
+                {% if bens_origem == 'cache' %}
+                    <br><strong style="color:#059669;">✅ Transcrição salva deste evento — confira e edite se necessário.</strong>
+                {% elif bens_auto %}
                     <br><strong style="color:#059669;">✅ Bens e total extraídos automaticamente do evento.</strong>
                 {% elif total_documento %}
                     <br><strong style="color:#059669;">✅ Total do documento: R$ {{ total_documento }}.</strong>

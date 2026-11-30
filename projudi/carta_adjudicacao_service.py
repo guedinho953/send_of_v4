@@ -545,17 +545,44 @@ class CartaAdjudicacaoService:
                     proc['url'], evento, pagina)
             except Exception as exc:
                 erro = str(exc)
+        from .models import BensEventoAdjudicacao
+
         texto_evento = (extra or {}).get('texto') or ''
-        itens = parse_bens(texto_evento)
-        total_doc = parse_total(texto_evento)
-        total = total_doc or sum(i['valor'] for i in itens)
+        cache = None
+        if evento:
+            cache = BensEventoAdjudicacao.objects.filter(
+                processo=numero,
+                evento=str(evento).strip(),
+                pagina=pagina,
+            ).first()
+
+        if cache and (cache.bens_texto or '').strip():
+            # Transcrição já confirmada/editada pelo usuário: tem
+            # prioridade sobre a leitura automática do PDF.
+            itens = parse_bens(cache.bens_texto)
+            bens_texto = cache.bens_texto
+            total = _valor_float(cache.valor_total) or sum(
+                i['valor'] for i in itens)
+            valor_extenso = cache.valor_extenso or ''
+            total_doc = _valor_float(cache.valor_total)
+            origem = 'cache'
+        else:
+            itens = parse_bens(texto_evento)
+            total_doc = parse_total(texto_evento)
+            total = total_doc or sum(i['valor'] for i in itens)
+            bens_texto = bens_para_texto(itens)
+            valor_extenso = ''
+            origem = 'pdf' if itens else ''
+
         return {
             'processo': proc,
             'evento': extra,
             'erro_evento': erro,
             'bens': itens,
             'bens_auto': bool(itens),
+            'bens_origem': origem,
             'total_documento': _fmt_valor(total_doc) if total_doc else '',
-            'bens_texto': bens_para_texto(itens),
+            'bens_texto': bens_texto,
             'valor_total': _fmt_valor(total),
+            'valor_extenso': valor_extenso,
         }

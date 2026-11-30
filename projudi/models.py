@@ -308,6 +308,35 @@ class MandadoLog(TimeStampedModel):
         return f'[{self.tipo}] {self.mandado.numero_mandado if self.mandado else "?"}'
 
 
+class BensEventoAdjudicacao(TimeStampedModel):
+    """Transcrição confirmada dos bens de um evento (carta de adjudicação).
+
+    Serve de cache para PDFs digitalizados/manuscritos: na primeira vez o
+    usuário confere/edita; nas próximas o formulário já abre preenchido.
+    """
+    processo = models.CharField('Processo (CNJ)', max_length=25, db_index=True)
+    evento = models.CharField('Evento', max_length=20)
+    pagina = models.PositiveIntegerField('Página', default=1)
+    bens_texto = models.TextField('Bens (texto editável)', blank=True)
+    valor_total = models.CharField('Valor total', max_length=50, blank=True)
+    valor_extenso = models.CharField('Valor por extenso', max_length=250, blank=True)
+    user = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='bens_eventos_adjudicacao',
+    )
+
+    class Meta:
+        verbose_name = 'Bens de evento (adjudicação)'
+        verbose_name_plural = 'Bens de eventos (adjudicação)'
+        unique_together = [('processo', 'evento', 'pagina')]
+        ordering = ['-updated_at']
+
+    def __str__(self):
+        return f'{self.processo} — evento {self.evento}, p. {self.pagina}'
+
+
 class CumprimentoRecord(TimeStampedModel):
     """Registro de cumprimento de ato de secretaria (não mandado/ofício).
 

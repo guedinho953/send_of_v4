@@ -195,6 +195,7 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             'endereco': '',
             'bens_texto': '',
             'bens_auto': False,
+            'bens_origem': '',
             'total_documento': '',
             'valor_total': '',
             'valor_extenso': '',
@@ -242,9 +243,12 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
                     'endereco': proc.get('endereco') or '',
                     'bens_texto': dados.get('bens_texto') or '',
                     'bens_auto': bool(dados.get('bens_auto')),
+                    'bens_origem': dados.get('bens_origem') or '',
                     'total_documento': (
                         dados.get('total_documento') or ''),
                     'valor_total': dados.get('valor_total') or '',
+                    'valor_extenso': (
+                        dados.get('valor_extenso') or ''),
                     'evento': dados.get('evento'),
                     'erro_evento': dados.get('erro_evento') or '',
                 })
@@ -290,6 +294,26 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
         })
         if not ctx['destinatario']:
             ctx['destinatario'] = ctx['executado']
+
+        # Guarda a transcrição confirmada/editada para o próximo acesso
+        # (essencial para PDF digitalizado/manuscrito).
+        if ctx['processo_numero'] and ctx['evento_numero']:
+            try:
+                from .models import BensEventoAdjudicacao
+
+                BensEventoAdjudicacao.objects.update_or_create(
+                    processo=ctx['processo_numero'],
+                    evento=str(ctx['evento_numero']),
+                    pagina=int(ctx['pagina'] or 1),
+                    defaults={
+                        'bens_texto': bens_texto,
+                        'valor_total': ctx['valor_total'],
+                        'valor_extenso': ctx['valor_extenso'],
+                        'user': request.user,
+                    },
+                )
+            except Exception:
+                pass
 
         from .documento_logo import logo_data_uri
 
