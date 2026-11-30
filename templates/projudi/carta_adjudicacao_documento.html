@@ -22,12 +22,13 @@
     </div>
 
     <p style="text-align:justify; text-indent:40px;">
-        Aos {{ data }}, nesta Secretaria, por ordem do MM. Juiz de Direito da
-        {{ vara|default:"2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO AFONSO-BA" }},
-        Dr. <strong>{{ juiz }}</strong>, tendo sido penhorado do(s) devedor(es)
-        <strong>{{ executado }}</strong>, os bens abaixo descritos{% if evento_numero %},
-        penhorados no evento <strong>{{ evento_numero }}</strong>{% if evento_data %}
-        em {{ evento_data }}{% endif %}{% endif %}:
+        Aos {{ data }}, nesta Secretaria, por ordem do MM. Juiz de Direito
+        da {{ vara|default:"2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO AFONSO-BA" }},
+        Dr. <strong>{{ juiz }}</strong>, tendo sido penhorados do(s)
+        devedor(es) <strong>{{ executado }}</strong> os bens abaixo
+        descritos, conforme evento
+        <strong>{{ evento_numero|default:"não informado" }}</strong>{% if evento_data %}
+        ({{ evento_data }}){% endif %}:
     </p>
 
     <div style="margin:14px 0 16px 40px; text-align:justify; line-height:1.55;">
@@ -42,20 +43,21 @@
     </div>
 
     <p style="text-align:justify; text-indent:40px;">
-        Perfazendo um total de bens em
-        <strong>R$ {{ valor_total }}</strong> ({{ valor_extenso }}),
-        adjudica a <strong>{{ exequente }}</strong>, o(s) mencionado(s)
-        bem(ns), como já o fizera(m) nos presentes autos.
+        Perfazendo o valor total de <strong>R$ {{ valor_total }}</strong>
+        ({{ valor_extenso }}), adjudica a <strong>{{ exequente }}</strong>
+        o(s) bem(ns) acima descrito(s), nos termos da decisão proferida
+        nos presentes autos.
     </p>
 
     <p style="text-align:justify; text-indent:40px;">
-        E para constar, lavrei o presente auto, que lido e achado conforme,
-        vai devidamente assinado pelo Exmo. Juiz, por mim Secretária desta
-        Vara e pela adjudicante.
+        E para constar, lavrei o presente auto, que, lido e achado conforme,
+        vai devidamente assinado pelo Exmo. Juiz, por mim,
+        {{ servidor_cargo|default:"Servidor(a) de Secretaria" }}, e pela
+        adjudicante.
     </p>
 
-    {% if evento_numero %}
-    <div style="font-size:9pt; color:#4b5563; margin:10px 0 0; text-align:justify;">
+    {% if evento_ato or evento_documento %}
+    <div style="font-size:9pt; color:#4b5563; margin:8px 0 0; text-align:justify;">
         <strong>Evento da penhora:</strong> {{ evento_numero }}
         {% if evento_data %} — {{ evento_data }}{% endif %}
         {% if evento_ato %} — {{ evento_ato }}{% endif %}
@@ -72,7 +74,8 @@
 
     <div style="margin-top:28px; text-align:center; font-size:10pt; line-height:1.45;">
         __________________________________________<br>
-        Secretária desta Vara
+        <strong>{{ servidor_nome|default:"Servidor(a) de Secretaria" }}</strong><br>
+        {{ servidor_cargo|default:"Servidor(a) de Secretaria" }}
     </div>
 
     {% if destinatario %}

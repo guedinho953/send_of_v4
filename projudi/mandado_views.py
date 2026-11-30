@@ -18,6 +18,7 @@ from django.views.decorators.csrf import csrf_exempt
 from .models import MandadoRecord, MandadoLog, ProjudiSession
 from .mandado_service import MandadoService
 from .services import ProjudiService
+from .assinantes import ASSINANTE_PADRAO, ASSINANTES
 
 
 class MandadoDashboardView(LoginRequiredMixin, TemplateView):
@@ -90,6 +91,20 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
     def _contexto_base(self, request):
         from datetime import date
 
+        nome_usuario = (
+            getattr(request.user, 'full_name', '')
+            or getattr(request.user, 'get_full_name', lambda: '')()
+            or ''
+        ).strip()
+        chave_assinante = next(
+            (
+                chave for chave, (nome, _cargo) in ASSINANTES.items()
+                if nome_usuario and nome.lower() == nome_usuario.lower()
+            ),
+            ASSINANTE_PADRAO,
+        )
+        nome_padrao, cargo_padrao = ASSINANTES[chave_assinante]
+
         return {
             'processo_numero': '',
             'evento_numero': '',
@@ -112,6 +127,17 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
                 'DE PAULO AFONSO-BA'
             ),
             'comarca': 'PAULO AFONSO-BA',
+            'assinante': chave_assinante,
+            'assinantes': [
+                {
+                    'chave': chave,
+                    'nome': dados[0],
+                    'cargo': dados[1],
+                }
+                for chave, dados in ASSINANTES.items()
+            ],
+            'servidor_nome': nome_padrao,
+            'servidor_cargo': cargo_padrao,
             'evento': None,
             'evento_data': '',
             'evento_ato': '',
@@ -226,6 +252,23 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             'evento_documento': (
                 request.POST.get('evento_documento') or '').strip(),
         })
+
+        assinante = (
+            request.POST.get('assinante') or ASSINANTE_PADRAO).strip()
+        if assinante == 'outro':
+            servidor_nome = (
+                request.POST.get('servidor_nome') or '').strip()
+            servidor_cargo = (
+                request.POST.get('servidor_cargo') or '').strip()
+        else:
+            if assinante not in ASSINANTES:
+                assinante = ASSINANTE_PADRAO
+            servidor_nome, servidor_cargo = ASSINANTES[assinante]
+        ctx.update({
+            'assinante': assinante,
+            'servidor_nome': servidor_nome,
+            'servidor_cargo': servidor_cargo,
+        })
         if not ctx['destinatario']:
             ctx['destinatario'] = ctx['executado']
 
@@ -276,6 +319,8 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             'evento_data': ctx['evento_data'],
             'evento_ato': ctx['evento_ato'],
             'evento_documento': ctx['evento_documento'],
+            'servidor_nome': ctx['servidor_nome'],
+            'servidor_cargo': ctx['servidor_cargo'],
             'destinatario': ctx['destinatario'],
             'endereco': ctx['endereco'],
         }

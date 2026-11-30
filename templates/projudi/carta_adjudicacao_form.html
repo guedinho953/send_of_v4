@@ -190,6 +190,30 @@
                 </label>
             </div>
 
+            <div class="ca-row" style="align-items:flex-end;">
+                <label>Servidor que assina
+                    <select name="assinante" id="assinanteCarta">
+                        {% for a in assinantes %}
+                        <option value="{{ a.chave }}"
+                                data-nome="{{ a.nome }}"
+                                data-cargo="{{ a.cargo }}"
+                                {% if assinante == a.chave %}selected{% endif %}>
+                            {{ a.nome }} — {{ a.cargo }}
+                        </option>
+                        {% endfor %}
+                        <option value="outro" {% if assinante == 'outro' %}selected{% endif %}>Outro (digitar)</option>
+                    </select>
+                </label>
+                <label>Nome do servidor
+                    <input name="servidor_nome" id="servidorNomeCarta"
+                           value="{{ servidor_nome|default:'' }}">
+                </label>
+                <label>Cargo
+                    <input name="servidor_cargo" id="servidorCargoCarta"
+                           value="{{ servidor_cargo|default:'' }}">
+                </label>
+            </div>
+
             <div class="ca-actions">
                 <button type="submit" name="acao" value="gerar" class="btn" style="background:#059669;">
                     📄 Gerar carta
@@ -259,4 +283,30 @@
     </div>
 {% endif %}
 
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const sel = document.getElementById('assinanteCarta');
+    const nome = document.getElementById('servidorNomeCarta');
+    const cargo = document.getElementById('servidorCargoCarta');
+    if (!sel || !nome || !cargo) return;
+
+    function atualizar() {
+        if (sel.value === 'outro') {
+            nome.readOnly = false;
+            cargo.readOnly = false;
+            return;
+        }
+        const opt = sel.options[sel.selectedIndex];
+        nome.value = opt.dataset.nome || '';
+        cargo.value = opt.dataset.cargo || '';
+        nome.readOnly = true;
+        cargo.readOnly = true;
+    }
+    sel.addEventListener('change', atualizar);
+    atualizar();
+})();
+</script>
 {% endblock %}
