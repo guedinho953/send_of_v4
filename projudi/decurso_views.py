@@ -27,6 +27,7 @@ class CertidaoDecursoPagamentoView(LoginRequiredMixin, View):
             'processo': '',
             'evento': '',
             'executado': '',
+            'template_id': '',
         }
         context.update(extra)
         return context
@@ -39,6 +40,10 @@ class CertidaoDecursoPagamentoView(LoginRequiredMixin, View):
                 processo=(request.GET.get('processo') or '').strip(),
                 evento=(request.GET.get('evento') or '').strip(),
                 executado=(request.GET.get('executado') or '').strip(),
+                template_id=(
+                    request.GET.get('template_id') or '').strip()
+                if (request.GET.get('template_id') or '').strip().isdigit()
+                else '',
             ),
         )
 
@@ -46,6 +51,10 @@ class CertidaoDecursoPagamentoView(LoginRequiredMixin, View):
         processo = (request.POST.get('processo') or '').strip()
         evento = (request.POST.get('evento') or '').strip()
         executado = (request.POST.get('executado') or '').strip()
+        template_id_txt = (
+            request.POST.get('template_id') or '').strip()
+        template_id = (
+            int(template_id_txt) if template_id_txt.isdigit() else None)
 
         if not processo:
             messages.error(request, 'Informe o processo.')
@@ -92,6 +101,7 @@ class CertidaoDecursoPagamentoView(LoginRequiredMixin, View):
                 resultado,
                 servidor=servidor,
                 servidor_cargo=servidor_cargo,
+                template_id=template_id,
             )
         except Exception as exc:
             messages.error(

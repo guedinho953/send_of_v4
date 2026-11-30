@@ -97,12 +97,22 @@ def _contexto(resultado, servidor, servidor_cargo):
     }
 
 
-def gerar_preview(resultado, servidor, servidor_cargo, saida=None):
-    """Renderiza o template e salva o HTML de preview em ``var/``."""
+def gerar_preview(resultado, servidor, servidor_cargo, saida=None,
+                  template_id=None):
+    """Renderiza o template e salva o HTML de preview em ``var/``.
+
+    Se ``template_id`` for informado (ex.: modelo da RAG #42), usa esse
+    template em vez do modelo padrão de decurso.
+    """
     from processes.models import DocumentTemplate
 
-    tpl = DocumentTemplate.objects.filter(
-        name=NOME_TEMPLATE, active=True).first()
+    tpl = None
+    if template_id:
+        tpl = DocumentTemplate.objects.filter(
+            id=template_id, template_type='certidao', active=True).first()
+    if not tpl:
+        tpl = DocumentTemplate.objects.filter(
+            name=NOME_TEMPLATE, active=True).first()
     if not tpl:
         raise RuntimeError(
             f'Template "{NOME_TEMPLATE}" não encontrado. '
@@ -176,9 +186,10 @@ def registrar(resultado, certidao_path='', servidor='',
 
 
 def gerar_e_registrar(resultado, servidor, servidor_cargo,
-                      saida=None, nao_registrar=False):
+                      saida=None, nao_registrar=False, template_id=None):
     html, caminho = gerar_preview(
-        resultado, servidor, servidor_cargo, saida=saida)
+        resultado, servidor, servidor_cargo, saida=saida,
+        template_id=template_id)
     registro = None
     if not nao_registrar:
         registro = registrar(

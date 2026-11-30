@@ -152,7 +152,7 @@
                     <td>
                         <a class="btn btn-sm link-decurso"
                            data-processo="{{ m.processo }}"
-                           href="{% url 'projudi:certidao_decurso_pagamento' %}?processo={{ m.processo }}"
+                           href="{% url 'projudi:certidao_decurso_pagamento' %}?processo={{ m.processo }}{% if m.sugestao_cache.template_id %}&template_id={{ m.sugestao_cache.template_id }}{% endif %}"
                            style="background:#0891b2; color:#fff; margin-bottom:4px; {% if m.sugestao_cache.tipo_certidao == 'decurso_pagamento' and m.sugestao_cache.rag_encontrada %}display:inline-block;{% else %}display:none;{% endif %}">
                             📄 Gerar decurso de pagamento
                         </a>
@@ -682,7 +682,11 @@ async function carregarSugestao(el, ragId) {
                         || linkDecurso.dataset.processo || '';
                     linkDecurso.href =
                         "{% url 'projudi:certidao_decurso_pagamento' %}" +
-                        '?processo=' + encodeURIComponent(proc);
+                        '?processo=' + encodeURIComponent(proc)
+                        + (dados.template_id
+                            ? '&template_id=' + encodeURIComponent(
+                                dados.template_id)
+                            : '');
                 }
             }
             const criarRag = linha.querySelector('.form-criar-rag');
