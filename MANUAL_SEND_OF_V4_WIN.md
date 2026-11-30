@@ -466,6 +466,27 @@ caracteres** no formulário.
 > `"prazo_intimacao": "4"` precisam estar coerentes: `4` = 15 dias no
 > painel do Projudi.
 
+**Exemplo — intimar somente o credor/exequente (5 dias):**
+
+```json
+{
+  "tipo": "intimacao_eletronica",
+  "fluxo": "movimentar",
+  "codigo_mov": "581",
+  "descricao_mov": "Intimação",
+  "polo": "autores",
+  "prazo_intimacao": "2",
+  "motivo_intimacao": "3",
+  "tipo_intimacao": "geral",
+  "intimacao_individual": true,
+  "observacao": "DESPACHO ¹ Intime(m)-se o(a) credor(a) para apresentar manifestação no prazo de 05 (cinco) dias, sob pena de arquivamento, conforme o Despacho retro."
+}
+```
+
+O executor só marca as partes eletrônicas do polo `autores`. Se nenhuma
+parte do polo receber por meio eletrônico, ele **não executa** a
+movimentação — não intima os réus nem usa fallback.
+
 **Configurar em outro PC (RAG #37 ou pelo processo):**
 
 ```powershell

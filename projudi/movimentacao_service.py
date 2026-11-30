@@ -2481,6 +2481,14 @@ class MovimentacaoService:
                 print('   🎯 Intimação individual: '
                       f'{len(partes_intimar)} parte(s) eletrônica(s)')
 
+        # Polo escolhido sem nenhuma parte eletrônica: NÃO executar.
+        # Vale principalmente para "só o autor/exequente": se ele não
+        # recebe por meio eletrônico, não se intima ninguém.
+        if intimacao_individual and not partes_intimar:
+            print('   ⏸️ Nenhuma parte eletrônica no polo escolhido '
+                  '(intimação individual) — não executando.')
+            return False
+
         print(f'   🔷 Iniciando intimação eletrônica...')
         if cod_analise:
             print(f'      Via MovimentarAnalise?codAnalise={cod_analise}')
