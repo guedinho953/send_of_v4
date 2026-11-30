@@ -534,12 +534,21 @@ Script: `criar_rag_custas_desarquivamento_partes.py`.
 - Se o próprio alvo não tiver canal eletrônico, não executa — fazer
   manualmente. Se quiser intimar mais de um réu específico, coloque os
   trechos na lista: `["INBURSA", "BRADESCO"]`.
-- Para incluir **também a autora/exequente**, troque o polo para
-  `"polo": "todos"` e acrescente o nome (ou trecho único) dela:
+- Para incluir **também a autora/exequente no estado atual**, troque o
+  polo para `"polo": "todos"` e acrescente o nome (ou trecho único) dela:
   `"partes_intimar": ["INBURSA", "MARIA"]`. O painel abre Autoras e Rés e
   marca somente esses alvos.
 - O `polo` precisa ser o polo do alvo (`res` para executado/réu;
   `autores` para exequente/autor).
+
+> **Planejado — não implementado no momento:** para não gravar o nome da
+> autora em cada RAG (os processos e nomes mudam), a ideia é aceitar
+> tokens de polo em `partes_intimar`, por exemplo
+> `["__AUTORAS__", "INBURSA"]`. Os tokens `__AUTORAS__`/`__EXEQUENTES__`
+> seriam trocados por todos os autores/exequentes do processo, e
+> `__REUS__`/`__EXECUTADOS__` por todos os réus/executados. Até a
+> implementação, use o nome/trecho literal da autora ou faça a intimação
+> manualmente.
 
 **ADV e e-mail habilitado contam como eletrônico:** parte com advogado
 constituído (`tem_advogado`/`has_lawyer`) ou com **e-mail habilitado para
