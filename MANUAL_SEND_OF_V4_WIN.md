@@ -492,6 +492,12 @@ Com **`exigir_todos_eletronicos: true`**, a regra é “todos ou nada”: se
 um autor recebe eletronicamente e outro não, **não executa nenhum**. Se
 a chave for `false`, ele intima somente os que recebem eletronicamente.
 
+**Regra padrão das movimentações simples:** exigir **todos** do polo
+destinatário no meio eletrônico — e-mail habilitado (opt-in/envelope),
+ADV ou domicílio CNJ. Se alguma parte do polo não tiver canal eletrônico,
+não executa. Exceções podem gravar `"exigir_todos_eletronicos": false`
+no passo.
+
 **ADV e e-mail habilitado contam como eletrônico:** parte com advogado
 constituído (`tem_advogado`/`has_lawyer`) ou com **e-mail habilitado para
 receber intimações** (`recebe_intimacao_email`/`receives_email_intimation`

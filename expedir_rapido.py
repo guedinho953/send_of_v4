@@ -662,6 +662,29 @@ def _intimacao_individual_padrao(passo, rag):
         return False
 
 
+def _exigir_todos_eletronicos_padrao(passo, rag):
+    """Movimentação simples: por padrão, polo todo eletrônico.
+
+    Exceções podem gravar ``exigir_todos_eletronicos: false`` no passo.
+    """
+    if 'exigir_todos_eletronicos' in passo:
+        return bool(passo.get('exigir_todos_eletronicos'))
+    try:
+        from processes.rag_movimentacao import (
+            sequencia_movimentacao_simples,
+        )
+
+        seq = getattr(rag, 'sequencia_cumprimento', None)
+        if seq is None and isinstance(rag, dict):
+            seq = rag.get('sequencia_cumprimento')
+        return bool(
+            seq and sequencia_movimentacao_simples(
+                seq, incluir_intimacao=True)
+        )
+    except Exception:
+        return False
+
+
 def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                                 session, cookies_dict, user, rag=None):
     """Executa cada passo da sequencia_cumprimento."""
@@ -1169,8 +1192,8 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     partes_intimar=_partes_intimar_do_passo(passo),
                     intimacao_individual=_intimacao_individual_padrao(
                         passo, rag),
-                    exigir_todos_eletronicos=bool(
-                        passo.get('exigir_todos_eletronicos', False)),
+                    exigir_todos_eletronicos=(
+                        _exigir_todos_eletronicos_padrao(passo, rag)),
                     fallback_template_id=passo.get('fallback_template_id'),
                     fallback_subtipo=passo.get('fallback_subtipo'),
                     fallback_prazo=passo.get('fallback_prazo'),
@@ -1266,8 +1289,8 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     partes_intimar=_partes_intimar_do_passo(passo),
                     intimacao_individual=_intimacao_individual_padrao(
                         passo, rag),
-                    exigir_todos_eletronicos=bool(
-                        passo.get('exigir_todos_eletronicos', False)),
+                    exigir_todos_eletronicos=(
+                        _exigir_todos_eletronicos_padrao(passo, rag)),
                     fallback_template_id=passo.get('fallback_template_id'),
                     fallback_subtipo=passo.get('fallback_subtipo'),
                     fallback_prazo=passo.get('fallback_prazo'),

@@ -2011,6 +2011,7 @@ class MovimentacaoService:
             return True
         return any(k in html for k in (
             'processo movimentado com sucesso',
+            'dados do processo',
             'movimentação incluída', 'movimentacao incluida',
             'movimentação cadastrada', 'movimentacao cadastrada',
             'operação realizada', 'operacao realizada',
@@ -2314,6 +2315,52 @@ class MovimentacaoService:
                               f'({cls.get("classe") or "?"})')
                     except Exception:
                         pass
+
+                # Partes eletrônicas por polo. Precisa rodar SEMPRE,
+                # mesmo quando ainda não há histórico de intimação (ints
+                # vazio), senão a intimação individual fica sem alvos.
+                tem_eletronico = False
+                try:
+                    from projudi.partes_inominado import (
+                        extrair_partes_processo,
+                    )
+
+                    for p in extrair_partes_processo(parser, parser.soup):
+                        nome = (p.get('nome') or '').strip()
+                        if not nome:
+                            continue
+                        papel = (
+                            p.get('papel') or p.get('tipo') or ''
+                        ).upper()
+                        autor = any(k in papel for k in (
+                            'PROMOVENTE', 'AUTOR', 'EXEQUENTE'))
+                        reu = any(k in papel for k in (
+                            'PROMOVIDO', 'REU', 'RÉU', 'EXECUTADO'))
+                        if autor:
+                            partes_todas_autoras.append(nome)
+                        elif reu:
+                            partes_todas_res.append(nome)
+                        # E-mail habilitado (opt-in/envelope) ou advogado
+                        # também são canal eletrônico.
+                        if not (
+                                p.get('domicilio_cnj')
+                                or p.get('has_domicilio_cnj')
+                                or p.get('recebe_intimacao_email')
+                                or p.get('receives_email_intimation')
+                                or p.get('tem_advogado')
+                                or p.get('has_lawyer')):
+                            continue
+                        if autor:
+                            partes_eletronicas_autoras.append(nome)
+                        elif reu:
+                            partes_eletronicas_res.append(nome)
+                    tem_eletronico = bool(
+                        partes_eletronicas_autoras
+                        or partes_eletronicas_res)
+                except Exception as exc:
+                    print(f'   ⚠️ Partes eletrônicas: {exc}')
+                    tem_eletronico = False
+
                 if expedir_ar:
                     # Canal decidido pelo FluxoDecisor como AR/correios —
                     # o pre-check de canal da ELETRÔNICA não se aplica.
@@ -2349,48 +2396,6 @@ class MovimentacaoService:
                     # histórico: parte com envelope (intimação eletrônica) ou
                     # Domicílio CNJ (favicon) intima eletronicamente — NUNCA
                     # cai no fallback de mandado. ──
-                    tem_eletronico = False
-                    try:
-                        from projudi.partes_inominado import (
-                            extrair_partes_processo,
-                        )
-
-                        for p in extrair_partes_processo(parser, parser.soup):
-                            nome = (p.get('nome') or '').strip()
-                            if not nome:
-                                continue
-                            papel = (
-                                p.get('papel') or p.get('tipo') or ''
-                            ).upper()
-                            autor = any(k in papel for k in (
-                                'PROMOVENTE', 'AUTOR', 'EXEQUENTE'))
-                            reu = any(k in papel for k in (
-                                'PROMOVIDO', 'REU', 'RÉU', 'EXECUTADO'))
-                            if autor:
-                                partes_todas_autoras.append(nome)
-                            elif reu:
-                                partes_todas_res.append(nome)
-                            # Advogado constituído também recebe pelo
-                            # DJEN/meio eletrônico (o parser expõe
-                            # tem_advogado). Não exigir apenas o
-                            # domicílio CNJ da própria parte.
-                            if not (
-                                    p.get('domicilio_cnj')
-                                    or p.get('has_domicilio_cnj')
-                                    or p.get('recebe_intimacao_email')
-                                    or p.get('receives_email_intimation')
-                                    or p.get('tem_advogado')
-                                    or p.get('has_lawyer')):
-                                continue
-                            if autor:
-                                partes_eletronicas_autoras.append(nome)
-                            elif reu:
-                                partes_eletronicas_res.append(nome)
-                        tem_eletronico = bool(
-                            partes_eletronicas_autoras
-                            or partes_eletronicas_res)
-                    except Exception:
-                        tem_eletronico = False
                     if tem_eletronico:
                         print('   ✅ Parte(s) com Domicílio CNJ/eletrônico — intimando eletronicamente (sem fallback de mandado)')
                     elif ultimo_meio in ('mandado', 'precatoria'):
