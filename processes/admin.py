@@ -151,7 +151,7 @@ class RAGExampleAdmin(admin.ModelAdmin):
                     'resumo_bloqueio', 'resumo_fluxo', 'resumo_sequencia']
     list_filter = ['active', EhBloqueioFilter, EhFluxoMovimentarFilter]
     search_fields = ['process__number', 'despacho_ato']
-    filter_horizontal = ['suggested_templates']
+    autocomplete_fields = ['suggested_templates']
     fieldsets = [
         ('Processo', {'fields': [
             'process', 'oficio', 'evento_despacho',
@@ -166,9 +166,11 @@ class RAGExampleAdmin(admin.ModelAdmin):
           'description':
               'Usados na fila de movimentações para sugerir a certidão, '
               'aplicar o localizador junto com a juntada e pré-selecionar '
-              'a conclusão ao juiz. Em <strong>suggested_templates</strong>, '
-              'escolha o modelo da certidão (ex.: ID 12 — MUDANÇA DECURSO '
-              'DO PRAZO PAGAMENTO VOLUNTÁRIO).'}),
+              'a conclusão ao juiz. <strong>tipo_certidao</strong> é o '
+              'TIPO (ex.: decurso_pagamento), não o modelo. O MODELO do '
+              'documento (ex.: ID 12 — MUDANÇA DECURSO DO PRAZO PAGAMENTO '
+              'VOLUNTÁRIO) é escolhido em '
+              '<strong>suggested_templates</strong>.'}),
         ('Cumprimentos e documentos do despacho',
          {'fields': ['cumprimentos', 'documentos'],
           'description':
