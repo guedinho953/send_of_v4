@@ -575,8 +575,12 @@ def executar_juntada(registro, user, plano=None, enviar_contador=False):
         url_processo=plano['processo_url'],
         codigo_movimentacao='581',
         descricao_movimentacao=plano['template_nome'],
-        tipo_localizador=plano.get('tipo_localizador') or '',
-        localizador=plano.get('localizador') or '',
+        tipo_localizador=(
+            plano.get('tipo_localizador') or ''
+            if plano.get('aplicar_localizador') else ''),
+        localizador=(
+            plano.get('localizador') or ''
+            if plano.get('aplicar_localizador') else ''),
     )
     service.criar_log(
         record,

@@ -172,6 +172,10 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
         plano['agendar_localizador'] = agendar_localizador
         plano['agendar_contadoria'] = agendar_contadoria
         plano['enviar_mp'] = enviar_mp
+        # Só aplica localizador na ação explícita Juntar + localizador.
+        # Na juntada simples, o localizador existente não pode fazer o
+        # sistema pular a juntada da certidão.
+        plano['aplicar_localizador'] = (acao == 'juntar_localizador')
 
         if acao in ('intimar', 'juntar_intimar') and not plano.get('polo'):
             messages.error(

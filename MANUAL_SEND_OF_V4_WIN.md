@@ -760,6 +760,11 @@ nenhum localizador estiver selecionado, ele não junta e pede a escolha.
 O botão **Simular plano** mostra a ação e o localizador sem enviar nada
 ao Projudi.
 
+A juntada simples **não aplica localizador**; só a ação explícita
+**Juntar + localizador** faz isso. Antes, o localizador existente fazia o
+executor pular a juntada inteira — corrigido: agora ele mantém o
+localizador e segue com a certidão.
+
 Se a certidão já estiver juntada, a tela bloqueia novas juntadas. Para
 corrigir uma juntada anterior, marque **“Juntar novamente mesmo já
 constando uma juntada anterior”**, confirme e execute. Use somente quando

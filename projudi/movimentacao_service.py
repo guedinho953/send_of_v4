@@ -740,12 +740,32 @@ class MovimentacaoService:
                     parser = ProcessoParser(r.text)
                     atual = parser.extrair_localizador()
                     if self._localizador_ja_definido(record, atual):
-                        print(f'   ✅ Localizador já é {record.tipo_localizador} ({atual.get("descricao")}) — pulando')
-                        record.status = 'cumprido'
-                        record.save(update_fields=['status'])
-                        self._log(record, 'info',
-                                  f'Localizador já definido: {record.tipo_localizador}')
-                        return True
+                        if (certidao_html or record.categoria == 'certidao'
+                                or record.act_verb == 'certifique-se'):
+                            # A juntada da certidão NÃO pode ser pulada só
+                            # porque o localizador já está definido. Limpa o
+                            # localizador do record para não duplicá-lo e
+                            # segue com a movimentação/juntada.
+                            print(
+                                f'   ✅ Localizador já é '
+                                f'{record.tipo_localizador} '
+                                f'({atual.get("descricao")}) — seguindo '
+                                'com a juntada sem alterar localizador')
+                            record.tipo_localizador = ''
+                            record.localizador = ''
+                            record.save(update_fields=[
+                                'tipo_localizador', 'localizador'])
+                            self._log(
+                                record, 'info',
+                                'Localizador já estava definido; juntada '
+                                'da certidão mantida.')
+                        else:
+                            print(f'   ✅ Localizador já é {record.tipo_localizador} ({atual.get("descricao")}) — pulando')
+                            record.status = 'cumprido'
+                            record.save(update_fields=['status'])
+                            self._log(record, 'info',
+                                      f'Localizador já definido: {record.tipo_localizador}')
+                            return True
                     elif atual:
                         print(f'   📍 Localizador atual: {atual.get("codigo")} ({atual.get("descricao")}) → desejado: {record.tipo_localizador}')
             except Exception as e:
