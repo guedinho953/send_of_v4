@@ -534,16 +534,10 @@ Script: `criar_rag_custas_desarquivamento_partes.py`.
 - Se o próprio alvo não tiver canal eletrônico, não executa — fazer
   manualmente. Se quiser intimar mais de um réu específico, coloque os
   trechos na lista: `["INBURSA", "BRADESCO"]`.
-- Para incluir **também a autora/exequente sem gravar o nome** (que muda
-  a cada processo), use o token de polo:
-  `"partes_intimar": ["INBURSA", "__AUTORAS__"]`.
-  O token é substituído pelos nomes reais detectados no processo; o
-  painel abre Autoras e Rés e marca somente esses alvos.
-- Tokens aceitos: `__AUTORAS__`/`__AUTORES__`/`__EXEQUENTES__` = todos os
-  autores/exequentes; `__REUS__`/`__EXECUTADOS__` = todos os
-  réus/executados.
-- Com token de autora + réu específico, o `polo` pode ficar `"res"` (ou
-  ser omitido): o código detecta os dois polos e abre as duas abas.
+- Para incluir **também a autora/exequente**, troque o polo para
+  `"polo": "todos"` e acrescente o nome (ou trecho único) dela:
+  `"partes_intimar": ["INBURSA", "MARIA"]`. O painel abre Autoras e Rés e
+  marca somente esses alvos.
 - O `polo` precisa ser o polo do alvo (`res` para executado/réu;
   `autores` para exequente/autor).
 

@@ -26,47 +26,6 @@ from .playwright_firefox import launch_firefox
 # Código do localizador → descrição (para pre-check por conteúdo —
 # localizadores compostos tipo "AGUARDAR ASSINAR; PESQUISA DE ENDEREÇO")
 
-# Tokens de polo aceitos em ``partes_intimar``. Permitem gravar uma RAG
-# sem o nome da autora/réu, que muda a cada processo:
-#   ["__AUTORAS__", "INBURSA"]  → todos os autores + o réu INBURSA
-TOKENS_POLO_AUTOR = frozenset({
-    '__AUTORA__', '__AUTORAS__', '__AUTOR__', '__AUTORES__',
-    '__EXEQUENTE__', '__EXEQUENTES__',
-})
-TOKENS_POLO_REU = frozenset({
-    '__REU__', '__REUS__', '__RÉU__', '__RÉUS__',
-    '__EXECUTADO__', '__EXECUTADOS__',
-})
-
-
-def expandir_partes_intimar(partes_intimar, autoras, reus):
-    """Troca tokens de polo pelos nomes reais detectados no processo.
-
-    ``partes_intimar`` pode ser uma lista de nomes/trechos ou conter os
-    tokens ``__AUTORAS__``/``__EXEQUENTES__`` e
-    ``__REUS__``/``__EXECUTADOS__``. Os tokens são expandidos para TODOS
-    os nomes daquele polo no processo, mantendo a RAG reutilizável.
-    """
-    if partes_intimar is None:
-        return None
-    if isinstance(partes_intimar, str):
-        itens = [partes_intimar]
-    else:
-        itens = [str(n) for n in partes_intimar]
-
-    nomes = []
-    for item in itens:
-        chave = item.strip().upper()
-        if not chave:
-            continue
-        if chave in TOKENS_POLO_AUTOR:
-            nomes.extend(n for n in (autoras or []) if n)
-        elif chave in TOKENS_POLO_REU:
-            nomes.extend(n for n in (reus or []) if n)
-        else:
-            nomes.append(item.strip())
-    return list(dict.fromkeys(n for n in nomes if n))
-
 
 def _procurar_campo_senha(page, timeout=10):
     """Localiza o campo de senha da assinatura (#senha) em QUALQUER frame.
@@ -2540,66 +2499,6 @@ class MovimentacaoService:
                                 return False
         except Exception as e:
             print(f'   ⚠️ Pre-check canal comunicação: {e}')
-
-        # ── Tokens de polo em partes_intimar ──
-        # Ex.: ["__AUTORAS__", "INBURSA"] → todos os autores + INBURSA.
-        # Assim a RAG não precisa gravar o nome da autora, que muda a
-        # cada processo.
-        if partes_intimar is not None:
-            if isinstance(partes_intimar, str):
-                brutos = [partes_intimar]
-            else:
-                brutos = [str(n) for n in partes_intimar]
-            chaves = {b.strip().upper() for b in brutos}
-            pediu_autoras = bool(chaves & TOKENS_POLO_AUTOR)
-            pediu_reus = bool(chaves & TOKENS_POLO_REU)
-
-            partes_intimar = expandir_partes_intimar(
-                partes_intimar,
-                partes_todas_autoras,
-                partes_todas_res,
-            )
-            if pediu_autoras and not partes_todas_autoras:
-                self._motivo_intimacao = (
-                    'Token de autor/exequente usado, mas nenhum autor '
-                    'foi detectado no processo.')
-                print('   ⏸️ ' + self._motivo_intimacao
-                      + ' — não executando.')
-                return False
-            if pediu_reus and not partes_todas_res:
-                self._motivo_intimacao = (
-                    'Token de réu/executado usado, mas nenhum réu foi '
-                    'detectado no processo.')
-                print('   ⏸️ ' + self._motivo_intimacao
-                      + ' — não executando.')
-                return False
-            if not partes_intimar:
-                self._motivo_intimacao = (
-                    'partes_intimar não encontrou nenhuma parte '
-                    '(token de polo sem correspondência).')
-                print('   ⏸️ ' + self._motivo_intimacao
-                      + ' — não executando.')
-                return False
-
-            # Ajusta o painel para abrir o(s) polo(s) dos alvos.
-            # Compara por trecho: partes_intimar pode trazer "BRADESCO"
-            # enquanto o nome completo é "BANCO BRADESCO S A".
-            alvo_autora = any(
-                alvo.upper() in nome.upper()
-                for nome in partes_todas_autoras
-                for alvo in partes_intimar
-            )
-            alvo_reu = any(
-                alvo.upper() in nome.upper()
-                for nome in partes_todas_res
-                for alvo in partes_intimar
-            )
-            if alvo_autora and alvo_reu:
-                polo_intimacao = 'todos'
-            elif alvo_autora:
-                polo_intimacao = 'autores'
-            elif alvo_reu:
-                polo_intimacao = 'res'
 
         # ── Intimação individual automática (trânsito em julgado) ──
         # Se o chamador pediu individual e não passou a lista, usa apenas
