@@ -506,6 +506,37 @@ autor e réu (inclusive o réu que pediu o desarquivamento) somente se
 intimação é feita manualmente. Não usar fallback AR/mandado nesse caso.
 Script: `criar_rag_custas_desarquivamento_partes.py`.
 
+**Exemplo — um réu específico (ex.: BANCO INBURSA):**
+
+```json
+{
+  "tipo": "intimacao_eletronica",
+  "fluxo": "movimentar",
+  "codigo_mov": "581",
+  "descricao_mov": "Intimação",
+  "polo": "res",
+  "partes_intimar": ["INBURSA"],
+  "prazo_intimacao": "4",
+  "motivo_intimacao": "3",
+  "tipo_intimacao": "geral",
+  "intimacao_individual": true,
+  "exigir_todos_eletronicos": true,
+  "observacao": "DESPACHO: Conforme enunciado 142 do FONAJE, intimem-se o(a)(s) executado(a)(s) Banco INBURSA S.A na pessoa de seu advogado(a) ou, não o tendo, pessoalmente, para, querendo, no prazo de 15 (quinze) dias, apresentar(em) manifestação/impugnação/embargos à execução acerca do(a) bloqueio/indisponibilidade efetivado(a), por meio eletrônico (SISBAJUD)."
+}
+```
+
+- `partes_intimar` aceita um trecho do nome; use um trecho único
+  (`"INBURSA"`) para não depender de pontuação (`S.A.`/`SA`).
+- O painel abre o polo `res`, desmarca os demais réus e marca só o alvo.
+- Com a correção de 30/11/2026, a regra “todos ou nada” passa a valer
+  **apenas para a parte escolhida**: outro réu sem canal eletrônico não
+  bloqueia mais a intimação do INBURSA.
+- Se o próprio alvo não tiver canal eletrônico, não executa — fazer
+  manualmente. Se quiser intimar mais de um réu específico, coloque os
+  trechos na lista: `["INBURSA", "BRADESCO"]`.
+- O `polo` precisa ser o polo do alvo (`res` para executado/réu;
+  `autores` para exequente/autor).
+
 **ADV e e-mail habilitado contam como eletrônico:** parte com advogado
 constituído (`tem_advogado`/`has_lawyer`) ou com **e-mail habilitado para
 receber intimações** (`recebe_intimacao_email`/`receives_email_intimation`

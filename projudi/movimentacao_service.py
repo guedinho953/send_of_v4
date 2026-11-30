@@ -2572,6 +2572,33 @@ class MovimentacaoService:
                 eletronicos.extend(partes_eletronicas_res)
             todos = list(dict.fromkeys(n for n in todos if n))
             eletronicos = set(n for n in eletronicos if n)
+
+            # Se o passo escolheu uma parte específica (ex.: só o réu
+            # BANCO INBURSA), a regra "todos ou nada" vale apenas para
+            # essa parte — não para o polo inteiro. Sem isso, um outro
+            # réu sem canal eletrônico bloquearia a intimação do alvo.
+            alvos = []
+            if partes_intimar:
+                if isinstance(partes_intimar, str):
+                    alvos = [partes_intimar]
+                else:
+                    alvos = [str(n) for n in partes_intimar if str(n).strip()]
+                alvos = [a.strip().upper() for a in alvos if a.strip()]
+            if alvos:
+                def _bate_alvo(nome):
+                    up = (nome or '').upper()
+                    return any(a in up for a in alvos)
+
+                todos = [n for n in todos if _bate_alvo(n)]
+                eletronicos = {n for n in eletronicos if _bate_alvo(n)}
+                if not todos:
+                    self._motivo_intimacao = (
+                        'Parte(s) especificada(s) não encontrada(s) no polo: '
+                        + ', '.join(alvos[:5]) + '.')
+                    print('   ⏸️ ' + self._motivo_intimacao
+                          + ' — não executando.')
+                    return False
+
             faltantes = [n for n in todos if n not in eletronicos]
             if faltantes:
                 self._motivo_intimacao = (
