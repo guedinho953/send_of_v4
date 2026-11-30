@@ -211,6 +211,12 @@ class MovimentacaoService:
           4. Clica Concluir (com 3 tentativas: click normal → JS dispatch → POST direto)
           5. Verifica sucesso
         """
+        # Mov848 usa o mesmo fluxo direto do localizador 11383:
+        # injeta código + descrição + observação e conclui, sem grid,
+        # sem intimação e sem cumprimento.
+        if str(record.codigo_movimentacao or '') == '848':
+            return self.executar_requests(record)
+
         from playwright.sync_api import sync_playwright
 
         # Pega sessão com cookies
@@ -231,8 +237,10 @@ class MovimentacaoService:
             record.save(update_fields=['status'])
             return False
 
-        self._log(record, 'execucao',
-                  f"Iniciando Mov581 para {record.act_verb}...")
+        self._log(
+            record, 'execucao',
+            f"Iniciando Mov{record.codigo_movimentacao or '581'} "
+            f"para {record.act_verb}...")
         record.status = 'processando'
         record.save(update_fields=['status'])
 
@@ -300,6 +308,11 @@ class MovimentacaoService:
                 # PASSO 2: Injetar código da movimentação (do registro ou padrão 581)
                 cod_mov = record.codigo_movimentacao or '581'
                 desc_mov = record.descricao_movimentacao or 'Cumprimento de Decisão'
+                # `executar` não usa conclusão; define para o fallback POST
+                # não quebrar com NameError.
+                conclusao = ''
+                login_conclusao_pessoal = ''
+                enviar_contador = False
                 page.evaluate(f'''() => {{
                     var camp = document.getElementById('seqCategoriaMovimentacao');
                     if (camp) {{ camp.value = '{cod_mov}'; camp.dispatchEvent(new Event('change', {{bubbles:true}})); }}
@@ -389,6 +402,23 @@ class MovimentacaoService:
                         except Exception as e:
                             print(f'   ⚠️ Tipo Documento: {e}')
 
+                # Mov848: NÃO usar intimação nem cumprimento. Se o grid
+                # ou auto-preenchimento deixou caixas marcadas, desmarca
+                # para o Projudi não exigir prazo de Autor/Testemunha/Réu.
+                if cod_mov == '848':
+                    try:
+                        page.evaluate('''() => {
+                            document.querySelectorAll(
+                                'input[name="partesAutora"],'
+                                + 'input[name="partesRe"],'
+                                + 'input[name="Autoras"],'
+                                + 'input[name="Res"]'
+                            ).forEach(cb => { cb.checked = false; });
+                        }''')
+                        print('   ✅ Mov848 sem intimação/cumprimento')
+                    except Exception as e:
+                        print(f'   ⚠️ Limpar intimação 848: {e}')
+
                 # PASSO 3: Preencher observação
                 # NÃO incluir o parte_nome automaticamente aqui (o nome na obs
                 # é decidido pelo chamador — parte_na_observacao etc.). Evita
@@ -399,8 +429,8 @@ class MovimentacaoService:
 
                 # PASSO 3.2: Adicionar cumprimento (obrigatório para Concluir)
                 try:
-                    if cod_mov == '11383':
-                        raise RuntimeError('11383 sem cumprimento')
+                    if cod_mov in ('11383', '848'):
+                        raise RuntimeError(f'{cod_mov} sem cumprimento')
                     page.locator("a:text('Cumprimento')").first.click()
                     time.sleep(0.5)
                     # Solicitar expedição: configurar linha de MANDADO antes do
@@ -448,7 +478,7 @@ class MovimentacaoService:
                     time.sleep(1)
                     print('   ✅ Cumprimento adicionado')
                 except Exception as e:
-                    if cod_mov != '11383':
+                    if cod_mov not in ('11383', '848'):
                         print(f'   ⚠️ Cumprimento: {e}')
 
                 # PASSO 3.5: Localizador (se informado)
@@ -583,6 +613,7 @@ class MovimentacaoService:
                                 conclusao=conclusao,
                                 login_conclusao_pessoal=(
                                     login_conclusao_pessoal),
+                                enviar_contador=enviar_contador,
                             )
                             if ok_post:
                                 concluir_ok = True
@@ -603,11 +634,12 @@ class MovimentacaoService:
                         'dados gravados', 'redirect']):
                     sucesso = True
                     self._log(record, 'execucao',
-                              f"✅ Mov581 concluída. URL: {url_final}")
+                              f"✅ Mov{cod_mov} concluída. URL: {url_final}")
                 elif 'DadosProcesso' in url_final or 'Historico' in url_final:
                     sucesso = True
                     self._log(record, 'execucao',
-                              f"✅ Redirecionado ao processo. Mov581 concluída.")
+                              f"✅ Redirecionado ao processo. "
+                              f"Mov{cod_mov} concluída.")
                 elif concluir_ok:
                     # Se algum fallback funcionou mas a verificação normal não pegou
                     sucesso = True
@@ -615,7 +647,7 @@ class MovimentacaoService:
                               f"✅ Concluir acionado via fallback. URL: {url_final}")
                 else:
                     self._log(record, 'erro',
-                              f"Mov581 pode não ter sido registrada. "
+                              f"Mov{cod_mov} pode não ter sido registrada. "
                               f"URL final: {url_final}",
                               {'html_snippet': html_check[:500]})
 
@@ -856,8 +888,8 @@ class MovimentacaoService:
                 # visível — clicar direto. No MovimentarProcesso (fluxo B) pode
                 # precisar expandir via link "Cumprimento" antes.
                 try:
-                    if cod_mov == '11383':
-                        raise RuntimeError('11383 sem cumprimento')
+                    if cod_mov in ('11383', '848'):
+                        raise RuntimeError(f'{cod_mov} sem cumprimento')
                     if cod_analise:
                         # fluxo A: botão já visível
                         page.click('#btnAddCumprimento', timeout=5000)
@@ -872,7 +904,7 @@ class MovimentacaoService:
                     time.sleep(1)
                     print('   ✅ Cumprimento ativado (btnAddCumprimento)')
                 except Exception as e:
-                    if cod_mov != '11383':
+                    if cod_mov not in ('11383', '848'):
                         print(f'   ⚠️ Cumprimento: {e}')
 
                 # ─── PASSO 3: Inserir Documento (certidão) — ANTES do código ──
@@ -1082,7 +1114,7 @@ class MovimentacaoService:
                 }}''')
                 time.sleep(0.5)
 
-                if cod_mov in ('11383', '493'):
+                if cod_mov in ('11383', '493', '848'):
                     # Estes códigos não usam grid nem tipo documental.
                     # Na observação de previsão de trânsito, o Projudi deve
                     # preencher "Ato Ordinatório" sozinho via busca.
@@ -1752,7 +1784,8 @@ class MovimentacaoService:
     # =================================================================
     def _submeter_via_requests(self, session, html: str, record: MovimentacaoRecord,
                                 proc_projudi: str, conclusao: str = '',
-                                login_conclusao_pessoal: str = '') -> Tuple[bool, str]:
+                                login_conclusao_pessoal: str = '',
+                                enviar_contador: bool = False) -> Tuple[bool, str]:
         """Extrai o form MovimentarProcesso do HTML e submete via POST direto.
 
         Funciona como _juntar_via_requests do OficioService:

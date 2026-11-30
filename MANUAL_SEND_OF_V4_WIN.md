@@ -860,6 +860,13 @@ conclusão**, além dos botões de **Criar Mov848**. Quando todas as partes
 já transitaram, o caminho recomendado é Criar Mov848; as opções de
 observação ficam disponíveis para os casos de previsão.
 
+**Execução da Mov848:** usa o mesmo fluxo direto do localizador
+SISBAJUD/11383 (`executar_requests`), mudando apenas o código para `848`
+e a observação. Não clicar em Intimação nem em Cumprimento, e não marcar
+partes de intimação — a 848 conclui só com código + descrição +
+observação. Tentar usar o grid/auto-preenchimento de intimação faz o
+Projudi exigir prazo de Autor/Testemunha/Réu e dá erro.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual
