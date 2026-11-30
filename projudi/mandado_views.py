@@ -280,6 +280,8 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             'data': (request.POST.get('data') or '').strip(),
             'juiz': (request.POST.get('juiz') or '').strip(),
         })
+        if not ctx['destinatario']:
+            ctx['destinatario'] = ctx['executado']
 
         contexto_doc = {
             'processo': ctx['processo_numero'],

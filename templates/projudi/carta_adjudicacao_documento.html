@@ -68,7 +68,7 @@
 
     <div style="margin-top:36px; font-size:10pt; line-height:1.45;">
         <strong>DESTINATÁRIO:</strong><br>
-        {{ destinatario }}<br>
+        {{ destinatario|default:executado }}<br>
         {% if endereco %}{{ endereco|linebreaksbr }}{% endif %}
     </div>
 

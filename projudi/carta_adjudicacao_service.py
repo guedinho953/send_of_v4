@@ -39,17 +39,30 @@ def _fmt_valor(valor):
         return '0,00'
 
 
+def _limpar_nome(nome):
+    nome = re.sub(
+        r'\s*Processo\(s\)\s*Distribu[ií]do\(s\)\s*$',
+        '',
+        str(nome or ''),
+        flags=re.I,
+    )
+    return re.sub(r'\s+', ' ', nome).strip()
+
+
 def _endereco_parte(parte):
     if not parte:
         return ''
+    endereco = ''
     if parte.get('endereco'):
-        return str(parte['endereco']).strip()
-    campos = (
-        'logradouro', 'numero', 'complemento', 'bairro',
-        'cidade', 'uf', 'cep',
-    )
-    vals = [str(parte[c]).strip() for c in campos if parte.get(c)]
-    return ', '.join(vals)
+        endereco = str(parte['endereco']).strip()
+    else:
+        campos = (
+            'logradouro', 'numero', 'complemento', 'bairro',
+            'cidade', 'uf', 'cep',
+        )
+        vals = [str(parte[c]).strip() for c in campos if parte.get(c)]
+        endereco = ', '.join(vals)
+    return re.sub(r'^\s*ENDERE[ÇC]O\s+', '', endereco, flags=re.I).strip()
 
 
 def parse_bens(texto):
@@ -152,10 +165,15 @@ class CartaAdjudicacaoService:
             'numero_interno': achado.get('numero_interno') or '',
             'url': achado['url'],
             'partes': partes,
-            'exequente': (exequente or {}).get('nome') or '',
-            'executado': (executado or {}).get('nome') or '',
-            'destinatario': (exequente or {}).get('nome') or '',
-            'endereco': _endereco_parte(exequente or {}),
+            'exequente': _limpar_nome(
+                (exequente or {}).get('nome') or ''),
+            'executado': _limpar_nome(
+                (executado or {}).get('nome') or ''),
+            # Por padrão o destinatário/endereço é o EXECUTADO: é onde
+            # os bens foram buscados. O exequente continua no campo dele.
+            'destinatario': _limpar_nome(
+                (executado or {}).get('nome') or ''),
+            'endereco': _endereco_parte(executado or {}),
         }
 
     def extrair_evento(self, processo_url, evento, pagina):

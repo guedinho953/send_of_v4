@@ -97,6 +97,12 @@
                     <td class="muted">{{ m.modelo|default:"—" }}</td>
                     <td>
                         <div class="acoes">
+                            {% if tipo == 'cartaAdju' %}
+                                <a class="btn btn-sm" style="background:#7c3aed;"
+                                   href="{% url 'projudi:carta_adjudicacao_nova' %}?processo={{ m.numero_processo_cnj }}">
+                                    📜 Nova carta
+                                </a>
+                            {% endif %}
                             <a class="btn btn-sm btn-outline" href="{% url 'projudi:mandado_preview' %}?cod={{ m.cod_cumprimento }}&tipo={{ tipo }}">
                                 👁️ Prévia
                             </a>

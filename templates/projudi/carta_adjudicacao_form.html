@@ -95,12 +95,15 @@
                 </label>
             </div>
             <div class="ca-row">
-                <label class="ca-full">Destinatário
+                <label class="ca-full">Destinatário (padrão: executado)
                     <input name="destinatario" value="{{ destinatario|default:'' }}">
                 </label>
-                <label class="ca-full">Endereço do destinatário
+                <label class="ca-full">Endereço do destinatário (padrão: executado)
                     <textarea name="endereco" style="min-height:70px;">{{ endereco|default:'' }}</textarea>
                 </label>
+                <div class="ca-muted" style="margin:-4px 0 10px;">
+                    O endereço padrão é o do executado, local onde os bens foram buscados.
+                </div>
             </div>
 
             <div class="ca-row">

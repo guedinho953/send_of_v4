@@ -4,6 +4,7 @@ from django.template.loader import render_to_string
 from django.test import SimpleTestCase
 
 from projudi.carta_adjudicacao_service import (
+    _limpar_nome,
     bens_para_texto,
     parse_bens,
 )
@@ -37,6 +38,13 @@ class CartaAdjudicacaoBensTest(SimpleTestCase):
         texto = bens_para_texto(itens)
         self.assertIn('02; Ar Condicionado', texto)
         self.assertEqual(len(parse_bens(texto)), 3)
+
+    def test_limpa_sufixo_processos_distribuidos(self):
+        self.assertEqual(
+            _limpar_nome('JOSE LEONICIO RODRIGUES LIMA'
+                         'Processo(s) Distribuído(s)'),
+            'JOSE LEONICIO RODRIGUES LIMA',
+        )
 
     def test_documento_renderiza_bens_e_valores(self):
         html = render_to_string(

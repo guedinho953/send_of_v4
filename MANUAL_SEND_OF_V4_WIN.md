@@ -970,6 +970,9 @@ O fluxo segue o mesmo padrão dos ofícios:
 1. informe processo, evento e página;
 2. o sistema abre o `DadosProcesso`, localiza o evento, baixa o PDF
    (`downloadarquivo` → `DownloadArquivo`) e mostra a página;
+   - **exequente** e **executado** são preenchidos pelo processo;
+   - o **destinatário** e o **endereço** padrão são os do **executado**,
+     local onde os bens foram buscados (podem ser alterados);
 3. se o PDF tiver texto, tenta reconhecer os bens automaticamente;
 4. se for digitalizado/manuscrito, a página aparece como imagem para
    conferência e os bens são transcritos no campo abaixo, um por linha:
