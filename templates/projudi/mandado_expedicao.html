@@ -30,6 +30,7 @@
 
 <div class="exp-bar">
     <a href="{% url 'projudi:mandado_dashboard' %}" class="btn btn-outline">← Dashboard</a>
+    <a href="{% url 'projudi:carta_adjudicacao_nova' %}" class="btn" style="background:#7c3aed; color:#fff;">📜 Nova Carta de Adjudicação</a>
     <a href="?pagina={{ pagina }}" class="btn btn-outline">🔄 Atualizar fila</a>
     <form method="post" action="{% url 'projudi:mandado_sync' %}" style="display:inline;">
         {% csrf_token %}

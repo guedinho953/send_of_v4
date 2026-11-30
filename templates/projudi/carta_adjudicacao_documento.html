@@ -1,0 +1,81 @@
+<div style="font-family:'Times New Roman',serif; font-size:12pt; line-height:1.5; max-width:750px; margin:0 auto; color:#111;">
+
+    <div style="text-align:center; line-height:1.35; margin-bottom:10px;">
+        {% if logo_data_uri %}
+            <div style="margin-bottom:2px;">
+                <img src="{{ logo_data_uri }}" alt="TJBA" style="height:72px;">
+            </div>
+        {% endif %}
+        <div style="font-size:11pt; font-weight:bold;">PODER JUDICIÁRIO DO ESTADO DA BAHIA</div>
+        <div style="font-size:11pt; font-weight:bold;">TRIBUNAL DE JUSTIÇA DO ESTADO DA BAHIA</div>
+        <div style="font-size:10pt; font-weight:bold;">2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS</div>
+        <div style="font-size:10pt; font-weight:bold;">PAULO AFONSO</div>
+    </div>
+
+    <hr style="border:0.5px solid #000; margin:8px 0 14px;">
+
+    <div style="font-size:11pt; margin:4px 0;"><strong>PROCESSO Nº:</strong> {{ processo }}</div>
+    <div style="font-size:11pt; margin:4px 0;"><strong>EXEQÜENTE:</strong> {{ exequente }}</div>
+    <div style="font-size:11pt; margin:4px 0;"><strong>EXECUTADO:</strong> {{ executado }}</div>
+
+    <div style="text-align:center; font-size:14pt; font-weight:bold; letter-spacing:1px; margin:26px 0 20px;">
+        CARTA DE ADJUDICAÇÃO
+    </div>
+
+    <p style="text-align:justify; text-indent:40px;">
+        CARTA DE ADJUDICAÇÃO passada a pedido do(a) exequente
+        <strong>{{ exequente }}</strong>, extraída dos autos do processo
+        nº <strong>{{ processo }}</strong>, para que surta os efeitos legais
+        e sirva de título de propriedade dos bens abaixo adjudicados.
+    </p>
+
+    <p style="text-align:justify; text-indent:40px;">
+        O EXMO. SR. DR. <strong>{{ juiz }}</strong>, JUIZ DE DIREITO DA
+        2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO
+        AFONSO, ESTADO DA BAHIA, NA FORMA DA LEI, ETC.
+    </p>
+
+    <p style="text-align:justify; text-indent:40px;">
+        FAZ SABER aos que a presente virem ou dela tiverem conhecimento que,
+        em cumprimento à decisão proferida nos autos do processo em epígrafe,
+        foi adjudicado ao(à) exequente <strong>{{ exequente }}</strong> o(s)
+        bem(ns) a seguir descrito(s), penhorado(s) e avaliado(s) nos autos da
+        execução movida em face de <strong>{{ executado }}</strong>, conforme
+        auto de penhora e avaliação:
+    </p>
+
+    <div style="margin:16px 0 16px 40px; text-align:justify;">
+        {% for b in bens %}
+            <div style="margin:4px 0;">
+                {{ b.quantidade|stringformat:"02d" }} {{ b.descricao }} — R$ {{ b.valor_fmt }};
+            </div>
+        {% empty %}
+            <div style="color:#6b7280;">Nenhum bem informado.</div>
+        {% endfor %}
+    </div>
+
+    <p style="text-align:justify; text-indent:40px;">
+        Avaliado(s) no valor total de <strong>R$ {{ valor_total }}</strong>
+        ({{ valor_extenso }}), o(s) qual(is) foi(ram) adjudicado(s) ao(à)
+        exequente, servindo a presente carta como título de propriedade e
+        para que produza os efeitos legais onde necessário se fizer.
+    </p>
+
+    <p style="text-align:justify; text-indent:40px;">
+        Dado e passado nesta cidade de {{ cidade }}, aos {{ data }}.
+    </p>
+
+    <div style="margin-top:34px; text-align:center;">
+        <strong>{{ juiz }}</strong><br>
+        JUIZ DE DIREITO<br>
+        <span style="font-size:9pt;">Documento assinado eletronicamente, conforme
+        os arts. 1º e 2º da Lei nº 11.419/2006.</span>
+    </div>
+
+    <div style="margin-top:34px; font-size:10pt; line-height:1.45;">
+        <strong>DESTINATÁRIO:</strong><br>
+        {{ destinatario|default:executado }}<br>
+        {% if endereco %}{{ endereco|linebreaksbr }}{% endif %}
+    </div>
+
+</div>
