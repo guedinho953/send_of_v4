@@ -999,9 +999,11 @@ sem redigitar, e monta o **Mandado de Entrega** (modelo #15) com:
 - assinatura do juiz.
 
 **“Salvar mandado de entrega”** cria outro `GeneratedDocument` vinculado
-ao processo. Na fila de mandados, o botão **📤 Expedir** executa o mesmo
-procedimento dos ofícios: abre “Redigir sem AR”, cola o HTML no
-FCKeditor, clica em **Submeter** e **Registrar**.
+ao processo. Na fila de **Mandados**, o botão **📦 Expedir entrega**
+executa o mesmo procedimento dos ofícios: abre “Redigir sem AR”, cola o
+HTML no FCKeditor, clica em **Submeter** e **Registrar**. Na fila de
+**Cartas de Adjudicação**, o botão **📤 Expedir** faz o mesmo com a
+carta salva.
 
 Script do modelo: `criar_modelo_mandado_entrega.py`.
 
