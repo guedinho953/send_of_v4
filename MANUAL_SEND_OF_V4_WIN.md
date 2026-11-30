@@ -720,7 +720,10 @@ Para o prazo do Juizado, o termo inicial é **19/11/2026**. A juntada em
 Na certidão de decurso, a moldura mostra:
 
 - **DESPACHO** — evento do despacho;
-- **INTIMAÇÃO** — data da intimação e evento;
+- **INTIMAÇÃO** — evento e data da intimação (ex.: evento 299 em
+  19/10/2026);
+- **DISPONIBILIZAÇÃO** — só aparece para intimação eletrônica/DJEN; em
+  mandado e AR a linha é omitida, porque a data já está na INTIMAÇÃO;
 - **PUBLICAÇÃO** — só aparece quando existe data de publicação; se não
   houver, a linha é omitida;
 - **mandado e AR** — a observação não inclui as linhas
@@ -756,6 +759,11 @@ O sistema valida antes de enviar: se a ação for Juntar + localizador e
 nenhum localizador estiver selecionado, ele não junta e pede a escolha.
 O botão **Simular plano** mostra a ação e o localizador sem enviar nada
 ao Projudi.
+
+Se a certidão já estiver juntada, a tela bloqueia novas juntadas. Para
+corrigir uma juntada anterior, marque **“Juntar novamente mesmo já
+constando uma juntada anterior”**, confirme e execute. Use somente quando
+a certidão anterior estiver errada.
 
 ## 8. Como implementar uma funcionalidade nova
 

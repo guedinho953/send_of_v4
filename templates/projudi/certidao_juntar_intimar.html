@@ -30,7 +30,7 @@
     {% if plano.ja_juntada %}
     <div style="background:#d1fae5; border:1px solid #6ee7b7; color:#065f46; padding:10px 12px; border-radius:6px; font-size:13px; margin-bottom:12px;">
         ✅ Certidão já juntada no Projudi — movimentação #{{ plano.movimentacao_id }}.
-        Não juntar novamente.
+        Para corrigir, marque abaixo <strong>“Juntar novamente”</strong>.
     </div>
     {% endif %}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px 20px; font-size:13px;">
@@ -196,6 +196,19 @@
                     Serão agendadas para o 1º dia útil após os 15 dias da intimação.
                     Conclusão usa a movimentação 11383.
                 </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if plano.ja_juntada %}
+        <div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:9px 12px; border-radius:6px; font-size:12px; margin-bottom:12px;">
+            <label style="display:flex; align-items:center; gap:7px; font-weight:600;">
+                <input type="checkbox" name="forcar_rejuntada" {% if forcar_rejuntada %}checked{% endif %}>
+                Juntar novamente mesmo já constando uma juntada anterior
+            </label>
+            <div style="font-size:11px; margin-top:3px;">
+                Use somente se a juntada anterior estava errada e você
+                corrigiu a certidão.
             </div>
         </div>
         {% endif %}

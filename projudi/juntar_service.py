@@ -541,8 +541,10 @@ def executar_juntada(registro, user, plano=None, enviar_contador=False):
     from projudi.movimentacao_service import MovimentacaoService
 
     plano = plano or montar_plano(registro, user)
-    if plano.get('ja_juntada'):
-        raise ValueError('Certidão já juntada no Projudi.')
+    if plano.get('ja_juntada') and not plano.get('forcar_rejuntada'):
+        raise ValueError(
+            'Certidão já juntada no Projudi. Marque "Juntar novamente" '
+            'para repetir.')
     if plano.get('erros'):
         raise ValueError('; '.join(plano['erros']))
 
@@ -661,8 +663,10 @@ def executar_juntada_e_intimacao(registro, user, plano=None):
             'juntada e a situação permite: embargos TEMPESTIVOS, ou '
             'recurso inominado com preparo/gratuidade (recorrido para '
             'contrarrazões) ou intempestividade.')
-    if plano.get('ja_juntada'):
-        raise ValueError('Certidão já juntada no Projudi.')
+    if plano.get('ja_juntada') and not plano.get('forcar_rejuntada'):
+        raise ValueError(
+            'Certidão já juntada no Projudi. Marque "Juntar novamente" '
+            'para repetir.')
 
     ok, record = executar_juntada(registro, user, plano=plano)
     if not ok:

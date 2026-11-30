@@ -56,7 +56,7 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
             ('simular', 'Simular plano'),
             ('so_certificar', 'Só certificar (não juntar)'),
         ]
-        if plano.get('pode_juntar', True):
+        if plano.get('pode_juntar', True) or plano.get('ja_juntada'):
             acoes.append(('juntar', 'Juntar certidão'))
             acoes.extend([
                 ('juntar_contadoria', 'Juntar + contadoria'),
@@ -109,6 +109,7 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
             'agendar_contadoria': plano.get(
                 'agendar_contadoria', 'contadoria' in fluxo),
             'enviar_mp': plano.get('enviar_mp', 'mp' in fluxo),
+            'forcar_rejuntada': plano.get('forcar_rejuntada', False),
             'tipo_conclusao': plano.get('tipo_conclusao', '18'),
             'conclusao_opcoes': CONCLUSAO_OPCOES,
             'juiz_conclusao': plano.get(
@@ -132,6 +133,8 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
         polo = (request.POST.get('polo') or '').strip()
         prazo = (request.POST.get('prazo') or '').strip()
         confirmo = request.POST.get('confirmo') == 'on'
+        forcar_rejuntada = (
+            request.POST.get('forcar_rejuntada') == 'on')
         fazer_conclusao = request.POST.get('fazer_conclusao') == 'on'
         agendar_localizador = (
             request.POST.get('agendar_localizador') == 'on'
@@ -159,6 +162,7 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
             prazo=prazo,
         )
         plano['fazer_conclusao'] = fazer_conclusao
+        plano['forcar_rejuntada'] = forcar_rejuntada
         plano['tipo_conclusao'] = tipo_conclusao
         plano['juiz_conclusao'] = juiz_conclusao
         if tipo_localizador:
@@ -241,11 +245,12 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
         if acao in (
                 'juntar_localizador', 'juntar_contadoria',
                 'juntar_conclusao'):
-            if plano.get('ja_juntada'):
+            if plano.get('ja_juntada') and not forcar_rejuntada:
                 messages.info(
                     request,
                     f'Certidão já juntada (movimentação '
-                    f'#{plano.get("movimentacao_id")}). Nada foi enviado.',
+                    f'#{plano.get("movimentacao_id")}). Marque '
+                    '"Juntar novamente" para repetir.',
                 )
                 return render(
                     request,
@@ -513,12 +518,12 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
             )
 
         if acao == 'juntar':
-            if plano.get('ja_juntada'):
+            if plano.get('ja_juntada') and not forcar_rejuntada:
                 messages.info(
                     request,
                     f'Certidão já juntada (movimentação '
                     f'#{plano.get("movimentacao_id")}). '
-                    'Nada foi enviado novamente.',
+                    'Marque "Juntar novamente" para repetir.',
                 )
                 return render(
                     request,
