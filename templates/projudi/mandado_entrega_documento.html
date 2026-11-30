@@ -21,38 +21,29 @@
     <div style="font-size:11pt; margin:4px 0;"><strong>EXEQÜENTE:</strong> {{ exequente }}</div>
     <div style="font-size:11pt; margin:4px 0;"><strong>EXECUTADO:</strong> {{ executado }}</div>
 
-    <div style="text-align:center; font-size:14pt; font-weight:bold; letter-spacing:1px; margin:26px 0 20px;">
+    <div style="text-align:center; font-size:14pt; font-weight:bold; letter-spacing:1px; margin:24px 0 18px;">
         MANDADO DE ENTREGA
     </div>
 
     <p style="text-align:justify; text-indent:40px;">
-        <strong>DE ORDEM DO EXMO. SR. DR. {{ juiz }}</strong>, JUIZ DE DIREITO
-        DA 2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO
-        AFONSO, ESTADO DA BAHIA.
-    </p>
-
-    <p style="text-align:justify; text-indent:40px;">
-        O EXMO. SR. DR. <strong>{{ juiz }}</strong>, JUIZ DE DIREITO DA
-        2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO AFONSO,
-        NA FORMA DA LEI, ETC.
-    </p>
-
-    <p style="text-align:justify; text-indent:40px;">
-        MANDA ao(à) Oficial(a) de Justiça que, com as cautelas legais, proceda
-        à <strong>ENTREGA</strong> ao(à) exequente
-        <strong>{{ exequente }}</strong> dos bens abaixo relacionados,
-        adjudicados por meio da
+        O(A) MM(a) Juiz(íza) de Direito em exercício neste Juizado, na forma
+        da Lei, <strong>MANDA</strong> ao(à) Oficial(a) de Justiça
+        Avaliador(a) que, com as cautelas legais, proceda à intimação de
+        <strong>{{ destinatario|default:executado }}</strong> para que
+        entregue ao(à) exequente <strong>{{ exequente }}</strong> os bens
+        abaixo relacionados, adjudicados por meio da
         {% if carta_numero %}Carta de Adjudicação nº
-        <strong>{{ carta_numero }}</strong>, {% else %}carta de adjudicação
+        <strong>{{ carta_numero }}</strong>, {% else %}carta de adjudicação,
         {% endif %}extraída dos autos do processo nº
         <strong>{{ processo }}</strong>, em face de
         <strong>{{ executado }}</strong>:
     </p>
 
-    <div style="margin:16px 0 16px 40px; text-align:justify;">
+    <div style="margin:14px 0 16px 40px; text-align:justify; line-height:1.55;">
         {% for b in bens %}
-            <div style="margin:4px 0;">
-                {{ b.quantidade|stringformat:"02d" }} {{ b.descricao }} — R$ {{ b.valor_fmt }};
+            <div style="margin:5px 0;">
+                <strong>{{ forloop.counter|stringformat:"02d" }}.</strong>
+                {{ b.descricao }} — R$ {{ b.valor_fmt }};
             </div>
         {% empty %}
             <div style="color:#6b7280;">Nenhum bem informado.</div>
@@ -60,28 +51,29 @@
     </div>
 
     <p style="text-align:justify; text-indent:40px;">
-        Os bens foram avaliados no valor total de
-        <strong>R$ {{ valor_total }}</strong> ({{ valor_extenso }}) e deverão
-        ser entregues ao(à) exequente, lavrando-se o respectivo auto de
-        entrega.
+        Perfazendo o valor total de <strong>R$ {{ valor_total }}</strong>
+        ({{ valor_extenso }}), os bens acima descritos deverão ser entregues
+        ao(à) exequente, lavrando-se o respectivo auto de entrega.
     </p>
 
     <p style="text-align:justify; text-indent:40px;">
-        Cumpra-se, servindo o presente mandado de entrega para os fins legais.
+        Cumpra-se, servindo o presente mandado de entrega para os fins
+        legais.
     </p>
 
     <p style="text-align:justify; text-indent:40px;">
-        Dado e passado nesta cidade de {{ cidade }}, aos {{ data }}.
+        Dado e passado nesta cidade de {{ cidade|default:"Paulo Afonso" }},
+        aos {{ data }}.
     </p>
 
     <div style="margin-top:34px; text-align:center;">
         <strong>{{ juiz }}</strong><br>
-        JUIZ DE DIREITO<br>
+        JUIZ(A) DE DIREITO<br>
         <span style="font-size:9pt;">Documento assinado eletronicamente, conforme
         os arts. 1º e 2º da Lei nº 11.419/2006.</span>
     </div>
 
-    <div style="margin-top:34px; font-size:10pt; line-height:1.45;">
+    <div style="margin-top:28px; font-size:10pt; line-height:1.45;">
         <strong>DESTINATÁRIO:</strong><br>
         {{ destinatario|default:executado }}<br>
         {% if endereco %}{{ endereco|linebreaksbr }}{% endif %}
