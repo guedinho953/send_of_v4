@@ -15,9 +15,6 @@
     <hr style="border:0.5px solid #000; margin:8px 0 14px;">
 
     <div style="font-size:11pt; margin:4px 0;"><strong>PROCESSO Nº:</strong> {{ processo }}</div>
-    {% if carta_numero %}
-    <div style="font-size:11pt; margin:4px 0;"><strong>CARTA DE ADJUDICAÇÃO Nº:</strong> {{ carta_numero }}</div>
-    {% endif %}
     <div style="font-size:11pt; margin:4px 0;"><strong>EXEQÜENTE:</strong> {{ exequente }}</div>
     <div style="font-size:11pt; margin:4px 0;"><strong>EXECUTADO:</strong> {{ executado }}</div>
 
@@ -31,10 +28,8 @@
         Avaliador(a) que, com as cautelas legais, proceda à intimação de
         <strong>{{ destinatario|default:executado }}</strong> para que
         entregue ao(à) exequente <strong>{{ exequente }}</strong> os bens
-        abaixo relacionados, adjudicados por meio da
-        {% if carta_numero %}Carta de Adjudicação nº
-        <strong>{{ carta_numero }}</strong>, {% else %}carta de adjudicação,
-        {% endif %}extraída dos autos do processo nº
+        abaixo relacionados, adjudicados por meio da carta de adjudicação
+        extraída dos autos do processo nº
         <strong>{{ processo }}</strong>, em face de
         <strong>{{ executado }}</strong>:
     </p>
