@@ -360,10 +360,13 @@ class MandadoService:
             else 'MANDADO'
         )
 
+        from .documento_logo import logo_data_uri
+
         html = template.render({
             'processo': (
                 item.get('numero_processo_cnj')
                 or item.get('processo') or ''),
+            'logo_data_uri': logo_data_uri(),
             'titulo_documento': titulo_documento,
             'decisao': texto,
             'documentos': documentos,

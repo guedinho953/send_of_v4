@@ -33,6 +33,11 @@ HTML = """
 <div style="font-family:'Times New Roman',serif; font-size:12pt; max-width:750px; margin:0 auto; color:#111;">
 
   <div style="text-align:center; line-height:1.35; margin-bottom:8px;">
+    {% if logo_data_uri %}
+      <div style="margin-bottom:2px;">
+        <img src="{{ logo_data_uri }}" alt="TJBA" style="height:72px;">
+      </div>
+    {% endif %}
     <div style="font-size:11pt; font-weight:bold;">PODER JUDICIÁRIO DO ESTADO DA BAHIA</div>
     <div style="font-size:11pt; font-weight:bold;">TRIBUNAL DE JUSTIÇA DO ESTADO DA BAHIA</div>
     <div style="font-size:10pt; font-weight:bold;">

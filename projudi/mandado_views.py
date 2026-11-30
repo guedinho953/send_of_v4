@@ -283,10 +283,13 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
         if not ctx['destinatario']:
             ctx['destinatario'] = ctx['executado']
 
+        from .documento_logo import logo_data_uri
+
         contexto_doc = {
             'processo': ctx['processo_numero'],
             'exequente': ctx['exequente'],
             'executado': ctx['executado'],
+            'logo_data_uri': logo_data_uri(),
             'bens': bens,
             'valor_total': ctx['valor_total'],
             'valor_extenso': ctx['valor_extenso'],
