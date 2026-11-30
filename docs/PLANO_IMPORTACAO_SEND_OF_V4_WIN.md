@@ -342,6 +342,50 @@ Uma tela simples em `/projudi/rags/diagnostico/` para colar um despacho e ver:
 - se é simples/complexa;
 - se está sombreando outra.
 
+### 6.4 Ferramentas do win já identificadas
+
+O repositório do win tem ferramentas próprias para criação/gestão de RAGs que devem ser portadas:
+
+| Ferramenta | O que faz |
+|---|---|
+| `processes/rag_movimentacao.py` | Define e filtra RAG de movimentação simples (já portado para o local) |
+| `CriarRagMovimentacaoView` (`projudi/certidao_views.py`) | Cria RAG a partir do documento/texto de uma movimentação; modo `certidao` ou `movimentacao`; permite clonar a sequência de uma RAG base |
+| `RagCertidaoCreateView` + `certidao_rag_form.html` | Cria RAG de certidão + modelo em uma única tela, com cálculo de tempestividade, eventos, segurança, modo de saída e placeholders |
+| `executar_rag_movimentacao` (`projudi/urls.py`) | Executa uma RAG simples diretamente pela fila de movimentações |
+| `configurar_rag_intimacao_simples` | Grava a configuração de intimação de uma RAG simples (polo, prazo, observação, fluxo) |
+| `exportar_rags_movimentacao_json.py` | Exporta RAGs simples de um SQLite |
+| `exportar_rags_movimentacao_dump.py` | Exporta RAGs simples de um dump PostgreSQL |
+| `importar_rags_movimentacao` | Importa RAGs simples do JSON/SQLite |
+
+O formulário `RagCertidaoCreateView` é especialmente importante para o caso do **trânsito em julgado**: ele permite criar a RAG de certidão sem depender de um dump antigo, usando o texto do despacho, os eventos e o modelo de certidão.
+
+### 6.5 Campos de RAG necessários para portar o formulário de certidão
+
+O win evoluiu o `RAGExample` com campos que o local ainda não tem. Antes de portar o formulário de certidão, criar uma migration aditiva em `processes` com:
+
+```text
+evento_peticao
+evento_intimacao
+intimacoes (JSON)
+seguranca_juizo
+similaridade_minima
+acoes_fluxo (JSON)
+prazo_dias
+modo_saida
+observacao_tempestiva
+observacao_intempestiva
+```
+
+Também ampliar `CERTIDAO_CHOICES` para incluir, no mínimo:
+
+```text
+transito_julgado
+decurso_manifestacao_adjudicacao
+decurso_cumprimento_liminar
+```
+
+Esses campos são pré-requisito para importar as RAGs de certidão do win sem perder informação e para o formulário de criação de RAG funcionar.
+
 ---
 
 ## 7. Fases de implementação
@@ -391,11 +435,14 @@ Uma tela simples em `/projudi/rags/diagnostico/` para colar um despacho e ver:
 ### Fase 4 — Gestão de RAGs (2–3 dias)
 
 - Ações em lote no admin.
+- Portar `CriarRagMovimentacaoView` (criar RAG de movimentação, inclusive a partir de uma RAG base).
+- Portar `RagCertidaoCreateView` + `certidao_rag_form.html` (RAG de certidão + modelo em uma tela).
+- Portar `executar_rag_movimentacao` e `configurar_rag_intimacao_simples`.
 - Comandos `testar_match_rag` e `auditar_rags` consolidados.
 - Exportação/importação pelo admin ou comando.
 - Documentação operacional.
 
-**Aceite:** é possível criar, duplicar, classificar, testar, exportar e desativar RAGs sem editar JSON manualmente.
+**Aceite:** é possível criar, duplicar, classificar, testar, exportar e desativar RAGs sem editar JSON manualmente. O formulário de certidão permite criar a RAG de trânsito em julgado.
 
 ### Fase 5 — Ports seletivos do win (3–5 dias)
 
