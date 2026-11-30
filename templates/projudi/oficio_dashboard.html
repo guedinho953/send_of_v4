@@ -41,7 +41,7 @@
     .tag-baixado { background: #fee2e2; color: #991b1b; }
     .oficio-actions { display: flex; gap: 6px; margin-top: 10px; }
     .btn-sm { padding: 5px 12px; font-size: 12px; border-radius: 5px; }
-    .bulk-bar { background: #f3f4f6; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; display: flex; gap: 10px; align-items: center; }
+    .bulk-bar { background: #f3f4f6; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .filtro-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
     .filtro-btn { padding: 6px 14px; border-radius: 20px; font-size: 13px; border: 1px solid #e5e7eb; background: #fff; color: #374151; cursor: pointer; text-decoration: none; }
     .filtro-btn.active { background: #2563eb; color: white; border-color: #2563eb; }
@@ -53,20 +53,41 @@
     .log-success { background: #f0fdf4; border-left: 3px solid #22c55e; }
     .log-error { background: #fef2f2; border-left: 3px solid #ef4444; }
     .log-warning { background: #fffbeb; border-left: 3px solid #f59e0b; }
+    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .search-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 20px; }
+    .search-bar input { flex: 1 1 320px; min-width: 0; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 13px; box-sizing: border-box; }
+    .expedir-card { background: #fff; border: 1px solid #ddd6fe; border-radius: 10px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .expedir-card h3 { margin: 0 0 4px; font-size: 15px; color: #5b21b6; }
+    .expedir-card .subtitulo { margin: 0 0 12px; font-size: 12px; color: #6b7280; }
+    .expedir-form { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; }
+    .expedir-form .campo { display: flex; flex-direction: column; gap: 4px; min-width: 150px; flex: 0 1 auto; }
+    .expedir-form .campo label { font-size: 11px; font-weight: 600; color: #4b5563; }
+    .expedir-form .campo input, .expedir-form .campo select { width: 100%; min-width: 0; box-sizing: border-box; padding: 7px 9px; border: 1px solid #c4b5fd; border-radius: 6px; font-size: 12px; background: #fff; }
+    .tipos-grid { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 12px; background: #f5f3ff; border-radius: 8px; width: 100%; box-sizing: border-box; }
+    .tipos-grid label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #374151; white-space: nowrap; }
+    .depol-help { width: 100%; font-size: 11px; color: #6b7280; line-height: 1.35; margin-top: -4px; }
+    .oficio-card { overflow-wrap: anywhere; }
+    .oficio-header { flex-wrap: wrap; gap: 8px; }
+    .oficio-actions { flex-wrap: wrap; }
+    .oficio-actions form { margin: 0; }
+    @media (max-width: 640px) {
+        .stats-grid { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+        .expedir-form .campo { flex: 1 1 100%; }
+        .oficio-header { align-items: flex-start; }
+    }
 </style>
 {% endblock %}
 
 {% block content %}
 
-<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-    <h1 class="section-title" style="margin-bottom:0;">📋 Oficios Judiciais</h1>
+<div class="page-header">
+    <h1 class="section-title" style="margin-bottom:0;">📋 Ofícios Judiciais</h1>
     <a href="{% url 'projudi:certidao_dashboard' %}" class="btn" style="background:linear-gradient(135deg,#7c3aed,#a855f7); color:white; font-weight:600; box-shadow:0 2px 8px rgba(124,58,237,0.35);">
         📄 Dashboard de Certidões
     </a>
 </div>
-<form method="get" action="{% url 'projudi:oficio_list' %}" style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 20px;">
-    <input type="text" name="q" placeholder="Pesquisar ofício por número, processo, destinatário ou assunto"
-           style="flex:1; min-width:300px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:7px; font-size:13px;">
+<form method="get" action="{% url 'projudi:oficio_list' %}" class="search-bar">
+    <input type="text" name="q" placeholder="Pesquisar ofício por número, processo, destinatário ou assunto">
     <button type="submit" class="btn" style="background:#2563eb; color:white;">🔎 Pesquisar</button>
 </form>
 
@@ -171,77 +192,6 @@
             📨 Processar Pendentes
         </button>
     </form>
-    <!-- Expedir oficios pendentes por tipo (percorre CumprimentoCartorio) -->
-    <form method="post" action="{% url 'projudi:oficio_expedir_por_tipo' %}"
-          style="display:inline-flex; align-items:center; gap:6px; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; padding:6px 8px;"
-          onsubmit="return confirm('Expedir os ofícios pendentes dos tipos selecionados?');">
-        {% csrf_token %}
-        <label style="font-size:12px; font-weight:600; color:#5b21b6; white-space:nowrap;">⚡ Expedir ofícios:</label>
-        <span style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; max-width:520px;">
-            <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;">
-                <input type="checkbox" name="tipos" value="CIAP"> CIAP
-            </label>
-            <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;">
-                <input type="checkbox" name="tipos" value="RPV"> RPV
-            </label>
-            <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;">
-                <input type="checkbox" name="tipos" value="DEPOL"> DEPOL
-            </label>
-            <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;">
-                <input type="checkbox" name="tipos" value="OFICIO COMUM"> Ofício comum
-            </label>
-            <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;"
-                   title="Ofício ao 20º BPM para apresentação de policiais/testemunhas em audiência">
-                <input type="checkbox" name="tipos" value="20BPM"> 20º BPM
-            </label>
-            {% for nome in tipos_oficio %}
-                {% if nome != 'Ofício CIAP' and nome != 'Ofício RPV' and 'DEPOL' not in nome and '20º BPM' not in nome and 'numeração' not in nome %}
-                <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;">
-                    <input type="checkbox" name="tipos" value="{{ nome }}"> {{ nome }}
-                </label>
-                {% endif %}
-            {% endfor %}
-            <label style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px;"
-                   title="Marca todos os modelos">
-                <input type="checkbox" name="tipos" value="__todos__"> Todos
-            </label>
-        </span>
-        <input type="text" name="tipo_outro" placeholder="outro tipo"
-               title="Opcional: digite outro tipo/modelo (ex.: CIAP, RPV, Ofício comum)"
-               style="width:92px; padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
-        <select name="assinante" title="Assinante do ofício"
-                style="max-width:245px; padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px; background:#fff; color:#374151;">
-            {% for a in assinantes %}
-            <option value="{{ a.chave }}" {% if a.chave == assinante_padrao %}selected{% endif %}>{{ a.nome }} — {{ a.cargo }}</option>
-            {% endfor %}
-        </select>
-        <select name="depol_copia" title="Somente para o ofício DEPOL"
-                style="padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px; background:#fff; color:#374151;">
-            <option value="auto">DEPOL: automático (decidir pelo despacho)</option>
-            <option value="com">DEPOL: COM cópia integral do parecer do MP</option>
-            <option value="sem">DEPOL: SEM cópia — só a lista de diligências</option>
-        </select>
-        <span style="font-size:10px; color:#6b7280; max-width:230px; line-height:1.25;">
-            “Com cópia” anexa o parecer inteiro do MP;
-            “sem cópia” lista apenas as diligências extraídas dele.
-        </span>
-        <label title="Lê o último número da planilha Google, soma 1 e adiciona a linha"
-               style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">
-            <input type="checkbox" name="planilha" value="1" checked>
-            Preencher planilha Google
-            {% if not planilha_configurada %}
-                <span style="color:#b45309; font-size:10px;" title="Configure GOOGLE_SERVICE_ACCOUNT_FILE e compartilhe o documento com a conta de serviço">
-                    (não configurada)
-                </span>
-            {% endif %}
-        </label>
-        <input type="number" name="limite" value="20" min="1" max="100"
-               title="Máximo total de ofícios; será dividido entre os tipos marcados"
-               style="width:54px; padding:5px 6px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
-        <button type="submit" class="btn" style="background:linear-gradient(135deg,#6d28d9,#8b5cf6); color:white; font-weight:600; padding:6px 12px; font-size:12px; box-shadow:0 2px 8px rgba(109,40,217,0.35);">
-            Expedir
-        </button>
-    </form>
     <!-- Dropdown Expedir -->
     <div class="dropdown" style="display:inline-block; position:relative;">
         <button type="button" class="btn" style="background:linear-gradient(135deg,#7c3aed,#a855f7); color:white; font-weight:600; box-shadow:0 2px 8px rgba(124,58,237,0.4);" onclick="toggleExpDropdown()">
@@ -279,6 +229,88 @@
     </form>
     <a href="{% url 'projudi:certidao_dashboard' %}" class="btn btn-outline">📄 Certidões</a>
     <a href="{% url 'projudi:oficio_list' %}{% if request.GET.status %}?status={{ request.GET.status }}{% endif %}" class="btn btn-outline">📋 Ver Lista Completa</a>
+</div>
+
+<!-- Expedir ofícios por tipo -->
+<div class="expedir-card">
+    <h3>⚡ Expedir ofícios pendentes</h3>
+    <p class="subtitulo">
+        Marque um ou mais tipos. O limite é total e será dividido entre os
+        tipos selecionados. Sem marcação, o sistema pede para escolher.
+    </p>
+    <form method="post" action="{% url 'projudi:oficio_expedir_por_tipo' %}"
+          class="expedir-form"
+          onsubmit="return confirm('Expedir os ofícios pendentes dos tipos selecionados?');">
+        {% csrf_token %}
+        <div class="tipos-grid">
+            <label><input type="checkbox" name="tipos" value="CIAP"> CIAP</label>
+            <label><input type="checkbox" name="tipos" value="RPV"> RPV</label>
+            <label><input type="checkbox" name="tipos" value="DEPOL"> DEPOL</label>
+            <label><input type="checkbox" name="tipos" value="OFICIO COMUM"> Ofício comum</label>
+            <label title="Ofício ao 20º BPM para apresentação de policiais/testemunhas em audiência">
+                <input type="checkbox" name="tipos" value="20BPM"> 20º BPM
+            </label>
+            {% for nome in tipos_oficio %}
+                {% if nome != 'Ofício CIAP' and nome != 'Ofício RPV' and 'DEPOL' not in nome and '20º BPM' not in nome and 'numeração' not in nome %}
+                <label><input type="checkbox" name="tipos" value="{{ nome }}"> {{ nome }}</label>
+                {% endif %}
+            {% endfor %}
+            <label title="Marca todos os modelos">
+                <input type="checkbox" name="tipos" value="__todos__"> Todos
+            </label>
+        </div>
+
+        <div class="campo">
+            <label for="tipo_outro">Outro tipo</label>
+            <input id="tipo_outro" type="text" name="tipo_outro"
+                   placeholder="ex.: Ofício comum">
+        </div>
+        <div class="campo">
+            <label for="assinante">Assinante</label>
+            <select id="assinante" name="assinante">
+                {% for a in assinantes %}
+                <option value="{{ a.chave }}" {% if a.chave == assinante_padrao %}selected{% endif %}>{{ a.nome }} — {{ a.cargo }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="campo">
+            <label for="depol_copia">Ofício DEPOL</label>
+            <select id="depol_copia" name="depol_copia">
+                <option value="auto">Automático (decidir pelo despacho)</option>
+                <option value="com">COM cópia integral do parecer do MP</option>
+                <option value="sem">SEM cópia — só a lista de diligências</option>
+            </select>
+        </div>
+        <div class="campo" style="max-width:120px;">
+            <label for="limite">Limite total</label>
+            <input id="limite" type="number" name="limite" value="20"
+                   min="1" max="100"
+                   title="Máximo total de ofícios; será dividido entre os tipos marcados">
+        </div>
+        <div class="campo">
+            <label>Planilha Google</label>
+            <label style="display:flex; align-items:center; gap:5px; font-weight:400; font-size:12px; color:#374151;">
+                <input type="checkbox" name="planilha" value="1" checked>
+                Preencher planilha
+            </label>
+            {% if not planilha_configurada %}
+            <span style="font-size:10px; color:#b45309;">Não configurada</span>
+            {% endif %}
+        </div>
+
+        <div class="depol-help">
+            <strong>DEPOL:</strong> “com cópia” anexa o parecer inteiro do MP;
+            “sem cópia” lista apenas as diligências extraídas dele.
+            O modo automático lê o último despacho.
+        </div>
+
+        <div style="width:100%; display:flex; justify-content:flex-end; gap:8px;">
+            <button type="submit" class="btn"
+                    style="background:linear-gradient(135deg,#6d28d9,#8b5cf6); color:white; font-weight:600;">
+                Expedir selecionados
+            </button>
+        </div>
+    </form>
 </div>
 
 <!-- Filtros -->
