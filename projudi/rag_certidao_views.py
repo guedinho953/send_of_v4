@@ -42,6 +42,14 @@ TIPOS_DECURSO = {
     'decurso_contrarrazoes',
 }
 
+# Certidões vinculadas à parte/petição que não exigem um despacho como
+# gatilho. Para os demais tipos, o texto do despacho continua obrigatório.
+TIPOS_SEM_DESPACHO = {
+    'contrarrazoes_inominado',
+    'tempestividade_contrarrazoes',
+    'decurso_contrarrazoes',
+}
+
 
 def _parse_intimacoes(texto):
     """Converte 'evento; parte; evento petição; segurança' em lista."""
@@ -792,11 +800,23 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
                 return self._render(request, **dados)
             dados['texto_despacho'] = texto_despacho
 
-        if not processo or not texto_despacho:
-            messages.error(
-                request,
-                'Informe o processo e o evento ou o texto do despacho.')
+        if not processo:
+            messages.error(request, 'Informe o processo.')
             return self._render(request, **dados)
+        if not texto_despacho:
+            if tipo_certidao in TIPOS_SEM_DESPACHO:
+                texto_despacho = (
+                    texto_certidao
+                    or observacao_tempestiva
+                    or observacao_intempestiva
+                    or f'Certidão {tipo_certidao}'
+                )
+                dados['texto_despacho'] = texto_despacho
+            else:
+                messages.error(
+                    request,
+                    'Informe o processo e o evento ou o texto do despacho.')
+                return self._render(request, **dados)
 
         data_protocolo = None
         if data_protocolo_txt:
