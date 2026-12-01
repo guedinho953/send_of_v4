@@ -303,7 +303,7 @@
                                         <input name="data_envio" placeholder="DD/MM/AAAA">
                                         <small>Só use se não informar o evento da petição.</small>
                                     </div>
-                                    <div class="campo">
+                                    <div class="campo campo-seguranca">
                                         <label>Segurança do juízo</label>
                                         <select name="seguranca_juizo">
                                             <option value="">Selecione...</option>
@@ -500,6 +500,7 @@ document.querySelectorAll('form.fila-mov-form').forEach(function (form) {
     const impugnacao = form.querySelector('.bloco-impugnacao');
     const decurso = form.querySelector('.bloco-decurso');
     const protocolo = form.querySelector('.campo-protocolo');
+    const seguranca = form.querySelector('.campo-seguranca');
     const assinante = form.querySelector('.assinante-select');
     const outro = form.querySelector('.campo-assinante-outro');
     const cargoSel = form.querySelector('.assinante-cargo-select');
@@ -568,6 +569,9 @@ document.querySelectorAll('form.fila-mov-form').forEach(function (form) {
         }
         if (protocolo) {
             protocolo.style.display = ehDecurso ? 'none' : 'flex';
+        }
+        if (seguranca) {
+            seguranca.style.display = ehImpugnacao ? 'flex' : 'none';
         }
     }
 

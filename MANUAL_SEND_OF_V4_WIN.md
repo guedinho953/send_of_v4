@@ -465,6 +465,13 @@ de clicar em **🧠 RAG de certidão**. O sistema copia:
 A RAG base só é aceita se tiver `tipo_certidao` ou modelo de certidão
 ativo.
 
+**Campos condicionais da fila (versão enxuta):**
+- **Impugnação/embargos:** mostra evento da impugnação, data do protocolo
+  e segurança do juízo;
+- **Decurso:** mostra o executado e esconde o protocolo;
+- **Segurança do juízo:** só aparece em impugnação/embargos;
+- os demais tipos mantêm o formulário atual.
+
 Na própria fila de movimentações, quando o despacho casa com uma RAG de
 movimentação simples, aparece:
 
