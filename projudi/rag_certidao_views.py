@@ -472,6 +472,8 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
                 base_cert.juiz_conclusao if base_cert else ''),
             seguranca_juizo=(
                 base_cert.seguranca_juizo if base_cert else ''),
+            situacao_recurso=(
+                base_cert.situacao_recurso if base_cert else ''),
             similaridade_minima=(
                 base_cert.similaridade_minima if base_cert else None),
             prazo_dias=base_cert.prazo_dias if base_cert else None,
@@ -554,6 +556,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             'intimacoes_texto': '',
             'data_protocolo': '',
             'seguranca_juizo': '',
+            'situacao_recurso': '',
             'similaridade_minima': '',
             'calculo': None,
             'ato': 'DESPACHO',
@@ -661,6 +664,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
                     'tipo_conclusao': base_rag.tipo_conclusao or '18',
                     'juiz_conclusao': base_rag.juiz_conclusao or '41201',
                     'seguranca_juizo': base_rag.seguranca_juizo or '',
+                    'situacao_recurso': base_rag.situacao_recurso or '',
                     'similaridade_minima': (
                         base_rag.similaridade_minima
                         if base_rag.similaridade_minima is not None else ''),
@@ -693,6 +697,8 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             request.POST.get('data_protocolo') or '').strip()
         seguranca_juizo = (
             request.POST.get('seguranca_juizo') or '').strip()
+        situacao_recurso = (
+            request.POST.get('situacao_recurso') or '').strip()
         similaridade_txt = (
             request.POST.get('similaridade_minima') or '').strip()
         similaridade_minima = (
@@ -746,6 +752,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             'intimacoes_texto': intimacoes_texto,
             'data_protocolo': data_protocolo_txt,
             'seguranca_juizo': seguranca_juizo,
+            'situacao_recurso': situacao_recurso,
             'similaridade_minima': (
                 similaridade_minima if similaridade_minima is not None
                 else ''),
@@ -968,6 +975,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             tipo_conclusao=tipo_conclusao,
             juiz_conclusao=juiz_conclusao,
             seguranca_juizo=seguranca_juizo,
+            situacao_recurso=situacao_recurso,
             similaridade_minima=similaridade_minima,
             acoes_fluxo=acoes_fluxo,
             active=True,

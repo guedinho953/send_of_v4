@@ -542,6 +542,17 @@ class RAGExample(TimeStampedModel):
         help_text='Login do juiz em loginConclusaoPessoal. '
                   'Default da tela: 41201 (Dr. Martinho).',
     )
+    SITUACAO_RECURSO_CHOICES = [
+        ('', 'Não informar / usar o formulário'),
+        ('preparo', 'Tempestivo — preparo integral'),
+        ('gratuidade', 'Tempestivo — pedido de gratuidade'),
+        ('intempestivo', 'Intempestivo'),
+    ]
+    situacao_recurso = models.CharField(
+        'Situação do recurso padrão', max_length=20,
+        choices=SITUACAO_RECURSO_CHOICES, blank=True, default='',
+        help_text='Pré-seleciona a situação na certidão de recurso.',
+    )
     SEGURANCA_CHOICES = [
         ('', 'Não informar / usar o formulário'),
         ('integral', 'Integral'),
@@ -699,6 +710,7 @@ class RAGExample(TimeStampedModel):
             'evento_peticao': self.evento_peticao,
             'evento_intimacao': self.evento_intimacao,
             'prazo_dias': self.prazo_dias or '',
+            'situacao_recurso': self.situacao_recurso,
         }
         try:
             from projudi.certidao_contexto import contexto_certidao
