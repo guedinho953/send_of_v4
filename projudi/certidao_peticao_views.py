@@ -21,6 +21,11 @@ NOMES_CERTIDAO_EMBARGOS = (
     'Certidão de Tempestividade dos Embargos à Execução',
     'Certidão de Intempestividade dos Embargos à Execução',
 )
+TIPOS_EMBARGOS_EXECUCAO = (
+    'impugnacao_embargos_execucao',
+    'tempestividade_embargos_execucao',
+    'intempestividade_embargos_execucao',
+)
 from .peticao_service import (
     GRUPOS_TIPOS, MEIO_LABEL, TIPOS, TIPOS_PETICAO, PeticaoQueueService,
 )
@@ -127,7 +132,7 @@ def _observacao_juntada_certidao(
         evento_intimacao='', origem_intimacao_label='',
         situacao_recurso='', seguranca_juizo='', recorrente=''):
     """Observação curta da juntada, com as peculiaridades de cada tipo."""
-    if tipo == 'impugnacao_embargos_execucao':
+    if tipo in TIPOS_EMBARGOS_EXECUCAO:
         tempestivo = bool(
             data_envio and data_envio <= resultado.ultimo_dia
         )
@@ -359,7 +364,7 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 'tempestividade_contrarrazoes',
                 'decurso_contrarrazoes',
             ) and bool(evento_busca))
-            or (tipo == 'impugnacao_embargos_execucao'
+            or (tipo in TIPOS_EMBARGOS_EXECUCAO
                 and not data_protocolo and bool(evento_impugnacao))
         )
         if precisa_consultar and not processo_url:
@@ -371,7 +376,7 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
             except Exception:
                 pass
 
-        if tipo == 'impugnacao_embargos_execucao':
+        if tipo in TIPOS_EMBARGOS_EXECUCAO:
             if seguranca_juizo not in ('integral', 'parcial', 'nenhuma'):
                 messages.error(
                     request,
@@ -429,7 +434,7 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                     ).strip()
 
         if (not data_inicio
-                and tipo == 'impugnacao_embargos_execucao'):
+                and tipo in TIPOS_EMBARGOS_EXECUCAO):
             messages.error(
                 request,
                 'Informe a data da intimação ou o evento do '
@@ -570,7 +575,7 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
             template_name = 'Certidão de Recurso Inominado'
             from django.utils.safestring import mark_safe
             ctx_extra = {'texto_certidao': mark_safe(texto)}
-        elif tipo == 'impugnacao_embargos_execucao':
+        elif tipo in TIPOS_EMBARGOS_EXECUCAO:
             texto = _texto_impugnacao_embargos(
                 resultado,
                 data_protocolo,
@@ -926,7 +931,7 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
             try:
                 from .certidao_registro_service import registrar_documento
                 prazo_info = resultado.to_dict()
-                if tipo == 'impugnacao_embargos_execucao':
+                if tipo in TIPOS_EMBARGOS_EXECUCAO:
                     prazo_info.update({
                         'situacao_embargos': (
                             'tempestivo'
@@ -987,7 +992,7 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
 
         evento_recurso_numero = _evento_recurso_certidao(html)
 
-        eh_embargos = tipo == 'impugnacao_embargos_execucao'
+        eh_embargos = tipo in TIPOS_EMBARGOS_EXECUCAO
         situacao_embargos = ''
         if eh_embargos:
             situacao_embargos = (

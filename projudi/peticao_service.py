@@ -96,6 +96,20 @@ TIPOS = {
             'execução.'
         ),
     },
+    'tempestividade_embargos_execucao': {
+        'label': 'Tempestividade dos Embargos à Execução',
+        'dias': 15,
+        'descricao': (
+            'Certifica a tempestividade dos embargos e a segurança do juízo.'
+        ),
+    },
+    'intempestividade_embargos_execucao': {
+        'label': 'Intempestividade dos Embargos à Execução',
+        'dias': 15,
+        'descricao': (
+            'Certifica a intempestividade dos embargos à execução.'
+        ),
+    },
     'decurso_manifestacao_adjudicacao': {
         'label': 'Decurso de Manifestação sobre Adjudicação',
         'dias': 5,
@@ -135,6 +149,8 @@ TIPOS_MOVIMENTACAO = {
         'impugnacao_cumprimento',
         'impugnacao_penhora',
         'impugnacao_embargos_execucao',
+        'tempestividade_embargos_execucao',
+        'intempestividade_embargos_execucao',
         'decurso_manifestacao_adjudicacao',
         'decurso_cumprimento_liminar',
         'recurso_inominado',
@@ -154,6 +170,8 @@ GRUPOS_TIPOS = {
         'impugnacao_cumprimento',
         'impugnacao_penhora',
         'impugnacao_embargos_execucao',
+        'tempestividade_embargos_execucao',
+        'intempestividade_embargos_execucao',
     ),
     'Pagamento / Decurso': (
         'decurso_pagamento',
