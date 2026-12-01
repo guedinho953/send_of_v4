@@ -290,6 +290,11 @@ class MovimentacaoExecutarView(LoginRequiredMixin, View):
             if (record.codigo_movimentacao in ('581', '11383')
                     and record.categoria == 'intimacao'):
                 sucesso = service.executar_intimacao_record(record)
+            elif record.codigo_movimentacao == '11383':
+                # Mesmo fluxo de execução usado pelo lote e pelo
+                # "juntar + localizador", porém sem definir localizador.
+                # O 11383 simples não precisa do fluxo Playwright do 581.
+                sucesso = service.executar_requests(record)
             else:
                 sucesso = service.executar(record)
             if sucesso:
