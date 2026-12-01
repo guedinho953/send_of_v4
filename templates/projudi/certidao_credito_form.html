@@ -151,10 +151,13 @@
     <div class="card">
         <label for="proximo">Depois de gerar</label>
         <select name="proximo" id="proximo" style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
-            <option value="detalhe" {% if proximo == 'detalhe' %}selected{% endif %}>Abrir detalhe da certidão</option>
-            <option value="juntar" {% if proximo == 'juntar' %}selected{% endif %}>Abrir Juntar/Intimar (exequente)</option>
+            <option value="detalhe" {% if proximo == 'detalhe' %}selected{% endif %}>Ver prévia no detalhe e depois Juntar/Intimar</option>
+            <option value="juntar" {% if proximo == 'juntar' %}selected{% endif %}>Ir direto para Juntar/Intimar (exequente)</option>
         </select>
-        <div class="hint">A juntada e a intimação só acontecem depois da confirmação na tela seguinte.</div>
+        <div class="hint">
+            A opção recomendada mostra a prévia completa antes de juntar.
+            Juntar e intimar só acontecem depois da confirmação na tela seguinte.
+        </div>
     </div>
 
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
