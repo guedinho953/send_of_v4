@@ -1053,6 +1053,7 @@ class GerarObservacaoRagView(LoginRequiredMixin, View):
         data_protocolo = _data(data_protocolo_txt)
         data_intimacao = _data(data_intimacao_txt)
         evento_busca = evento_intimacao or evento_despacho
+        recorrido = parte
         if not data_intimacao and evento_busca and processo_url:
             try:
                 intima = localizar_intimacao_do_processo(
@@ -1061,6 +1062,11 @@ class GerarObservacaoRagView(LoginRequiredMixin, View):
                     data_intimacao = intima['data']
                     evento_intimacao = (
                         evento_intimacao or intima.get('evento') or '')
+                    recorrido = (
+                        intima.get('recorrido')
+                        or intima.get('parte')
+                        or recorrido
+                    )
             except Exception:
                 pass
 
@@ -1095,6 +1101,7 @@ class GerarObservacaoRagView(LoginRequiredMixin, View):
         ctx = {
             'processo': processo,
             'parte': parte,
+            'recorrido': recorrido,
             'prazo_dias': dias,
             'evento_despacho': evento_despacho,
             'evento_intimacao': evento_intimacao,

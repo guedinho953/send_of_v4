@@ -174,9 +174,11 @@ class CertidaoContrarrazoesTest(TestCase):
         record = MovimentacaoRecord.objects.order_by('-id').first()
         self.assertIsNotNone(record)
         self.assertIn(
-            'Aguarde-se o prazo para contrarrazões',
+            'Aguarde-se o prazo para as contrarrazões',
             record.observacao,
         )
+        self.assertIn('(10 dias) do BANCO BRADESCO S A', record.observacao)
+        self.assertIn('conforme intimação - evento 42', record.observacao)
         self.assertIn('03/12/2026', record.observacao)
         self.assertIn('04/12/2026', record.observacao)
         self.assertEqual(GeneratedDocument.objects.count(), 0)

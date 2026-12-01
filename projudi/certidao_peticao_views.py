@@ -441,6 +441,12 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
         ).strip()
         recorrente = (request.POST.get('recorrente') or '').strip()
         recorrente = recorrente or recorrente_evento
+        recorrido = (
+            parte
+            or (intimacao_evento or {}).get('recorrido')
+            or parte_intimada
+            or ''
+        )
         eh_contrarrazoes = tipo in (
             'contrarrazoes',
             'tempestividade_contrarrazoes',
@@ -666,14 +672,25 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 # para aguardar o prazo.
                 from .movimentacao_service import MovimentacaoService
 
+                evento_obs = (
+                    request.POST.get('evento_intimacao')
+                    or (intimacao_evento or {}).get('evento')
+                    or ''
+                ).strip()
+                evento_txt = (
+                    f' - evento {evento_obs}' if evento_obs else ''
+                )
+                recorrido_txt = (
+                    f' do {recorrido}' if recorrido else ''
+                )
                 observacao = (
-                    'Aguarde-se o prazo para contrarrazões ao Recurso '
-                    f'Inominado{partes_txt}. A intimação foi realizada em '
-                    f'{data_inicio.strftime("%d/%m/%Y")}; o prazo de '
-                    f'{dias_prazo} dias úteis teve início em '
-                    f'{inicio_prazo.strftime("%d/%m/%Y")}, com termo final '
-                    f'em {resultado.ultimo_dia.strftime("%d/%m/%Y")} e '
-                    f'decurso em '
+                    'Aguarde-se o prazo para as contrarrazões '
+                    f'({dias_prazo} dias){recorrido_txt}, conforme '
+                    f'intimação{evento_txt}, em '
+                    f'{data_inicio.strftime("%d/%m/%Y")} '
+                    f'(ÚLTIMO DIA - '
+                    f'{resultado.ultimo_dia.strftime("%d/%m/%Y")}) e '
+                    f'DECURSO DO PRAZO em '
                     f'{resultado.data_decurso.strftime("%d/%m/%Y")}.'
                 )
                 if documento:
