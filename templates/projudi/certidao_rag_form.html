@@ -41,6 +41,13 @@
     <form method="post">
         {% csrf_token %}
 
+        <div id="secaoAjuda"
+             style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:12px; color:#1e40af; line-height:1.5;">
+            Selecione o <strong>tipo de certidão</strong> abaixo. Os campos
+            específicos de recurso, embargos ou decurso aparecerão conforme o
+            tipo escolhido.
+        </div>
+
         <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px 14px; margin-bottom:14px;">
             <strong style="display:block; font-size:12px; color:#1e40af; margin-bottom:6px;">
                 1. Aproveitar um modelo existente (opcional)
@@ -381,6 +388,27 @@
             .forEach(function (campo) {
                 campo.style.display = recurso ? 'block' : 'none';
             });
+
+        const ajuda = document.getElementById('secaoAjuda');
+        if (ajuda) {
+            if (embargos) {
+                ajuda.innerHTML =
+                    '<strong>Embargos à Execução:</strong> preencha a data do ' +
+                    'protocolo e a segurança do juízo.';
+            } else if (recurso) {
+                ajuda.innerHTML =
+                    '<strong>Recurso:</strong> preencha a situação do recurso ' +
+                    'e os eventos da petição/intimação.';
+            } else if (decurso) {
+                ajuda.innerHTML =
+                    '<strong>Decurso:</strong> confira os eventos e a data ' +
+                    'antes de gerar.';
+            } else {
+                ajuda.innerHTML =
+                    'Selecione o <strong>tipo de certidão</strong> abaixo. ' +
+                    'Os campos específicos aparecerão conforme o tipo escolhido.';
+            }
+        }
     }
 
     tipo.addEventListener('change', atualizarCampos);
