@@ -1934,11 +1934,11 @@ class CumprimentoService:
             resultado_tempestividade = ''
             if protocolo_cmp and ultimo_cmp:
                 if protocolo_cmp <= ultimo_cmp:
-                    situacao_embargos = 'tempestivo'
+                    situacao_embargos = 'TEMPESTIVO'
                     tempestividade = 'TEMPESTIVIDADE'
                     resultado_tempestividade = 'TEMPESTIVO'
                 else:
-                    situacao_embargos = 'intempestivo'
+                    situacao_embargos = 'INTEMPESTIVO'
                     tempestividade = 'INTEMPESTIVIDADE'
                     resultado_tempestividade = 'INTEMPESTIVO'
 
