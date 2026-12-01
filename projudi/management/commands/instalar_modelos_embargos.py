@@ -29,11 +29,11 @@ class Command(BaseCommand):
             )
             return
 
-        for nome, titulo in (
-            (TEMPESTIVIDADE, 'CERTIDÃO DE TEMPESTIVIDADE DOS EMBARGOS À EXECUÇÃO'),
-            (INTEMPESTIVIDADE, 'CERTIDÃO DE INTEMPESTIVIDADE DOS EMBARGOS À EXECUÇÃO'),
-        ):
-            html = (base.html_template or '').replace(TITULO_BASE, titulo)
+        for nome in (TEMPESTIVIDADE, INTEMPESTIVIDADE):
+            # O título fica no texto do modelo/RAG, não no template base,
+            # para não duplicar quando o usuário escreve o título.
+            html = (base.html_template or '').replace(
+                TITULO_BASE, '{{ titulo_certidao }}')
             template, criado = DocumentTemplate.objects.update_or_create(
                 name=nome,
                 defaults={

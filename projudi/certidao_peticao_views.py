@@ -15,6 +15,7 @@ from .assinantes import ASSINANTE_PADRAO, ASSINANTES
 from .certidao_constants import (
     NOME_CERTIDAO_CREDITO, NOME_CERTIDAO_CUSTAS,
 )
+from .certidao_contexto import texto_seguranca_juizo
 from .cumprimento_service import CumprimentoService
 NOMES_CERTIDAO_EMBARGOS = (
     'Certidão de Impugnação/Embargos à Execução',
@@ -827,15 +828,29 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
 
         ctx_extra.update({
             'evento_impugnacao': evento_impugnacao or '',
+            'evento_despacho': evento_origem or '',
             'evento_intimacao': (
                 (request.POST.get('evento_intimacao') or '').strip()
                 or (intimacao_evento or {}).get('evento', '')
             ),
             'data_intimacao': data_inicio.strftime('%d/%m/%Y'),
+            'data_inicio': data_inicio.strftime('%d/%m/%Y'),
+            'data_inicio_contagem': (
+                resultado.dias_contados[0].strftime('%d/%m/%Y')
+                if getattr(resultado, 'dias_contados', None)
+                else data_inicio.strftime('%d/%m/%Y')
+            ),
             'prazo_dias': info['dias'],
             'ultimo_dia': resultado.ultimo_dia.strftime('%d/%m/%Y'),
             'data_decurso': resultado.data_decurso.strftime('%d/%m/%Y'),
             'seguranca_juizo': seguranca_juizo or '',
+            'seguranca_juizo_texto': texto_seguranca_juizo(
+                seguranca_juizo
+            ),
+            'titulo_certidao': (
+                template_name.upper()
+                if template_name in NOMES_CERTIDAO_EMBARGOS else ''
+            ),
             'data_protocolo': (
                 _fmt_data(data_protocolo) if data_protocolo else ''
             ),
