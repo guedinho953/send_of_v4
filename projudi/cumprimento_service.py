@@ -1872,6 +1872,19 @@ class CumprimentoService:
         if not p and certidao_especifica is None:
             return ''
 
+        def _fmt_ctx(valor):
+            if hasattr(valor, 'strftime'):
+                return valor.strftime('%d/%m/%Y')
+            if isinstance(valor, str):
+                try:
+                    from datetime import datetime as _dt
+                    return _dt.strptime(valor, '%Y-%m-%d').strftime(
+                        '%d/%m/%Y')
+                except ValueError:
+                    return valor
+            return valor or ''
+
+        rag = getattr(record, 'rag_example', None)
         try:
             tpl = certidao_especifica or DocumentTemplate.objects.get(
                 name='Certidão de Prazo', active=True
@@ -1893,6 +1906,29 @@ class CumprimentoService:
                         'evento_despacho', ''
                     )
                 ),
+                'evento_impugnacao': (
+                    getattr(rag, 'evento_peticao', '') or ''
+                ),
+                'evento_intimacao': (
+                    getattr(rag, 'evento_intimacao', '') or ''
+                ),
+                'seguranca_juizo': (
+                    getattr(rag, 'seguranca_juizo', '') or ''
+                ),
+                'data_protocolo': (
+                    getattr(rag, 'data_protocolo', '') or ''
+                ),
+                'prazo_dias': (
+                    p.get('prazo_dias')
+                    or getattr(rag, 'prazo_dias', '')
+                    or ''
+                ),
+                'data_intimacao': _fmt_ctx(
+                    p.get('data_inicio')
+                    or p.get('data_disponibilizacao')
+                ),
+                'ultimo_dia': _fmt_ctx(p.get('ultimo_dia')),
+                'data_decurso': _fmt_ctx(p.get('data_decurso')),
                 'descricao_movimentacao': (
                     getattr(record, 'act_verb', '') or ''
                 ),

@@ -579,6 +579,10 @@ class RAGExample(TimeStampedModel):
         help_text='Sobrescreve o prazo padrão do tipo de certidão. '
                   'Deixe vazio para usar o padrão.',
     )
+    data_protocolo = models.CharField(
+        'Data do protocolo', max_length=10, blank=True,
+        help_text='Data do protocolo/impugnação para o modelo de certidão.',
+    )
     MODO_SAIDA_CHOICES = [
         ('certidao', 'Gerar certidão'),
         ('observacao_11383', 'Apenas observação — 11383'),
@@ -708,8 +712,11 @@ class RAGExample(TimeStampedModel):
             'peticao': self.evento_peticao,
             'recurso': self.evento_peticao,
             'evento_peticao': self.evento_peticao,
+            'evento_impugnacao': self.evento_peticao,
             'evento_intimacao': self.evento_intimacao,
             'prazo_dias': self.prazo_dias or '',
+            'data_protocolo': self.data_protocolo,
+            'seguranca_juizo': self.seguranca_juizo,
             'situacao_recurso': self.situacao_recurso,
         }
         try:

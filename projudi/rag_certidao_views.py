@@ -477,6 +477,8 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
             similaridade_minima=(
                 base_cert.similaridade_minima if base_cert else None),
             prazo_dias=base_cert.prazo_dias if base_cert else None,
+            data_protocolo=(
+                base_cert.data_protocolo if base_cert else ''),
             modo_saida=(
                 base_cert.modo_saida if base_cert else 'certidao'),
             observacao_tempestiva=(
@@ -564,6 +566,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             'texto_despacho': '',
             'tipo_certidao': '',
             'prazo_dias': '',
+            'data_protocolo': '',
             'modo_saida': 'certidao',
             'observacao_tempestiva': OBSERVACAO_PADRAO,
             'observacao_intempestiva': OBSERVACAO_PADRAO,
@@ -657,6 +660,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
                     'prazo_dias': (
                         base_rag.prazo_dias
                         if base_rag.prazo_dias else ''),
+                    'data_protocolo': base_rag.data_protocolo or '',
                     'modo_saida': base_rag.modo_saida or 'certidao',
                     'observacao_tempestiva': (
                         base_rag.observacao_tempestiva
@@ -857,6 +861,9 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             if processo_url:
                 data_protocolo = data_evento_processo(
                     request.user, processo_url, evento_peticao)
+                if data_protocolo:
+                    data_protocolo_txt = data_protocolo.strftime('%d/%m/%Y')
+                    dados['data_protocolo'] = data_protocolo_txt
 
         if acao == 'calcular':
             if tipo_certidao not in (
@@ -978,6 +985,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             ),
             tipo_certidao=tipo_certidao,
             prazo_dias=prazo_dias,
+            data_protocolo=data_protocolo_txt,
             modo_saida=modo_saida,
             observacao_tempestiva=observacao_tempestiva,
             observacao_intempestiva=observacao_intempestiva,
