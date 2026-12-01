@@ -16,6 +16,11 @@ from .certidao_constants import (
     NOME_CERTIDAO_CREDITO, NOME_CERTIDAO_CUSTAS,
 )
 from .cumprimento_service import CumprimentoService
+NOMES_CERTIDAO_EMBARGOS = (
+    'Certidão de Impugnação/Embargos à Execução',
+    'Certidão de Tempestividade dos Embargos à Execução',
+    'Certidão de Intempestividade dos Embargos à Execução',
+)
 from .peticao_service import (
     GRUPOS_TIPOS, MEIO_LABEL, TIPOS, TIPOS_PETICAO, PeticaoQueueService,
 )
@@ -591,7 +596,11 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 }.get(seguranca_juizo, 'Tempestivo')
             else:
                 situacao_label = 'Intempestivo'
-            template_name = 'Certidão de Impugnação/Embargos à Execução'
+            template_name = (
+                'Certidão de Tempestividade dos Embargos à Execução'
+                if tempestivo_embargos
+                else 'Certidão de Intempestividade dos Embargos à Execução'
+            )
             ctx_extra = {'observacao_prazo': texto}
         elif tipo in ('contrarrazoes', 'tempestividade_contrarrazoes'):
             partes_txt = (
@@ -833,9 +842,18 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
             from base.utils import normalize_process_number
             from processes.models import DocumentTemplate, GeneratedDocument, Process
 
-            template = DocumentTemplate.objects.get(
-                name=template_name, active=True
-            )
+            template = DocumentTemplate.objects.filter(
+                name=template_name, template_type='certidao', active=True,
+            ).first()
+            if template is None:
+                template = DocumentTemplate.objects.filter(
+                    name='Certidão de Impugnação/Embargos à Execução',
+                    template_type='certidao', active=True,
+                ).first()
+            if template is None:
+                raise DocumentTemplate.DoesNotExist(
+                    f'Modelo não encontrado: {template_name}'
+                )
             proc = Process.objects.filter(number=processo).first()
             if not proc:
                 proc = Process.objects.create(
@@ -1027,7 +1045,7 @@ class CertidaoPeticaoPreviewView(LoginRequiredMixin, TemplateView):
 
         rotulo = doc.template.name if doc.template else 'Certidão'
         eh_recurso = rotulo == 'Certidão de Recurso Inominado'
-        eh_embargos = rotulo == 'Certidão de Impugnação/Embargos à Execução'
+        eh_embargos = rotulo in NOMES_CERTIDAO_EMBARGOS
         eh_credito = rotulo == NOME_CERTIDAO_CREDITO
         origem = (
             'movimentacao'
@@ -1180,7 +1198,7 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
         )
         eh_recurso = rotulo_certidao == 'Certidão de Recurso Inominado'
         eh_embargos = (
-            rotulo_certidao == 'Certidão de Impugnação/Embargos à Execução'
+            rotulo_certidao in NOMES_CERTIDAO_EMBARGOS
         )
         eh_credito = rotulo_certidao == NOME_CERTIDAO_CREDITO
         acao = (request.POST.get('acao') or 'juntar_intimar').strip().lower()

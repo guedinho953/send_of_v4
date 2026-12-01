@@ -257,6 +257,42 @@ class CertidaoGerarViaRagView(LoginRequiredMixin, View):
     """
 
     @staticmethod
+    def _template_embargos(rag, record, template):
+        """Escolhe tempestividade ou intempestividade dos embargos."""
+        if (getattr(rag, 'tipo_certidao', '') !=
+                'impugnacao_embargos_execucao'):
+            return template
+
+        from datetime import datetime
+        from processes.models import DocumentTemplate
+
+        def _data(valor):
+            if hasattr(valor, 'date'):
+                return valor.date()
+            if isinstance(valor, str):
+                for fmt in ('%d/%m/%Y', '%Y-%m-%d'):
+                    try:
+                        return datetime.strptime(valor, fmt).date()
+                    except ValueError:
+                        continue
+            return None
+
+        protocolo = _data(getattr(rag, 'data_protocolo', ''))
+        ultimo = _data((record.prazo_info or {}).get('ultimo_dia'))
+        if not protocolo or not ultimo:
+            return template
+
+        nome = (
+            'Certidão de Tempestividade dos Embargos à Execução'
+            if protocolo <= ultimo
+            else 'Certidão de Intempestividade dos Embargos à Execução'
+        )
+        escolhido = DocumentTemplate.objects.filter(
+            name=nome, template_type='certidao', active=True,
+        ).first()
+        return escolhido or template
+
+    @staticmethod
     def _renderizar_preview(service, record, template, rag):
         """Tenta gerar o HTML da certidão sem executar nada no Projudi."""
         try:
@@ -429,6 +465,18 @@ class CertidaoGerarViaRagView(LoginRequiredMixin, View):
         )
 
         service = CumprimentoService(request.user)
+        if rag.tipo_certidao == 'impugnacao_embargos_execucao':
+            try:
+                service.gerar_observacao_prazo(record)
+            except Exception:
+                pass
+            template_escolhido = self._template_embargos(
+                rag, record, template)
+            if template_escolhido != template:
+                template = template_escolhido
+                record.template_used = template
+                record.save(update_fields=['template_used'])
+
         if acao == 'preview':
             html = self._renderizar_preview(
                 service, record, template, rag)
