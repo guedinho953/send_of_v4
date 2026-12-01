@@ -93,3 +93,35 @@ class CertidaoContrarrazoesTest(TestCase):
         self.assertEqual(registro.parte, 'BANCO BRADESCO S A')
         self.assertIsNotNone(registro.ultimo_dia)
         self.assertIsNotNone(registro.data_decurso)
+
+    def test_certifica_contrarrazoes_tempestivas(self):
+        intimacao = {
+            'evento': '42',
+            'data': date(2026, 11, 18),
+            'meio': 'intimacao',
+            'texto': 'Intimar recorridas para contrarrazões.',
+            'parte': '',
+            'recorrente': 'BRAZA BANK S A BANCO DE CAMBIO',
+            'recorrido': 'BANCO BRADESCO S A',
+        }
+        with patch(
+            'projudi.evento_processo_service.'
+            'localizar_intimacao_do_processo',
+            return_value=intimacao,
+        ):
+            response = self.client.post(
+                reverse('projudi:certidao_peticao_gerar'),
+                {
+                    'tipo': 'contrarrazoes',
+                    'processo': self.numero,
+                    'processo_url': self.processo.projudi_url,
+                    'evento_intimacao': '42',
+                    'data_envio': '26/11/2026',
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        doc = GeneratedDocument.objects.order_by('-id').first()
+        self.assertIn('foram apresentadas em 26/11/2026, tempestivas', doc.html_content)
+        self.assertIn('termo final em 03/12/2026', doc.html_content)
+        self.assertIn('decurso em 04/12/2026', doc.html_content)

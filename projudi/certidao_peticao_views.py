@@ -572,7 +572,7 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
             elif recorrente:
                 partes_txt = f' interposto pela recorrente {recorrente}'
             elif recorrido:
-                partes_txt = f', pela parte recorrida {recorrido}'
+                partes_txt = f' pela parte recorrida {recorrido}'
             em_curso = resultado.data_decurso > date.today()
             situacao_label = (
                 'Contrarrazões — prazo em curso'
@@ -585,12 +585,36 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 if getattr(resultado, 'dias_contados', None)
                 else data_inicio
             )
-            if em_curso:
+            if data_envio:
+                tempestivo = data_envio <= resultado.ultimo_dia
+                situacao_label = (
+                    'Contrarrazões tempestivas'
+                    if tempestivo
+                    else 'Contrarrazões intempestivas'
+                )
+                qualificacao = (
+                    'tempestivas' if tempestivo else 'intempestivas'
+                )
                 texto = (
-                    'Certifico que, referente ao processo em epígrafe, o '
-                    f'prazo de {dias_prazo} dias úteis para apresentação de '
+                    'Certifico que, referente ao processo em epígrafe, as '
                     'contrarrazões ao Recurso '
-                    f'Inominado{partes_txt}, teve início em '
+                    f'Inominado{partes_txt}, foram apresentadas em '
+                    f'{data_envio.strftime("%d/%m/%Y")}, {qualificacao}; a '
+                    'intimação para contrarrazões foi realizada em '
+                    f'{data_inicio.strftime("%d/%m/%Y")}; o prazo de '
+                    f'{dias_prazo} dias úteis teve início em '
+                    f'{inicio_prazo.strftime("%d/%m/%Y")}, com termo final '
+                    f'em {resultado.ultimo_dia.strftime("%d/%m/%Y")} e '
+                    f'decurso em '
+                    f'{resultado.data_decurso.strftime("%d/%m/%Y")}.'
+                )
+            elif em_curso:
+                texto = (
+                    'Certifico que, referente ao processo em epígrafe, a '
+                    'intimação para contrarrazões ao Recurso '
+                    f'Inominado{partes_txt}, foi realizada em '
+                    f'{data_inicio.strftime("%d/%m/%Y")}; o prazo de '
+                    f'{dias_prazo} dias úteis teve início em '
                     f'{inicio_prazo.strftime("%d/%m/%Y")} e tem término em '
                     f'{resultado.ultimo_dia.strftime("%d/%m/%Y")}, com '
                     f'decurso em '
@@ -599,13 +623,13 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 )
             else:
                 texto = (
-                    'Certifico que, referente ao processo em epígrafe, '
-                    f'decorreu em '
+                    'Certifico que, referente ao processo em epígrafe, a '
+                    'intimação para contrarrazões ao Recurso '
+                    f'Inominado{partes_txt}, foi realizada em '
+                    f'{data_inicio.strftime("%d/%m/%Y")}; decorreu em '
                     f'{resultado.data_decurso.strftime("%d/%m/%Y")} o prazo '
-                    f'de {dias_prazo} dias úteis para apresentação de '
-                    'contrarrazões ao Recurso '
-                    f'Inominado{partes_txt}, cujo termo final ocorreu em '
-                    f'{resultado.ultimo_dia.strftime("%d/%m/%Y")}.'
+                    f'de {dias_prazo} dias úteis, cujo termo final ocorreu '
+                    f'em {resultado.ultimo_dia.strftime("%d/%m/%Y")}.'
                 )
             if documento:
                 texto += f' Documento: {documento}.'
