@@ -43,9 +43,8 @@
 
         <div id="secaoAjuda"
              style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:12px; color:#1e40af; line-height:1.5;">
-            Selecione o <strong>tipo de certidão</strong> abaixo. Os campos
-            específicos de recurso, embargos ou decurso aparecerão conforme o
-            tipo escolhido.
+            Selecione o <strong>tipo de certidão</strong>. Preencha somente os
+            campos usados pelo modelo; os demais podem ficar em branco.
         </div>
 
         <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px 14px; margin-bottom:14px;">
@@ -391,41 +390,26 @@
             'decurso_contrarrazoes'
         ].includes(tipo.value);
 
-        document.querySelectorAll('.campo-protocolo')
-            .forEach(function (campo) {
-                campo.style.display = (embargos || decurso) ? 'block' : 'none';
-            });
-        document.querySelectorAll('.campo-evento-impugnacao')
-            .forEach(function (campo) {
-                campo.style.display = embargos ? 'block' : 'none';
-            });
-        document.querySelectorAll('.campo-seguranca')
-            .forEach(function (campo) {
-                campo.style.display = embargos ? 'block' : 'none';
-            });
-        document.querySelectorAll('.campo-situacao-recurso')
-            .forEach(function (campo) {
-                campo.style.display = recurso ? 'block' : 'none';
-            });
-
         const ajuda = document.getElementById('secaoAjuda');
         if (ajuda) {
             if (embargos) {
                 ajuda.innerHTML =
-                    '<strong>Embargos à Execução:</strong> preencha a data do ' +
-                    'protocolo e a segurança do juízo.';
+                    '<strong>Embargos à Execução:</strong> se o modelo usar, ' +
+                    'preencha o evento da impugnação, a data do protocolo e ' +
+                    'a segurança do juízo. Os demais campos podem ficar vazios.';
             } else if (recurso) {
                 ajuda.innerHTML =
-                    '<strong>Recurso:</strong> preencha a situação do recurso ' +
-                    'e os eventos da petição/intimação.';
+                    '<strong>Recurso:</strong> preencha somente os dados que ' +
+                    'o modelo usar (eventos, situação do recurso, recorrente).';
             } else if (decurso) {
                 ajuda.innerHTML =
-                    '<strong>Decurso:</strong> confira os eventos e a data ' +
-                    'antes de gerar.';
+                    '<strong>Decurso:</strong> preencha os eventos e o prazo ' +
+                    'que o modelo utilizar.';
             } else {
                 ajuda.innerHTML =
-                    'Selecione o <strong>tipo de certidão</strong> abaixo. ' +
-                    'Os campos específicos aparecerão conforme o tipo escolhido.';
+                    'Selecione o <strong>tipo de certidão</strong> e preencha ' +
+                    'somente os campos usados pelo modelo. Os demais podem ' +
+                    'ficar em branco.';
             }
         }
     }
