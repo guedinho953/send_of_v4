@@ -38,6 +38,10 @@
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <a href="{% url 'projudi:transito_julgado' %}" class="btn btn-outline">← Nova análise</a>
+        <a href="{% url 'projudi:certidao_credito_nova' %}?processo={{ resultado.processo }}&incluir_transito=1"
+           class="btn" style="background:#0f766e; color:white;">
+            📄 Só Certidão de Crédito (sem Mov848)
+        </a>
         <a href="{% url 'projudi:movimentacao_fila' %}" class="btn btn-outline">📥 Fila</a>
         {% if resultado.url %}
         <a href="{{ resultado.url }}" target="_blank" class="btn btn-outline">🔗 Projudi</a>
