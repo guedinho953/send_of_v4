@@ -34,6 +34,10 @@ class RagCertidaoBaseTest(TestCase):
             tenant=self.tenant,
             despacho_ato='DECURSO BASE',
             despacho_observacao='Texto base diferente do novo despacho.',
+            despacho_autor='JUIZ BASE',
+            evento_peticao='20',
+            evento_intimacao='31',
+            intimacoes=[{'evento': '31', 'parte': 'FULANO'}],
             tipo_certidao='decurso_pagamento',
             tipo_localizador='SISBAJUD',
             localizador='22614',
@@ -84,4 +88,9 @@ class RagCertidaoBaseTest(TestCase):
         self.assertEqual(nova.prazo_dias, 15)
         self.assertEqual(nova.modo_saida, 'observacao_11383')
         self.assertEqual(nova.acoes_fluxo, ['juntar', 'intimar'])
+        self.assertEqual(nova.despacho_autor, 'JUIZ BASE')
+        self.assertEqual(nova.evento_peticao, '20')
+        self.assertEqual(nova.evento_intimacao, '31')
+        self.assertEqual(
+            nova.intimacoes, [{'evento': '31', 'parte': 'FULANO'}])
         self.assertIn(self.template, nova.suggested_templates.all())

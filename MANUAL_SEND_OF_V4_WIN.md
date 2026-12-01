@@ -460,6 +460,8 @@ de clicar em **🧠 RAG de certidão**. O sistema copia:
 - similaridade mínima, prazo e modo de saída;
 - observações tempestiva/intempestiva;
 - ações do fluxo;
+- autor do despacho, eventos da petição/intimação e intimações por
+  evento;
 - modelo(s) de certidão vinculados.
 
 A RAG base só é aceita se tiver `tipo_certidao` ou modelo de certidão

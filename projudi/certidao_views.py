@@ -490,6 +490,14 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
             despacho_data=data,
             documentos=documentos,
             tipo_certidao=tipo_certidao,
+            despacho_autor=(
+                base_cert.despacho_autor if base_cert else ''),
+            evento_peticao=(
+                base_cert.evento_peticao if base_cert else ''),
+            evento_intimacao=(
+                base_cert.evento_intimacao if base_cert else ''),
+            intimacoes=copy.deepcopy(
+                base_cert.intimacoes or []) if base_cert else [],
             tipo_localizador=(
                 base_cert.tipo_localizador if base_cert else ''),
             localizador=(base_cert.localizador if base_cert else ''),
