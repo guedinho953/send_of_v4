@@ -601,7 +601,22 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 if tempestivo_embargos
                 else 'Certidão de Intempestividade dos Embargos à Execução'
             )
-            ctx_extra = {'observacao_prazo': texto}
+            ctx_extra = {
+                'observacao_prazo': texto,
+                'situacao_embargos': (
+                    'TEMPESTIVO' if tempestivo_embargos
+                    else 'INTEMPESTIVO'
+                ),
+                'tempestividade': (
+                    'TEMPESTIVIDADE' if tempestivo_embargos
+                    else 'INTEMPESTIVIDADE'
+                ),
+                'resultado_tempestividade': (
+                    'TEMPESTIVO' if tempestivo_embargos
+                    else 'INTEMPESTIVO'
+                ),
+                'data_protocolo': _fmt_data(data_protocolo),
+            }
         elif tipo in ('contrarrazoes', 'tempestividade_contrarrazoes'):
             partes_txt = (
                 f' interposto pela recorrente {recorrente}'

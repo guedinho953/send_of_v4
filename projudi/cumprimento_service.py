@@ -1913,9 +1913,35 @@ class CumprimentoService:
 
         rag = getattr(record, 'rag_example', None)
         try:
-            tpl = certidao_especifica or DocumentTemplate.objects.get(
-                name='Certidão de Prazo', active=True
+            def _data_cmp(valor):
+                if hasattr(valor, 'date'):
+                    return valor.date()
+                if isinstance(valor, str):
+                    from datetime import datetime as _dt
+                    for fmt in ('%d/%m/%Y', '%Y-%m-%d'):
+                        try:
+                            return _dt.strptime(valor, fmt).date()
+                        except ValueError:
+                            continue
+                return None
+
+            protocolo_cmp = _data_cmp(
+                getattr(rag, 'data_protocolo', '') if rag else ''
             )
+            ultimo_cmp = _data_cmp(p.get('ultimo_dia'))
+            situacao_embargos = ''
+            tempestividade = ''
+            resultado_tempestividade = ''
+            if protocolo_cmp and ultimo_cmp:
+                if protocolo_cmp <= ultimo_cmp:
+                    situacao_embargos = 'tempestivo'
+                    tempestividade = 'TEMPESTIVIDADE'
+                    resultado_tempestividade = 'TEMPESTIVO'
+                else:
+                    situacao_embargos = 'intempestivo'
+                    tempestividade = 'INTEMPESTIVIDADE'
+                    resultado_tempestividade = 'INTEMPESTIVO'
+
             ctx = {
                 'processo': record.numero_processo_cnj or record.processo,
                 'parte': (
@@ -1945,6 +1971,9 @@ class CumprimentoService:
                 'data_protocolo': (
                     getattr(rag, 'data_protocolo', '') or ''
                 ),
+                'situacao_embargos': situacao_embargos,
+                'tempestividade': tempestividade,
+                'resultado_tempestividade': resultado_tempestividade,
                 'prazo_dias': (
                     p.get('prazo_dias')
                     or getattr(rag, 'prazo_dias', '')

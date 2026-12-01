@@ -1162,6 +1162,18 @@ class GerarObservacaoRagView(LoginRequiredMixin, View):
             'data_intimacao': _fmt(data_intimacao),
             'ultimo_dia': _fmt(ultimo_dia),
             'data_decurso': _fmt(data_decurso),
+            'situacao_embargos': (
+                'TEMPESTIVO' if tempestivo is True
+                else 'INTEMPESTIVO' if tempestivo is False else ''
+            ),
+            'tempestividade': (
+                'TEMPESTIVIDADE' if tempestivo is True
+                else 'INTEMPESTIVIDADE' if tempestivo is False else ''
+            ),
+            'resultado_tempestividade': (
+                'TEMPESTIVO' if tempestivo is True
+                else 'INTEMPESTIVO' if tempestivo is False else ''
+            ),
         }
         try:
             texto = Template(texto).render(
