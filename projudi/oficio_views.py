@@ -779,16 +779,43 @@ class OficioExpedirPorTipoView(LoginRequiredMixin, View):
     def post(self, request):
         import subprocess, os, sys
 
-        tipo = (request.POST.get('tipo_outro') or '').strip()
-        if not tipo:
-            tipo = (request.POST.get('tipo') or '').strip()
+        tipos = [
+            t.strip() for t in request.POST.getlist('tipos') if t.strip()
+        ]
+        tipo_outro = (request.POST.get('tipo_outro') or '').strip()
+        if tipo_outro:
+            tipos.append(tipo_outro)
         if request.POST.get('oficio_20bpm') == '1':
-            tipo = '20BPM'
+            tipos.append('20BPM')
+
+        # Compatibilidade com o formulário antigo de tipo único. O campo
+        # antigo sempre era enviado, mesmo vazio (= todos os modelos).
+        if not tipos and 'tipo' in request.POST:
+            tipo_antigo = (request.POST.get('tipo') or '').strip()
+            tipos = [tipo_antigo]
+
+        if '__todos__' in tipos:
+            tipos = ['']
+        tipos = list(dict.fromkeys(tipos))
+
+        if not tipos:
+            messages.warning(
+                request, '⚠️ Marque ao menos um tipo de ofício para expedir.')
+            return HttpResponseRedirect(reverse('projudi:oficio_dashboard'))
 
         try:
             limite = int(request.POST.get('limite') or 20)
         except (TypeError, ValueError):
             limite = 20
+        if limite < 1:
+            limite = 20
+        if limite < len(tipos):
+            messages.warning(
+                request,
+                f'⚠️ O limite total ({limite}) é menor que a quantidade '
+                f'de tipos selecionados ({len(tipos)}). Aumente o limite '
+                'ou selecione menos tipos.')
+            return HttpResponseRedirect(reverse('projudi:oficio_dashboard'))
         limite = max(1, min(limite, 100))
 
         assinante = (
@@ -798,74 +825,101 @@ class OficioExpedirPorTipoView(LoginRequiredMixin, View):
             assinante = ASSINANTE_PADRAO_OFICIO
 
         usar_planilha = request.POST.get('planilha') == '1'
+        assinante_nome, assinante_cargo = ASSINANTES.get(
+            assinante, ASSINANTES[ASSINANTE_PADRAO_OFICIO])
+        signatario = f'{assinante_nome} ({assinante_cargo})'
 
         script_path = os.path.join(settings.BASE_DIR, 'expedir_oficios_por_tipo.py')
         env = {**os.environ, 'DJANGO_ALLOW_ASYNC_UNSAFE': 'true'}
-        cmd = [
-            sys.executable or 'python3', script_path,
-            '--user-id', str(request.user.id),
-            '--limite', str(limite),
-            '--assinante', assinante,
-        ]
-        if tipo:
-            cmd += ['--tipo', tipo]
-        if usar_planilha:
-            cmd += ['--planilha']
 
-        try:
-            result = subprocess.run(
-                cmd,
-                cwd=settings.BASE_DIR, env=env,
-                capture_output=True, text=True,
-                timeout=900,
-            )
+        # Divide o limite total entre os tipos marcados.
+        qtd = len(tipos)
+        base = limite // qtd
+        resto = limite % qtd
+        limites = [base + (1 if i < resto else 0) for i in range(qtd)]
+
+        total_ok = 0
+        total_falhas = 0
+        for indice, tipo in enumerate(tipos):
+            rotulo = tipo or 'todos os modelos'
+            cmd = [
+                sys.executable or 'python3', script_path,
+                '--user-id', str(request.user.id),
+                '--limite', str(limites[indice]),
+                '--assinante', assinante,
+            ]
+            if tipo:
+                cmd += ['--tipo', tipo]
+            if usar_planilha:
+                cmd += ['--planilha']
+
+            try:
+                result = subprocess.run(
+                    cmd,
+                    cwd=settings.BASE_DIR, env=env,
+                    capture_output=True, text=True,
+                    timeout=900,
+                )
+            except subprocess.TimeoutExpired:
+                messages.error(
+                    request,
+                    f'⏱️ Expedição de "{rotulo}" excedeu 15 minutos.')
+                total_falhas += 1
+                continue
+            except Exception as exc:
+                messages.error(
+                    request,
+                    f'❌ Erro ao expedir "{rotulo}": {str(exc)[:180]}')
+                total_falhas += 1
+                continue
 
             output = (result.stdout or '') + (result.stderr or '')
             linhas_uteis = [
                 l.strip() for l in output.split('\n')
-                if l.strip() and not l.startswith('[INFO]') and not l.startswith('[WARN]')
+                if l.strip()
+                and not l.startswith('[INFO]')
+                and not l.startswith('[WARN]')
             ]
 
             if 'SESSAO_EXPIRADA' in output:
                 messages.error(
                     request,
-                    '🔒 Sessão do Projudi expirada. Sincronize a sessão e tente novamente.'
-                )
-            elif 'NENHUM_OFICIO_PENDENTE' in output:
-                messages.info(request, '📭 Nenhum ofício pendente para expedir.')
+                    '🔒 Sessão do Projudi expirada. Sincronize a sessão '
+                    'e tente novamente.')
+                total_falhas += 1
+                break
+            if 'NENHUM_OFICIO_PENDENTE' in output:
+                messages.info(
+                    request, f'📭 Nenhum ofício pendente ({rotulo}).')
             elif 'NENHUM_OFICIO_DO_TIPO' in output:
                 messages.warning(
                     request,
-                    f'⚠️ Nenhum ofício pendente do tipo "{tipo}" foi encontrado.'
-                )
+                    f'⚠️ Nenhum ofício pendente do tipo "{rotulo}".')
             elif result.returncode == 0:
-                assinante_nome, assinante_cargo = ASSINANTES.get(
-                    assinante, ASSINANTES[ASSINANTE_PADRAO_OFICIO]
-                )
-                signatario = f'{assinante_nome} ({assinante_cargo})'
+                total_ok += 1
                 messages.success(
                     request,
-                    f'✅ Expedição por tipo concluída'
-                    f'{" (" + tipo + ")" if tipo else " (todos)"} — '
-                    f'assinatura: {signatario}.'
-                )
+                    f'✅ Expedição concluída — {rotulo} '
+                    f'(limite {limites[indice]}).')
             else:
+                total_falhas += 1
                 messages.warning(
                     request,
-                    f'⚠️ Código {result.returncode}. Verifique o log abaixo.'
-                )
+                    f'⚠️ "{rotulo}" retornou código {result.returncode}.'
+                    ' Verifique o log abaixo.')
 
-            for linha in linhas_uteis[-20:]:
+            for linha in linhas_uteis[-8:]:
                 if any(kw in linha.lower() for kw in [
                     'exped', 'ofício', 'oficio', 'registr', 'submet',
                     'modelo', 'tipo', 'processo', '✅', '❌', '⚠️', 'ℹ️',
                 ]):
-                    messages.info(request, linha[:300])
+                    messages.info(request, f'[{rotulo}] {linha[:260]}')
 
-        except subprocess.TimeoutExpired:
-            messages.error(request, '⏱️ Expedição excedeu 15 minutos. Tente novamente.')
-        except Exception as e:
-            messages.error(request, f'❌ Erro: {str(e)[:200]}')
+        if total_ok or total_falhas:
+            messages.info(
+                request,
+                f'Resumo: {total_ok} tipo(s) concluído(s), '
+                f'{total_falhas} com falha. Assinatura: {signatario}.')
 
         return HttpResponseRedirect(reverse('projudi:oficio_dashboard'))
 

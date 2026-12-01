@@ -1024,6 +1024,22 @@ Ações disponíveis nesta primeira versão:
 A prévia não cola o HTML automaticamente no editor nesta versão; ela
 serve para conferir o texto antes de abrir o Projudi.
 
+### Expedição de ofícios por múltiplos tipos
+
+No dashboard de **Ofícios**, o bloco **“⚡ Expedir ofícios pendentes”**
+permite marcar vários tipos (CIAP, RPV, DEPOL, Ofício comum, 20º BPM e
+os modelos cadastrados). O limite informado é **total** e é dividido
+entre os tipos marcados; sobras vão para os primeiros.
+
+- **Todos** executa uma única vez, sem `--tipo`, usando o limite inteiro.
+- **Outro tipo** acrescenta um modelo digitado à seleção.
+- Sem nenhum tipo marcado, nada é executado.
+- Se o limite for menor que a quantidade de tipos, a tela avisa e não
+  executa.
+- A sessão expirada interrompe os tipos seguintes; falhas em um tipo não
+  impedem os demais.
+- O mesmo assinante escolhido é usado em todos os tipos.
+
 ### Carta de Adjudicação — geração assistida
 
 Rota: `/projudi/mandados/cartas-adjudicacao/nova/`

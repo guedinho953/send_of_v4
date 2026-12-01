@@ -162,55 +162,75 @@
         </button>
     </form>
     <!-- Expedir oficios pendentes por tipo (percorre CumprimentoCartorio) -->
-    <form method="post" action="{% url 'projudi:oficio_expedir_por_tipo' %}"
-          style="display:inline-flex; align-items:center; gap:6px; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; padding:6px 8px;"
-          onsubmit="return confirm('Expedir os ofícios pendentes do tipo selecionado?');">
-        {% csrf_token %}
-        <label for="tipo-oficio" style="font-size:12px; font-weight:600; color:#5b21b6; white-space:nowrap;">⚡ Expedir ofícios:</label>
-        <select id="tipo-oficio" name="tipo" title="Filtra pelo tipo/modelo já marcado na linha; se a linha não tiver tipo, aplica este modelo."
-                style="padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px; background:#fff; color:#374151;">
-            <option value="">Todos os modelos</option>
-            <option value="CIAP">CIAP — Central Integrada de Alternativas Penais Paulo Afonso</option>
-            <option value="RPV">RPV</option>
-            <option value="DEPOL">DEPOL — Cumprimento de Diligências (MP)</option>
-            <option value="OFICIO COMUM">Ofício comum</option>
-            {% for nome in tipos_oficio %}
-                {% if nome != 'Ofício CIAP' and nome != 'Ofício RPV' %}
-                    <option value="{{ nome }}">{{ nome }}</option>
+    <div style="background:#fff; border:1px solid #ddd6fe; border-radius:10px; padding:14px 16px; margin-bottom:16px; box-shadow:0 1px 3px rgba(0,0,0,.05);">
+        <h3 style="margin:0 0 4px; font-size:15px; color:#5b21b6;">⚡ Expedir ofícios pendentes</h3>
+        <p style="margin:0 0 10px; font-size:12px; color:#6b7280;">
+            Marque um ou mais tipos. O limite total é dividido entre os tipos selecionados.
+        </p>
+        <form method="post" action="{% url 'projudi:oficio_expedir_por_tipo' %}"
+              style="display:flex; flex-wrap:wrap; align-items:flex-start; gap:10px 14px;"
+              onsubmit="return confirm('Expedir os ofícios pendentes dos tipos selecionados?');">
+            {% csrf_token %}
+            <div style="display:flex; flex-wrap:wrap; gap:8px 18px; padding:10px 12px; background:#f5f3ff; border-radius:8px; width:100%; box-sizing:border-box;">
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#374151; white-space:nowrap;">
+                    <input type="checkbox" name="tipos" value="CIAP"> CIAP
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#374151; white-space:nowrap;">
+                    <input type="checkbox" name="tipos" value="RPV"> RPV
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#374151; white-space:nowrap;">
+                    <input type="checkbox" name="tipos" value="DEPOL"> DEPOL
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#374151; white-space:nowrap;">
+                    <input type="checkbox" name="tipos" value="OFICIO COMUM"> Ofício comum
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#374151; white-space:nowrap;">
+                    <input type="checkbox" name="tipos" value="20BPM"> 20º BPM
+                </label>
+                {% for nome in tipos_oficio %}
+                    {% if nome != 'Ofício CIAP' and nome != 'Ofício RPV' and 'DEPOL' not in nome and '20º BPM' not in nome and 'numeração' not in nome %}
+                    <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#374151; white-space:nowrap;">
+                        <input type="checkbox" name="tipos" value="{{ nome }}"> {{ nome }}
+                    </label>
+                    {% endif %}
+                {% endfor %}
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#5b21b6; font-weight:600; white-space:nowrap;">
+                    <input type="checkbox" name="tipos" value="__todos__"> Todos
+                </label>
+            </div>
+
+            <label style="display:flex; flex-direction:column; gap:4px; font-size:11px; font-weight:600; color:#4b5563;">
+                Outro tipo
+                <input type="text" name="tipo_outro" placeholder="ex.: Ofício comum"
+                       style="padding:7px 9px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
+            </label>
+            <label style="display:flex; flex-direction:column; gap:4px; font-size:11px; font-weight:600; color:#4b5563;">
+                Assinante
+                <select name="assinante" style="padding:7px 9px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px; background:#fff; color:#374151;">
+                    {% for a in assinantes %}
+                    <option value="{{ a.chave }}" {% if a.chave == assinante_padrao %}selected{% endif %}>{{ a.nome }} — {{ a.cargo }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label style="display:flex; flex-direction:column; gap:4px; font-size:11px; font-weight:600; color:#4b5563;">
+                Limite total
+                <input type="number" name="limite" value="20" min="1" max="100"
+                       style="width:76px; padding:7px 9px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#374151; padding-top:18px;">
+                <input type="checkbox" name="planilha" value="1" checked>
+                Preencher planilha Google
+                {% if not planilha_configurada %}
+                <span style="color:#b45309; font-size:10px;">(não configurada)</span>
                 {% endif %}
-            {% endfor %}
-        </select>
-        <input type="text" name="tipo_outro" placeholder="outro tipo"
-               title="Opcional: digite outro tipo/modelo (ex.: CIAP, RPV, Ofício comum)"
-               style="width:92px; padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
-        <label title="Ofício ao 20º BPM para apresentação de policiais/testemunhas em audiência"
-               style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">
-            <input type="checkbox" name="oficio_20bpm" value="1">
-            20º BPM — Apresentação de Policiais
-        </label>
-        <select name="assinante" title="Assinante do ofício"
-                style="max-width:245px; padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px; background:#fff; color:#374151;">
-            {% for a in assinantes %}
-            <option value="{{ a.chave }}" {% if a.chave == assinante_padrao %}selected{% endif %}>{{ a.nome }} — {{ a.cargo }}</option>
-            {% endfor %}
-        </select>
-        <label title="Lê o último número da planilha Google, soma 1 e adiciona a linha"
-               style="font-size:12px; color:#374151; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">
-            <input type="checkbox" name="planilha" value="1" checked>
-            Preencher planilha Google
-            {% if not planilha_configurada %}
-                <span style="color:#b45309; font-size:10px;" title="Configure GOOGLE_SERVICE_ACCOUNT_FILE e compartilhe o documento com a conta de serviço">
-                    (não configurada)
-                </span>
-            {% endif %}
-        </label>
-        <input type="number" name="limite" value="20" min="1" max="100"
-               title="Máximo de ofícios a processar"
-               style="width:54px; padding:5px 6px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
-        <button type="submit" class="btn" style="background:linear-gradient(135deg,#6d28d9,#8b5cf6); color:white; font-weight:600; padding:6px 12px; font-size:12px; box-shadow:0 2px 8px rgba(109,40,217,0.35);">
-            Expedir
-        </button>
-    </form>
+            </label>
+            <div style="display:flex; align-items:flex-end; padding-top:18px;">
+                <button type="submit" class="btn" style="background:linear-gradient(135deg,#6d28d9,#8b5cf6); color:white; font-weight:600;">
+                    Expedir selecionados
+                </button>
+            </div>
+        </form>
+    </div>
     <!-- Dropdown Expedir -->
     <div class="dropdown" style="display:inline-block; position:relative;">
         <button type="button" class="btn" style="background:linear-gradient(135deg,#7c3aed,#a855f7); color:white; font-weight:600; box-shadow:0 2px 8px rgba(124,58,237,0.4);" onclick="toggleExpDropdown()">
