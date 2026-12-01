@@ -14,6 +14,7 @@ import io
 import re
 import unicodedata
 
+from base.utils import format_process_number, normalize_process_number
 from .services import ProjudiService
 from .processo_lookup import localizar_processo
 
@@ -26,9 +27,15 @@ def _norm(texto):
 
 def _valor_float(texto):
     bruto = str(texto or '').replace('R$', '').strip()
-    bruto = bruto.replace('.', '').replace(',', '.')
-    m = re.search(r'\d+(?:\.\d+)?', bruto)
-    return float(m.group(0)) if m else 0.0
+    # A mesma linha pode trazer valor unitário e valor total. O que
+    # interessa para a carta é o último valor monetário (o total do bem).
+    valores = re.findall(r'\d+(?:\.\d+)?,\d{2}', bruto)
+    if not valores:
+        return 0.0
+    try:
+        return float(valores[-1].replace('.', '').replace(',', '.'))
+    except ValueError:
+        return 0.0
 
 
 def _fmt_valor(valor):
@@ -37,6 +44,14 @@ def _fmt_valor(valor):
             '.', ',').replace('X', '.')
     except (TypeError, ValueError):
         return '0,00'
+
+
+def _numero_processo_exibicao(numero):
+    """Formata CNJ quando vier só com os dígitos."""
+    digitos = normalize_process_number(numero)
+    if len(digitos) in (17, 20):
+        return format_process_number(digitos.zfill(20))
+    return numero
 
 
 def _limpar_nome(nome):
@@ -67,7 +82,7 @@ def _endereco_parte(parte):
 
 def _item(qtd, descricao, valor_txt):
     valor = _valor_float(valor_txt)
-    descricao = re.sub(r'\s+', ' ', descricao or '').strip(' -;')
+    descricao = re.sub(r'\s+', ' ', descricao or '').strip(' -;,')
     if not descricao or valor <= 0:
         return None
     try:
@@ -96,30 +111,70 @@ def parse_bens(texto):
 
     for linha in str(texto or '').splitlines():
         linha = re.sub(r'\s+', ' ', linha).strip()
+        linha = re.sub(r'^[-•*]\s*', '', linha)
         if not linha:
             continue
         low = linha.lower()
-        if 'valor total' in low or 'total da avalia' in low:
+        if re.match(
+                r'^(?:valor\s+total|total\s+da\s+avalia[çc][ãa]o)',
+                linha, re.I):
             buffer = None
             continue
 
-        # Formato manual com ponto e vírgula.
-        partes = [p.strip() for p in re.split(r'\s*;\s*', linha)]
+        # Formato manual com ponto e vírgula, pipe ou tab.
+        partes = [
+            p.strip() for p in re.split(r'\s*[;|]\s*|\t+', linha)
+        ]
+        partes = [p for p in partes if p]
         if len(partes) >= 3:
             item = _item(partes[0], '; '.join(partes[1:-1]), partes[-1])
             if item:
                 itens.append(item)
             buffer = None
             continue
+        if len(partes) == 2:
+            # Aceita também "01. Descrição; valor" ou "Descrição; valor"
+            # (quantidade padrão 1).
+            qtd = 1
+            descricao = partes[0]
+            m_desc = re.match(
+                r'^(\d{1,3})\s*(?:[\.\)\-–—:º°]+)?\s*(.+)$',
+                descricao,
+            )
+            if m_desc:
+                qtd = int(m_desc.group(1))
+                descricao = m_desc.group(2)
+            item = _item(qtd, descricao, partes[1])
+            if item:
+                itens.append(item)
+                buffer = None
+                continue
 
-        # Linha que começa com quantidade.
-        m_qtd = re.match(r'^(\d{1,3})\s*[xX]?\s+(.*)$', linha)
+        # Linha que começa com quantidade. Aceita "01", "1.", "1)",
+        # "1 -" e "1º".
+        m_qtd = re.match(
+            r'^(\d{1,3})(?:\s*[\.\)\-–—:º°]+\s*|\s+)'
+            r'(?:[xX]\s*)?(.+)$',
+            linha,
+        )
         if m_qtd:
             qtd, resto = m_qtd.groups()
-            m_val = re.search(r'R?\$?\s*([\d.]+,\d{2})\s*$', resto)
-            if m_val:
-                desc = resto[:m_val.start()]
-                item = _item(qtd, desc, m_val.group(1))
+            resto = resto.lstrip(' -–—:')
+            valores = re.findall(
+                r'R?\$?\s*\d+(?:\.\d+)?,\d{2}', resto)
+            if valores:
+                # Se houver "valor unitário" e "valor total" na mesma
+                # linha, usa o último (total do bem) e mantém só a
+                # descrição antes do primeiro marcador de valor.
+                desc = re.split(
+                    r'(?i)\bvalor\s+(?:unit[aá]rio|total)\b',
+                    resto,
+                )[0]
+                desc = re.sub(
+                    r'(?i)\s*[-–—]?\s*R?\$?\s*[\d.]+,\d{2}.*$',
+                    '', desc,
+                )
+                item = _item(qtd, desc, valores[-1])
                 if item:
                     itens.append(item)
                 buffer = None
@@ -138,6 +193,28 @@ def parse_bens(texto):
                 buffer = None
             else:
                 buffer['desc'] += ' ' + linha
+            continue
+
+        # Último recurso: "descrição ... R$ 2.800,00" sem quantidade.
+        # Evita capturar linhas de cabeçalho/rodapé.
+        valores = re.findall(
+            r'R?\$?\s*\d+(?:\.\d+)?,\d{2}', linha)
+        if valores:
+            desc = re.split(
+                r'(?i)\bvalor\s+(?:unit[aá]rio|total)\b',
+                linha,
+            )[0]
+            desc = re.split(
+                r'R?\$?\s*\d+(?:\.\d+)?,\d{2}', desc)[0]
+            desc = desc.strip(' -–—:;')
+            if len(desc) >= 4 and not any(
+                    k in low for k in (
+                        'processo', 'executado', 'exequente',
+                        'depositário', 'depositario',
+                    )):
+                item = _item(1, desc, valores[-1])
+                if item:
+                    itens.append(item)
 
     return itens
 
@@ -176,6 +253,7 @@ class CartaAdjudicacaoService:
         return result[0]
 
     def carregar_processo(self, numero):
+        numero = _numero_processo_exibicao(numero)
         achado = localizar_processo(self.user, numero)
         if not achado:
             raise Exception('Processo não localizado no Projudi.')
@@ -535,6 +613,59 @@ class CartaAdjudicacaoService:
             except Exception:
                 pass
 
+    def bens_do_processo(self, numero, evento='', pagina=1):
+        """Melhor transcrição de bens do processo (independente do ato).
+
+        O cache é vinculado ao número do processo, não ao evento/documento.
+        Assim carta, mandado de entrega e o futuro edital reutilizam a
+        mesma lista. Se ``evento``/``pagina`` forem informados, o cache do
+        mesmo evento tem prioridade; depois vale a lista mais completa.
+        """
+        from .models import BensEventoAdjudicacao
+
+        digitos_proc = normalize_process_number(numero).lstrip('0')
+        if not digitos_proc:
+            return None
+
+        candidatos = []
+        for candidato in BensEventoAdjudicacao.objects.all():
+            if not (candidato.bens_texto or '').strip():
+                continue
+            cand_digitos = normalize_process_number(
+                candidato.processo).lstrip('0')
+            if cand_digitos != digitos_proc:
+                continue
+            itens_cache = parse_bens(candidato.bens_texto)
+            mesmo_evento = (
+                bool(evento)
+                and str(candidato.evento) == str(evento).strip()
+                and int(candidato.pagina or 1) == int(pagina or 1)
+            )
+            candidatos.append((
+                bool(mesmo_evento),
+                len(itens_cache),
+                sum(i.get('valor') or 0 for i in itens_cache),
+                candidato.updated_at,
+                candidato,
+            ))
+
+        if not candidatos:
+            return None
+        candidatos.sort(reverse=True)
+        cache = candidatos[0][4]
+        itens = parse_bens(cache.bens_texto)
+        return {
+            'bens_texto': cache.bens_texto,
+            'bens': itens,
+            'valor_total': (
+                cache.valor_total
+                or _fmt_valor(sum(i['valor'] for i in itens))
+            ),
+            'valor_extenso': cache.valor_extenso or '',
+            'evento': cache.evento or '',
+            'pagina': cache.pagina or 1,
+        }
+
     def preparar(self, numero, evento='', pagina=1):
         proc = self.carregar_processo(numero)
         extra = None
@@ -545,26 +676,24 @@ class CartaAdjudicacaoService:
                     proc['url'], evento, pagina)
             except Exception as exc:
                 erro = str(exc)
-        from .models import BensEventoAdjudicacao
-
         texto_evento = (extra or {}).get('texto') or ''
-        cache = None
-        if evento:
-            cache = BensEventoAdjudicacao.objects.filter(
-                processo=numero,
-                evento=str(evento).strip(),
-                pagina=pagina,
-            ).first()
+        cache = self.bens_do_processo(
+            proc.get('numero') or numero,
+            evento=evento,
+            pagina=pagina,
+        )
 
-        if cache and (cache.bens_texto or '').strip():
+        if cache:
             # Transcrição já confirmada/editada pelo usuário: tem
             # prioridade sobre a leitura automática do PDF.
-            itens = parse_bens(cache.bens_texto)
-            bens_texto = cache.bens_texto
-            total = _valor_float(cache.valor_total) or sum(
-                i['valor'] for i in itens)
-            valor_extenso = cache.valor_extenso or ''
-            total_doc = _valor_float(cache.valor_total)
+            itens = cache['bens']
+            bens_texto = cache['bens_texto']
+            total = (
+                _valor_float(cache['valor_total'])
+                or sum(i['valor'] for i in itens)
+            )
+            valor_extenso = cache['valor_extenso']
+            total_doc = _valor_float(cache['valor_total'])
             origem = 'cache'
         else:
             itens = parse_bens(texto_evento)

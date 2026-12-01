@@ -16,10 +16,16 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 
 from app_paths import temp_file
+from base.utils import normalize_process_number
 
 from .models import MandadoRecord, MandadoLog, ProjudiSession
 from .mandado_service import MandadoService
 from .services import ProjudiService
+from .assinantes_certidao import (
+    ASSINANTE_PADRAO,
+    ASSINANTES,
+    resolver_assinante,
+)
 
 
 class MandadoDashboardView(LoginRequiredMixin, TemplateView):
@@ -202,12 +208,37 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             'cidade': 'Paulo Afonso',
             'data': date.today().strftime('%d/%m/%Y'),
             'juiz': 'MARTINHO FERRAZ DA NÓBREGA JUNIOR',
+            'vara': (
+                '2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA '
+                'DE PAULO AFONSO-BA'
+            ),
+            'comarca': 'PAULO AFONSO-BA',
+            'assinante': ASSINANTE_PADRAO,
+            'assinantes': [
+                {
+                    'chave': chave,
+                    'nome': dados[0],
+                    'cargo': dados[1],
+                }
+                for chave, dados in ASSINANTES.items()
+            ],
+            'servidor_nome': ASSINANTES[ASSINANTE_PADRAO][0],
+            'servidor_cargo': ASSINANTES[ASSINANTE_PADRAO][1],
             'evento': None,
+            'evento_data': '',
+            'evento_ato': '',
+            'evento_documento': '',
             'erro_evento': '',
+            'erro_bens': '',
+            'erro_salvar': '',
             'carta_html': '',
             'mandado_entrega_html': '',
             'mandado_salvo_id': None,
             'mandado_salvo_numero': '',
+            'documento_salvo_id': None,
+            'documento_salvo_numero': '',
+            'carta_documento_id': '',
+            'carta_numero': '',
         }
 
     def get(self, request):
@@ -215,6 +246,10 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
 
         ctx = self._contexto_base(request)
         numero = (request.GET.get('processo') or '').strip()
+        from .carta_adjudicacao_service import (
+            _numero_processo_exibicao,
+        )
+        numero = _numero_processo_exibicao(numero)
         evento = (request.GET.get('evento') or '').strip()
         try:
             pagina = max(1, int(request.GET.get('pagina') or 1))
@@ -236,6 +271,7 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
             try:
                 dados = service.preparar(numero, evento=evento, pagina=pagina)
                 proc = dados['processo']
+                ev = dados.get('evento') or {}
                 ctx.update({
                     'exequente': proc.get('exequente') or '',
                     'executado': proc.get('executado') or '',
@@ -250,6 +286,9 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
                     'valor_extenso': (
                         dados.get('valor_extenso') or ''),
                     'evento': dados.get('evento'),
+                    'evento_data': ev.get('data_evento') or '',
+                    'evento_ato': ev.get('ato') or '',
+                    'evento_documento': ev.get('documento') or '',
                     'erro_evento': dados.get('erro_evento') or '',
                 })
             except Exception as exc:
@@ -262,7 +301,9 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
         from django.template.loader import render_to_string
 
         from .carta_adjudicacao_service import (
+            CartaAdjudicacaoService,
             _fmt_valor,
+            _numero_processo_exibicao,
             parse_bens,
         )
 
@@ -275,7 +316,8 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
         total = total_informado or _fmt_valor(total_calculado)
 
         ctx.update({
-            'processo_numero': (request.POST.get('processo') or '').strip(),
+            'processo_numero': _numero_processo_exibicao(
+                (request.POST.get('processo') or '').strip()),
             'evento_numero': (request.POST.get('evento') or '').strip(),
             'pagina': request.POST.get('pagina') or 1,
             'exequente': (request.POST.get('exequente') or '').strip(),
@@ -291,9 +333,92 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
                 request.POST.get('cidade') or 'Paulo Afonso').strip(),
             'data': (request.POST.get('data') or '').strip(),
             'juiz': (request.POST.get('juiz') or '').strip(),
+            'vara': (
+                request.POST.get('vara')
+                or '2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA '
+                   'COMARCA DE PAULO AFONSO-BA'
+            ).strip(),
+            'comarca': (
+                request.POST.get('comarca') or 'PAULO AFONSO-BA').strip(),
+            'evento_data': (
+                request.POST.get('evento_data') or '').strip(),
+            'evento_ato': (
+                request.POST.get('evento_ato') or '').strip(),
+            'evento_documento': (
+                request.POST.get('evento_documento') or '').strip(),
+            'carta_documento_id': (
+                request.POST.get('carta_documento_id') or '').strip(),
         })
         if not ctx['destinatario']:
             ctx['destinatario'] = ctx['executado']
+
+        assinante = (
+            request.POST.get('assinante') or ASSINANTE_PADRAO).strip()
+        if assinante != 'outro' and assinante not in ASSINANTES:
+            assinante = ASSINANTE_PADRAO
+        servidor_nome, servidor_cargo = resolver_assinante(
+            assinante,
+            nome=request.POST.get('servidor_nome') or '',
+            cargo=request.POST.get('servidor_cargo') or '',
+        )
+        ctx.update({
+            'assinante': assinante,
+            'servidor_nome': servidor_nome,
+            'servidor_cargo': servidor_cargo,
+        })
+
+        from processes.models import GeneratedDocument
+
+        carta_doc = None
+        carta_id = (request.POST.get('carta_documento_id') or '').strip()
+        if carta_id.isdigit():
+            carta_doc = GeneratedDocument.objects.filter(
+                pk=int(carta_id)).first()
+        if carta_doc is None and ctx['processo_numero']:
+            digitos_proc = normalize_process_number(
+                ctx['processo_numero']).zfill(20)
+            carta_doc = (
+                GeneratedDocument.objects
+                .filter(
+                    template__name__icontains='Carta de Adjudicação',
+                )
+                .filter(process__number_normalized__in=[
+                    digitos_proc, digitos_proc.lstrip('0'),
+                ])
+                .order_by('-id')
+                .first()
+            )
+        ctx['carta_documento_id'] = carta_doc.id if carta_doc else ''
+        ctx['carta_numero'] = (
+            f'{carta_doc.sequential_number:03d}/{carta_doc.year}'
+            if carta_doc else ''
+        )
+
+        if acao == 'importar_bens':
+            dados_bens = CartaAdjudicacaoService(
+                request.user).bens_do_processo(
+                    ctx['processo_numero'],
+                    evento=ctx['evento_numero'],
+                    pagina=ctx['pagina'],
+                )
+            if dados_bens:
+                bens = dados_bens['bens']
+                ctx.update({
+                    'bens_texto': dados_bens['bens_texto'],
+                    'valor_total': dados_bens['valor_total'],
+                    'valor_extenso': dados_bens['valor_extenso'],
+                    'bens_auto': True,
+                    'bens_origem': 'cache',
+                    'evento_numero': (
+                        dados_bens['evento'] or ctx['evento_numero']),
+                    'pagina': dados_bens['pagina'] or ctx['pagina'],
+                })
+            else:
+                ctx['erro_bens'] = (
+                    'Não encontrei bens salvos para este processo. '
+                    'Preencha os bens manualmente.'
+                )
+            return render(request, self.template_name, ctx)
 
         # Guarda a transcrição confirmada/editada para o próximo acesso
         # (essencial para PDF digitalizado/manuscrito).
@@ -319,8 +444,18 @@ class CartaAdjudicacaoNovaView(LoginRequiredMixin, View):
 
         contexto_doc = {
             'processo': ctx['processo_numero'],
+            'carta_numero': ctx['carta_numero'],
+            'carta_documento_id': ctx['carta_documento_id'],
             'exequente': ctx['exequente'],
             'executado': ctx['executado'],
+            'vara': ctx['vara'],
+            'comarca': ctx['comarca'],
+            'evento_numero': ctx['evento_numero'],
+            'evento_data': ctx['evento_data'],
+            'evento_ato': ctx['evento_ato'],
+            'evento_documento': ctx['evento_documento'],
+            'servidor_nome': ctx['servidor_nome'],
+            'servidor_cargo': ctx['servidor_cargo'],
             'logo_data_uri': logo_data_uri(),
             'bens': bens,
             'valor_total': ctx['valor_total'],

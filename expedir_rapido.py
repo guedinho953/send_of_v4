@@ -547,6 +547,125 @@ def _executar_movimentacao_prazo(passo, mov, proc_num, texto, user, rag):
     }
 
 
+def _render_obs_decurso(template, prazo_info):
+    """Preenche {ultimo_dia}/{data_decurso}/{data_inicio}/{prazo_dias}."""
+    if not template:
+        template = (
+            'Aguarde-se o decurso do prazo para o cumprimento da liminar. '
+            'Início: {data_inicio}; último dia: {ultimo_dia}; '
+            'decurso: {data_decurso}.'
+        )
+    pi = prazo_info or {}
+    valores = {
+        'ultimo_dia': _fmt_data_prazo(pi.get('ultimo_dia')),
+        'data_decurso': _fmt_data_prazo(pi.get('data_decurso')),
+        'data_inicio': _fmt_data_prazo(
+            pi.get('data_inicio_contagem') or pi.get('data_inicio')),
+        'prazo_dias': str(
+            pi.get('prazo_dias') or pi.get('dias') or ''),
+    }
+    texto = str(template)
+    for chave, valor in valores.items():
+        texto = texto.replace('{' + chave + '}', valor)
+    return texto
+
+
+def _executar_condicao_decurso(passo, mov, proc_num, texto, user, rag):
+    """Passo condicional: dentro do prazo -> observação e para a sequência.
+
+    Depois do decurso -> não faz nada e deixa a sequência seguir para o
+    próximo passo (ex.: intimação eletrônica).
+    """
+    from projudi.cumprimento_service import CumprimentoService
+    from projudi.models import CumprimentoRecord
+
+    svc = CumprimentoService(user)
+    record = CumprimentoRecord.objects.create(
+        processo=(proc_num or '')[:30],
+        numero_processo_cnj=proc_num or '',
+        fluxo='movimentacao_simples',
+        snippet=(texto or '')[:4000],
+        rag_example=rag,
+        parte_nome='',
+        parte_papel=str(passo.get('polo_prazo') or 'reu'),
+        url_processo=((mov or {}).get('link_processo', '') or ''),
+        user=user,
+        status='pendente',
+        prazo_info={},
+        observacao_prazo='',
+    )
+
+    try:
+        prazo_out = svc.gerar_observacao_prazo(record)
+    except Exception as exc:
+        record.delete()
+        return {'fez': True, 'status': 'falha', 'erro': str(exc),
+                'abortado': True, 'prazo': {}}
+
+    prazo = {
+        'prazo_info': record.prazo_info or {},
+        'observacao_prazo': record.observacao_prazo or '',
+        'polo': record.parte_papel or '',
+    }
+
+    if prazo_out and prazo_out.get('skip_penhora'):
+        record.delete()
+        return {
+            'fez': True,
+            'status': prazo_out.get('status', 'erro'),
+            'abortado': True,
+            'mensagem': prazo_out.get('mensagem', ''),
+            'prazo': prazo,
+        }
+
+    if prazo_out and prazo_out.get('decurso_pendente'):
+        if not (
+                record.prazo_info.get('ultimo_dia')
+                and record.prazo_info.get('data_decurso')):
+            record.delete()
+            return {
+                'fez': True,
+                'status': prazo_out.get('status', 'erro'),
+                'abortado': True,
+                'mensagem': (
+                    'Prazo em curso, mas sem data certa para registrar a '
+                    'observação.'),
+                'prazo': prazo,
+            }
+        observacao = _render_obs_decurso(
+            passo.get('observacao') or '', record.prazo_info)
+        from projudi.movimentacao_service import MovimentacaoService
+
+        service = MovimentacaoService(user)
+        mov_rec = service.importar(
+            processo_numero=proc_num,
+            act_verb='registre-se',
+            observacao=observacao,
+            categoria='registro',
+            processo_cnj=proc_num,
+            url_processo=(mov or {}).get('link_processo', ''),
+            codigo_movimentacao='581',
+            descricao_movimentacao='Cumprimento de Decisão',
+        )
+        ok = service.executar(mov_rec)
+        print(f'   📝 Prazo em curso — observação registrada: '
+              f'{"✅" if ok else "⚠️"} {observacao[:100]}')
+        record.delete()
+        return {
+            'fez': True,
+            'status': 'pendente',
+            'abortado': True,
+            'obs_registrada': bool(ok),
+            'mensagem': prazo_out.get('mensagem', ''),
+            'prazo': prazo,
+        }
+
+    # Prazo decorrido: não executa nada aqui; segue para a intimação.
+    record.delete()
+    return {'fez': True, 'status': 'ok', 'abortado': False,
+            'prazo': prazo}
+
+
 def _fmt_data_prazo(d) -> str:
     """Formata data em dd/mm/aaaa (aceita date/datetime/str), p/ placeholders."""
     from datetime import datetime
@@ -711,6 +830,17 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
         print(f'      [{i}/{len(sequencia)}] {tipo}...', end=' ')
 
         try:
+            if tipo in ('condicao_decurso', 'condicional_decurso'):
+                res_dec = _executar_condicao_decurso(
+                    passo, mov, proc_num, texto, user, rag)
+                ctx_prazo.update(res_dec.get('prazo') or {})
+                if res_dec.get('abortado'):
+                    print('   ⏸️ Prazo em curso — sequência interrompida '
+                          'até o decurso.')
+                    break
+                print('   ▶️ Prazo decorrido — seguindo para a intimação.')
+                continue
+
             if tipo == 'movimentacao':
                 # ── CERTIDÃO DE PRAZO (RAG #2538 etc.): passo 'movimentacao'
                 # com flags de prazo roteia para a MESMA maquinaria do

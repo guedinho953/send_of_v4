@@ -1,10 +1,14 @@
 """Testes da carta de adjudicação (parser de bens e documento)."""
 
+from unittest.mock import Mock
+
 from django.template.loader import render_to_string
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from projudi.carta_adjudicacao_service import (
+    CartaAdjudicacaoService,
     _limpar_nome,
+    _numero_processo_exibicao,
     bens_para_texto,
     parse_bens,
     parse_total,
@@ -106,3 +110,41 @@ class CartaAdjudicacaoBensTest(SimpleTestCase):
         self.assertIn('Ar Condicionado Split', html)
         self.assertIn('R$ 4.550,00', html)
         self.assertIn('UNIVERSO ASSOCIACAO', html)
+
+    def test_usa_ultimo_valor_quando_linha_tem_unitario_e_total(self):
+        itens = parse_bens(
+            '02 Ar Condicionado valor unitário R$ 1.400,00 '
+            'valor total R$ 2.800,00')
+        self.assertEqual(len(itens), 1)
+        self.assertEqual(itens[0]['valor'], 2800.0)
+
+    def test_numero_processo_so_digitos_vira_cnj(self):
+        self.assertEqual(
+            _numero_processo_exibicao('00000011120268050191'),
+            '0000001-11.2026.8.05.0191',
+        )
+
+
+class BensPorProcessoTest(TestCase):
+    def test_escolhe_cache_mais_completo_do_processo(self):
+        from projudi.models import BensEventoAdjudicacao
+
+        numero = '0001870-06.2025.8.05.0191'
+        BensEventoAdjudicacao.objects.create(
+            processo=numero,
+            evento='1',
+            pagina=1,
+            bens_texto='01; Item único; 100,00',
+            valor_total='100,00',
+        )
+        BensEventoAdjudicacao.objects.create(
+            processo=numero,
+            evento='72',
+            pagina=28,
+            bens_texto=BENS,
+            valor_total='4.550,00',
+        )
+        service = CartaAdjudicacaoService(Mock())
+        dados = service.bens_do_processo(numero)
+        self.assertEqual(len(dados['bens']), 3)
+        self.assertEqual(dados['valor_total'], '4.550,00')

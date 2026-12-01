@@ -8,8 +8,8 @@
         {% endif %}
         <div style="font-size:11pt; font-weight:bold;">PODER JUDICIÁRIO DO ESTADO DA BAHIA</div>
         <div style="font-size:11pt; font-weight:bold;">TRIBUNAL DE JUSTIÇA DO ESTADO DA BAHIA</div>
-        <div style="font-size:10pt; font-weight:bold;">2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS</div>
-        <div style="font-size:10pt; font-weight:bold;">PAULO AFONSO</div>
+        <div style="font-size:10pt; font-weight:bold;">{{ vara|default:"2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO AFONSO-BA" }}</div>
+        <div style="font-size:10pt; font-weight:bold;">{{ comarca|default:"PAULO AFONSO-BA" }}</div>
     </div>
 
     <hr style="border:0.5px solid #000; margin:8px 0 14px;">
@@ -61,6 +61,15 @@
         para que produza os efeitos legais onde necessário se fizer.
     </p>
 
+    {% if evento_numero %}
+    <div style="font-size:9pt; color:#4b5563; margin:8px 0 0; text-align:justify;">
+        <strong>Evento da penhora:</strong> {{ evento_numero }}
+        {% if evento_data %} — {{ evento_data }}{% endif %}
+        {% if evento_ato %} — {{ evento_ato }}{% endif %}
+        {% if evento_documento %} — {{ evento_documento }}{% endif %}
+    </div>
+    {% endif %}
+
     <p style="text-align:justify; text-indent:40px;">
         Dado e passado nesta cidade de {{ cidade }}, aos {{ data }}.
     </p>
@@ -70,6 +79,12 @@
         JUIZ DE DIREITO<br>
         <span style="font-size:9pt;">Documento assinado eletronicamente, conforme
         os arts. 1º e 2º da Lei nº 11.419/2006.</span>
+    </div>
+
+    <div style="margin-top:28px; text-align:center; font-size:10pt; line-height:1.45;">
+        __________________________________________<br>
+        <strong>{{ servidor_nome|default:"Servidor(a) de Secretaria" }}</strong><br>
+        {{ servidor_cargo|default:"Servidor(a) de Secretaria" }}
     </div>
 
     <div style="margin-top:34px; font-size:10pt; line-height:1.45;">

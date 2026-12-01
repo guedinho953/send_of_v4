@@ -50,6 +50,12 @@
     </div>
 {% endif %}
 
+{% if erro_bens %}
+    <div class="alert alert-warning">
+        <strong>Bens não importados:</strong> {{ erro_bens }}
+    </div>
+{% endif %}
+
 {% if erro_evento %}
     <div class="alert alert-warning">
         <strong>Não foi possível extrair o texto do evento:</strong> {{ erro_evento }}
@@ -150,9 +156,47 @@
                 </label>
             </div>
 
+            <div class="ca-row">
+                <label>Vara / Juízo
+                    <input name="vara" value="{{ vara|default:'2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS DA COMARCA DE PAULO AFONSO-BA' }}">
+                </label>
+                <label>Comarca
+                    <input name="comarca" value="{{ comarca|default:'PAULO AFONSO-BA' }}">
+                </label>
+            </div>
+
+            <div class="ca-row">
+                <label>Servidor que assina
+                    <select name="assinante" id="assinanteCarta">
+                        {% for a in assinantes %}
+                        <option value="{{ a.chave }}" {% if assinante == a.chave %}selected{% endif %}>
+                            {{ a.nome }} — {{ a.cargo }}
+                        </option>
+                        {% endfor %}
+                        <option value="outro" {% if assinante == 'outro' %}selected{% endif %}>Outro (digitar)</option>
+                    </select>
+                </label>
+                <label>Nome do servidor
+                    <input name="servidor_nome" id="servidorNomeCarta"
+                           value="{{ servidor_nome|default:'' }}">
+                </label>
+                <label>Cargo do servidor
+                    <input name="servidor_cargo" id="servidorCargoCarta"
+                           value="{{ servidor_cargo|default:'' }}">
+                </label>
+            </div>
+
+            <input type="hidden" name="evento_data" value="{{ evento_data|default:'' }}">
+            <input type="hidden" name="evento_ato" value="{{ evento_ato|default:'' }}">
+            <input type="hidden" name="evento_documento" value="{{ evento_documento|default:'' }}">
+            <input type="hidden" name="carta_documento_id" value="{{ carta_documento_id|default:'' }}">
+
             <div class="ca-actions">
                 <button type="submit" name="acao" value="gerar" class="btn" style="background:#059669;">
                     📄 Gerar carta
+                </button>
+                <button type="submit" name="acao" value="importar_bens" class="btn" style="background:#0f766e;">
+                    📥 Importar bens do processo
                 </button>
                 <button type="submit" name="acao" value="salvar" class="btn" style="background:#7c3aed;">
                     💾 Salvar carta
@@ -219,4 +263,19 @@
     </div>
 {% endif %}
 
+<script>
+(function () {
+    const sel = document.getElementById('assinanteCarta');
+    const nome = document.getElementById('servidorNomeCarta');
+    const cargo = document.getElementById('servidorCargoCarta');
+    if (!sel || !nome || !cargo) return;
+    sel.addEventListener('change', function () {
+        if (sel.value === 'outro') return;
+        const texto = sel.options[sel.selectedIndex].text || '';
+        const partes = texto.split(' — ');
+        if (partes[0]) nome.value = partes[0].trim();
+        if (partes[1]) cargo.value = partes[1].trim();
+    });
+})();
+</script>
 {% endblock %}

@@ -8,8 +8,8 @@
         {% endif %}
         <div style="font-size:11pt; font-weight:bold;">PODER JUDICIÁRIO DO ESTADO DA BAHIA</div>
         <div style="font-size:11pt; font-weight:bold;">TRIBUNAL DE JUSTIÇA DO ESTADO DA BAHIA</div>
-        <div style="font-size:10pt; font-weight:bold;">2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS</div>
-        <div style="font-size:10pt; font-weight:bold;">PAULO AFONSO</div>
+        <div style="font-size:10pt; font-weight:bold;">{{ vara|default:"2ª VARA DO SISTEMA DOS JUIZADOS ESPECIAIS" }}</div>
+        <div style="font-size:10pt; font-weight:bold;">{{ comarca|default:"PAULO AFONSO-BA" }}</div>
     </div>
 
     <hr style="border:0.5px solid #000; margin:8px 0 14px;">
@@ -68,8 +68,9 @@
     </p>
 
     <div style="margin-top:34px; text-align:center;">
-        <strong>{{ juiz }}</strong><br>
-        JUIZ DE DIREITO<br>
+        __________________________________________<br>
+        <strong>{{ servidor_nome|default:"Servidor(a) de Secretaria" }}</strong><br>
+        {{ servidor_cargo|default:"Servidor(a) de Secretaria" }}<br>
         <span style="font-size:9pt;">Documento assinado eletronicamente, conforme
         os arts. 1º e 2º da Lei nº 11.419/2006.</span>
     </div>
