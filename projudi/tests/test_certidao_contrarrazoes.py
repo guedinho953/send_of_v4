@@ -178,6 +178,10 @@ class CertidaoContrarrazoesTest(TestCase):
             record.observacao,
         )
         self.assertIn('(10 dias) do BANCO BRADESCO S A', record.observacao)
+        self.assertIn(
+            'tendo como recorrente BRAZA BANK S A BANCO DE CAMBIO',
+            record.observacao,
+        )
         self.assertIn('conforme intimação - evento 42', record.observacao)
         self.assertIn('03/12/2026', record.observacao)
         self.assertIn('04/12/2026', record.observacao)

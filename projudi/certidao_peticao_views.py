@@ -683,9 +683,14 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 recorrido_txt = (
                     f' do {recorrido}' if recorrido else ''
                 )
+                recorrente_txt = (
+                    f', tendo como recorrente {recorrente}'
+                    if recorrente else ''
+                )
                 observacao = (
                     'Aguarde-se o prazo para as contrarrazões '
-                    f'({dias_prazo} dias){recorrido_txt}, conforme '
+                    f'({dias_prazo} dias){recorrido_txt}'
+                    f'{recorrente_txt}, conforme '
                     f'intimação{evento_txt}, em '
                     f'{data_inicio.strftime("%d/%m/%Y")} '
                     f'(ÚLTIMO DIA - '
