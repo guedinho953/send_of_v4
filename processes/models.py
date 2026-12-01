@@ -690,6 +690,10 @@ class RAGExample(TimeStampedModel):
                 for p in qs
             ],
             'cumprimentos': cumprimentos,
+            'peticao': self.evento_peticao,
+            'evento_peticao': self.evento_peticao,
+            'evento_intimacao': self.evento_intimacao,
+            'prazo_dias': self.prazo_dias or '',
         }
         try:
             from projudi.certidao_contexto import contexto_certidao

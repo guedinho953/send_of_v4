@@ -64,6 +64,11 @@ class RagCertidaoBaseTest(TestCase):
         )
         self.base.suggested_templates.add(self.template)
 
+    def test_form_exibe_similaridade_minima(self):
+        response = self.client.get(reverse('projudi:rag_certidao_nova'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="similaridade_minima"')
+
     @patch('projudi.rag_certidao_views._texto_documento')
     @patch('projudi.services.ProjudiService._get_session_from_cookies')
     def test_clona_configuracao_e_modelo_da_base(self, sessao, texto_doc):

@@ -136,6 +136,17 @@
                     <option value="nenhuma" {% if seguranca_juizo == 'nenhuma' %}selected{% endif %}>Não houve</option>
                 </select>
             </div>
+            <div class="campo">
+                <label for="similaridade_minima">Similaridade mínima (%)</label>
+                <input id="similaridade_minima" name="similaridade_minima"
+                       type="number" min="1" max="100"
+                       value="{{ similaridade_minima }}"
+                       placeholder="padrão 40">
+                <div class="ajuda">
+                    Esta RAG só será sugerida se o despacho tiver pelo menos
+                    este percentual de similaridade. Em branco usa 40%.
+                </div>
+            </div>
         </div>
 
         {% if calculo %}
@@ -242,7 +253,13 @@
                 <code>{% templatetag openvariable %} data {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} servidor {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} servidor_cargo {% templatetag closevariable %}</code>,
-                <code>{% templatetag openvariable %} observacao_prazo {% templatetag closevariable %}</code>.
+                <code>{% templatetag openvariable %} observacao_prazo {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} peticao {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} evento_intimacao {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} prazo_dias {% templatetag closevariable %}</code>.
+                <br>
+                Para incluir a petição apenas quando ela for informada:
+                <code>{% templatetag openblock %} if peticao {% templatetag closeblock %}... evento nº {% templatetag openvariable %} peticao {% templatetag closevariable %} ...{% templatetag openblock %} endif {% templatetag closeblock %}</code>.
             </div>
         </div>
 
