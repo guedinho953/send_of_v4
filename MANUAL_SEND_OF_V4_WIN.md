@@ -468,7 +468,9 @@ ativo.
 **Campos condicionais da fila (versão enxuta):**
 - **Impugnação/embargos:** mostra evento da impugnação, data do protocolo
   e segurança do juízo;
-- **Decurso:** mostra o executado e esconde o protocolo;
+- **Decurso:** mostra o executado e mantém o evento/data da
+  petição-protocolo, pois o decurso precisa indicar a qual
+  petição/protocolo se refere;
 - **Segurança do juízo:** só aparece em impugnação/embargos;
 - os demais tipos mantêm o formulário atual.
 

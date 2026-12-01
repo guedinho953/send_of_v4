@@ -301,7 +301,7 @@
                                     <div class="campo campo-protocolo">
                                         <label>Data do protocolo</label>
                                         <input name="data_envio" placeholder="DD/MM/AAAA">
-                                        <small>Só use se não informar o evento da petição.</small>
+                                        <small>Só use se não informar o evento da petição. No decurso, informe a petição/protocolo a que ele se refere.</small>
                                     </div>
                                     <div class="campo campo-seguranca">
                                         <label>Segurança do juízo</label>
@@ -568,7 +568,9 @@ document.querySelectorAll('form.fila-mov-form').forEach(function (form) {
             decurso.style.display = ehDecurso ? 'flex' : 'none';
         }
         if (protocolo) {
-            protocolo.style.display = ehDecurso ? 'none' : 'flex';
+            // O decurso também precisa indicar a petição/protocolo a que
+            // se refere; por isso o bloco fica sempre visível.
+            protocolo.style.display = 'flex';
         }
         if (seguranca) {
             seguranca.style.display = ehImpugnacao ? 'flex' : 'none';
