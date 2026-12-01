@@ -1039,6 +1039,22 @@ carta salva.
 
 Script do modelo: `criar_modelo_mandado_entrega.py`.
 
+**Backport fase 2 — carta/mandado:**
+- número do processo normalizado (aceita só dígitos);
+- cache de bens vinculado ao **processo**, independente do documento;
+- botão **Importar bens do processo** (reaproveita a lista mais completa);
+- assinatura pelo **servidor escolhido**, não pelo juiz;
+- vínculo do mandado com a última carta do processo;
+- preservação do brasão do modelo do Projudi ao colar no FCKeditor;
+- botão **🧪 Simular** na fila: cola o HTML, mas **não** clica em Submeter/Registrar;
+- o edital futuro poderá usar o mesmo `bens_do_processo()`.
+
+**Condição de decurso (RAG de liminar):**
+- passo `condicao_decurso`:
+  - dentro do prazo → registra “Aguarde-se o decurso…” com prazo, início, último dia e decurso, e **para** a sequência;
+  - depois do decurso → segue para o próximo passo (intimação eletrônica do réu).
+- Script: `configurar_rag_decurso_liminar_intimacao.py`.
+
 > **Extração automática:** para PDF com camada de texto, o sistema lê os
 > bens e o valor total automaticamente ao informar processo/evento/página.
 > Em página digitalizada ou manuscrita (como o evento 72, p. 28 do

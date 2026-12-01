@@ -376,12 +376,16 @@ class CartaAdjudicacaoService:
         }
 
     def expedir(
-            self, cod_cumprimento, documento_id=None,
-            tipo='cartaAdju', template_nome='Carta de Adjudicação'):
+            self, cod_cumprimento=None, documento_id=None,
+            tipo='cartaAdju', template_nome='Carta de Adjudicação',
+            processo_numero='', simular=False, headless=False):
         """Expede carta/mandado no Projudi: Redigir sem AR → FCKeditor → Registrar.
 
         Usa o ``GeneratedDocument`` mais recente do processo com o modelo
         indicado. É o mesmo fluxo do ``expedir_oficios_por_tipo.py``.
+
+        Com ``simular=True`` o HTML é colado no editor, mas Submeter/Registrar
+        NÃO são clicados; nada é gerado no Projudi.
         """
         tipo = tipo if tipo in ('mandado', 'cartaAdju') else 'cartaAdju'
         from processes.models import (
@@ -391,22 +395,61 @@ class CartaAdjudicacaoService:
         )
 
         cod = str(cod_cumprimento or '').strip()
-        if not cod:
-            raise Exception('Código do cumprimento não informado.')
+        processo_numero = _numero_processo_exibicao(
+            str(processo_numero or '').strip())
+        if not cod and not processo_numero:
+            raise Exception(
+                'Informe o código do cumprimento ou o processo.')
 
         # Descobre o processo pela fila do Projudi.
         itens = self.listar_fila(tipo)
-        item = next(
-            (i for i in itens
-             if str(i.get('cod_cumprimento')) == cod),
-            None,
-        )
-        if item is None:
-            raise Exception(
-                'Carta não encontrada na fila atual do Projudi.')
+        item = None
+        if cod:
+            item = next(
+                (i for i in itens
+                 if str(i.get('cod_cumprimento')) == cod),
+                None,
+            )
+            if item is None:
+                raise Exception(
+                    'Carta não encontrada na fila atual do Projudi.')
+        else:
+            digitos_busca = normalize_process_number(
+                processo_numero).zfill(20)
+            item = next(
+                (i for i in itens
+                 if normalize_process_number(
+                     i.get('numero_processo_cnj') or '').zfill(20)
+                 == digitos_busca),
+                None,
+            )
+            if item is None:
+                raise Exception(
+                    'Não encontrei a carta pendente deste processo.')
+            cod = str(item.get('cod_cumprimento') or '')
 
-        processo_numero = item.get('numero_processo_cnj') or ''
-        proc = Process.objects.filter(number=processo_numero).first()
+        processo_numero = (
+            item.get('numero_processo_cnj') or processo_numero or '')
+        digitos = normalize_process_number(processo_numero)
+        digitos20 = digitos.zfill(20)
+        processo_interno = str(item.get('processo') or '').strip()
+        from django.db.models import Q
+        processos = Process.objects.filter(
+            Q(number_normalized__in=[
+                digitos20, digitos20.lstrip('0'), digitos,
+            ])
+            | Q(number__in=[
+                processo_numero,
+                format_process_number(digitos20),
+                digitos20.lstrip('0'),
+                digitos,
+            ])
+        )
+        if processo_interno:
+            processos = processos | Process.objects.filter(
+                projudi_url__icontains=(
+                    f'numeroProcesso={processo_interno}'))
+        proc = processos.distinct().first()
         if proc is None:
             raise Exception(
                 f'Processo {processo_numero} não cadastrado no banco.')
@@ -417,7 +460,7 @@ class CartaAdjudicacaoService:
             name__icontains=template_nome,
         ).order_by('-id').first()
 
-        qs = GeneratedDocument.objects.filter(process=proc)
+        qs = GeneratedDocument.objects.filter(process__in=processos)
         if template:
             qs = qs.filter(template=template)
         if documento_id:
@@ -471,39 +514,82 @@ class CartaAdjudicacaoService:
         }'''
 
         js_colar = r'''(html) => {
-            try {
-                const ed = FCKeditorAPI.GetInstance('FCKeditor1');
-                ed.SetHTML('');
-                ed.SetHTML(html);
-                return 'OK';
-            } catch (e) {
+            function acharEditor() {
                 try {
-                    const ed2 = window.parent.FCKeditorAPI
-                        .GetInstance('FCKeditor1');
-                    ed2.SetHTML('');
-                    ed2.SetHTML(html);
-                    return 'OK parent';
-                } catch (e2) {
-                    const ifr = document.querySelector(
-                        'iframe[title*="editor"], iframe[src*="FCKeditor"]');
-                    if (ifr) {
-                        const doc = ifr.contentDocument
-                            || ifr.contentWindow.document;
-                        const body = doc.querySelector('body');
-                        if (body) {
-                            body.innerHTML = html;
-                            return 'OK iframe';
-                        }
+                    return FCKeditorAPI.GetInstance('FCKeditor1');
+                } catch (e) {
+                    try {
+                        return window.parent.FCKeditorAPI
+                            .GetInstance('FCKeditor1');
+                    } catch (e2) {
+                        return null;
                     }
-                    return 'ERRO: ' + e2.message;
                 }
             }
+            function htmlAtual(ed) {
+                try { return ed.GetHTML(); } catch (e) { return ''; }
+            }
+            function limpar(ed) {
+                try { ed.SetHTML(''); } catch (e) {}
+                try {
+                    const doc = ed.EditorDocument
+                        || (ed.EditorWindow && ed.EditorWindow.document);
+                    if (doc && doc.body) {
+                        doc.body.innerHTML = '';
+                    }
+                } catch (e) {}
+            }
+            function ajustarLogo(novo, original) {
+                const logoPadrao = (
+                    'https://projudi.tjba.jus.br/projudi/imagens/'
+                    + 'brasaoPetroBranco.jpg'
+                );
+                const brasao = (original || '').match(
+                    /<img[^>]+src=["'][^"']*brasao[^"']*["'][^>]*>/i);
+                if (brasao && brasao[0]) {
+                    return novo.replace(
+                        /<img[^>]+src=["']data:image[^"']*["'][^>]*>/i,
+                        brasao[0]
+                    );
+                }
+                return novo.replace(
+                    /(<img[^>]+src=["'])data:image[^"']*(["'][^>]*>)/i,
+                    '$1' + logoPadrao + '$2'
+                );
+            }
+
+            const ed = acharEditor();
+            if (!ed) {
+                const ifr = document.querySelector(
+                    'iframe[title*="editor"], iframe[src*="FCKeditor"]');
+                if (ifr) {
+                    const doc = ifr.contentDocument
+                        || ifr.contentWindow.document;
+                    const body = doc.querySelector('body');
+                    if (body) {
+                        const original = body.innerHTML || '';
+                        const novo = ajustarLogo(html, original);
+                        body.innerHTML = '';
+                        body.innerHTML = novo;
+                        return 'OK iframe';
+                    }
+                }
+                return 'ERRO: editor não encontrado';
+            }
+
+            const original = htmlAtual(ed);
+            const novo = ajustarLogo(html, original);
+            limpar(ed);
+            ed.SetHTML(novo);
+            try { ed.Focus(); } catch (e) {}
+            return 'OK';
         }'''
 
         browser = None
         try:
             with sync_playwright() as pw:
-                browser = launch_firefox(pw, slow_mo=300)
+                browser = launch_firefox(
+                    pw, slow_mo=300, headless=headless)
                 ctx = browser.new_context(
                     viewport={'width': 1500, 'height': 950},
                     locale='pt-BR',
@@ -552,6 +638,19 @@ class CartaAdjudicacaoService:
                 if str(colou).startswith('ERRO'):
                     raise Exception(f'FCKeditor: {colou}')
                 time.sleep(2)
+
+                if simular:
+                    return {
+                        'sucesso': True,
+                        'simulado': True,
+                        'documento_id': doc.id,
+                        'processo': processo_numero,
+                        'cod_cumprimento': cod,
+                        'mensagem': (
+                            'Simulação concluída: o HTML foi colado no '
+                            'editor, mas Submeter/Registrar não foram '
+                            'clicados. Nada foi gerado.'),
+                    }
 
                 submeter = page.locator(
                     'input[src*="bot-submeter"]').first

@@ -570,12 +570,17 @@ class CartaAdjudicacaoExpedirView(LoginRequiredMixin, View):
         from .carta_adjudicacao_service import CartaAdjudicacaoService
 
         cod = (request.POST.get('cod') or '').strip()
+        processo = (request.POST.get('processo') or '').strip()
         documento_id = request.POST.get('documento_id') or None
         tipo = (request.POST.get('tipo') or 'cartaAdju').strip()
+        if tipo not in ('cartaAdju', 'mandado'):
+            tipo = 'cartaAdju'
         template_nome = (
             request.POST.get('template_nome')
-            or 'Carta de Adjudicação'
+            or ('Mandado de Entrega' if tipo == 'mandado'
+                else 'Carta de Adjudicação')
         ).strip()
+        simular = request.POST.get('simular') == '1'
         service = CartaAdjudicacaoService(request.user)
         try:
             resultado = service.expedir(
@@ -583,16 +588,26 @@ class CartaAdjudicacaoExpedirView(LoginRequiredMixin, View):
                 documento_id=documento_id,
                 tipo=tipo,
                 template_nome=template_nome,
+                processo_numero=processo,
+                simular=simular,
             )
-            messages.success(
-                request,
-                'Documento expedido no Projudi'
-                f'{" — #" + str(resultado.get("documento_id")) if resultado.get("documento_id") else ""}.'
-            )
+            if resultado.get('simulado'):
+                messages.warning(request, resultado.get('mensagem'))
+            else:
+                messages.success(
+                    request,
+                    'Documento expedido no Projudi'
+                    f'{" — #" + str(resultado.get("documento_id")) if resultado.get("documento_id") else ""}.'
+                )
         except Exception as exc:
             messages.error(
                 request, f'Falha ao expedir: {str(exc)[:300]}')
 
+        if processo:
+            from urllib.parse import urlencode
+            from django.urls import reverse
+            url = reverse('projudi:carta_adjudicacao_nova')
+            return redirect(url + '?' + urlencode({'processo': processo}))
         if tipo == 'mandado':
             return redirect('projudi:mandado_expedicao')
         return redirect('projudi:mandado_cartas_adjudicacao')
