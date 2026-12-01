@@ -670,6 +670,19 @@ class Command(BaseCommand):
             'prazo_dias': res.prazo_dias,
             'tipo_certidao': info['label'],
         }
+        # Recursos comuns de qualquer certidão: partes, CPF/CNPJ,
+        # endereços, advogado/OAB, distribuição e valores do processo.
+        try:
+            from projudi.certidao_contexto import (
+                contexto_certidao_por_numero,
+            )
+            recursos = contexto_certidao_por_numero(
+                options.get('processo') or '')
+            for chave, valor in recursos.items():
+                ctx.setdefault(chave, valor)
+        except Exception:
+            # Modelos antigos continuam funcionando sem esse complemento.
+            pass
         rotulo_parte = (
             'Recorrente' if options.get('tipo') == 'inominado' else 'Para')
         valor_parte = (

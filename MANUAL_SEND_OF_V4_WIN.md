@@ -1186,6 +1186,25 @@ python manage.py certidao_credito --processo 0002416-27.2026.8.05.0191
 Nada é enviado ao Projudi por esse comando; ele apenas grava a prévia em
 `var/`.
 
+### Recursos comuns de qualquer certidão
+
+Além dos campos específicos de cada fluxo, os modelos de certidão passam a
+receber um contexto comum com processo, vara/comarca, partes, CPF/CNPJ,
+endereços, advogado/OAB, data de distribuição e valores. O modelo usa
+somente o que precisar:
+
+```django
+{% if exequente_nome %}Exequente: {{ exequente_nome }}{% endif %}
+{% if valor_total %}Valor: {{ valor_total }}{% endif %}
+{% if evento_transito %}Trânsito: evento {{ evento_transito }}{% endif %}
+```
+
+Campos disponíveis incluem `processo`, `vara_nome`, `comarca`, `uf`,
+`exequente_*`, `executado_*`, `autor_*`, `reu_*`, `valor_causa`,
+`valor_total`, `valor_principal`, `honorarios`, `data_distribuicao` e os
+eventos/observações do fluxo. Modelos antigos continuam funcionando; os
+campos extras são ignorados.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual

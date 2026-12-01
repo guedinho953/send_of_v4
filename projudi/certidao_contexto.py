@@ -1,0 +1,49 @@
+"""Contexto comum de recursos para modelos de certidão.
+
+A ideia é que todos os modelos recebam o mesmo conjunto de recursos e
+usem apenas os campos que fizerem sentido naquela situação. Campos extras
+não atrapalham modelos antigos.
+"""
+
+from __future__ import annotations
+
+from .certidao_credito import contexto_certidao_credito
+
+
+def contexto_certidao(process, **kwargs):
+    """Recursos do processo + partes + valores para qualquer certidão."""
+    ctx = contexto_certidao_credito(process, **kwargs)
+
+    # Aliases para modelos que usam autor/réu em vez de exequente/executado.
+    for origem, destino in (
+        ('exequente', 'autor'),
+        ('executado', 'reu'),
+    ):
+        for campo in ('nome', 'cpf_cnpj', 'endereco', 'advogado', 'oab'):
+            ctx.setdefault(
+                f'{destino}_{campo}',
+                ctx.get(f'{origem}_{campo}', ''),
+            )
+
+    ctx.setdefault('valor_causa', ctx.get('valor_total', ''))
+    ctx.setdefault('numero_processo', ctx.get('processo', ''))
+    return ctx
+
+
+def contexto_certidao_por_numero(numero, **kwargs):
+    """Atalho para montar o contexto a partir do número CNJ local."""
+    from base.utils import normalize_process_number
+    from processes.models import Process
+
+    normalizado = normalize_process_number(numero)
+    if not normalizado:
+        return {}
+    process = (
+        Process.objects
+        .filter(number_normalized=normalizado)
+        .order_by('id')
+        .first()
+    )
+    if process is None:
+        return {}
+    return contexto_certidao(process, **kwargs)

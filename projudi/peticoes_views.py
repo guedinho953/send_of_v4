@@ -590,6 +590,15 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 if data_decurso else ''),
         }
         try:
+            from projudi.certidao_contexto import (
+                contexto_certidao_por_numero,
+            )
+            recursos = contexto_certidao_por_numero(processo)
+            for chave, valor in recursos.items():
+                ctx.setdefault(chave, valor)
+        except Exception:
+            pass
+        try:
             texto = Template(texto).render(Context(ctx, autoescape=False))
         except Exception:
             pass

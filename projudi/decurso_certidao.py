@@ -88,7 +88,7 @@ def motivo(resultado) -> str:
 
 def _contexto(resultado, servidor, servidor_cargo):
     info = resultado.get('prazo_info') or {}
-    return {
+    ctx = {
         'processo': resultado['processo'],
         'executado': resultado['executado'],
         'evento_despacho': resultado['evento_despacho'],
@@ -114,6 +114,14 @@ def _contexto(resultado, servidor, servidor_cargo):
         'servidor': servidor,
         'servidor_cargo': servidor_cargo,
     }
+    try:
+        from projudi.certidao_contexto import contexto_certidao_por_numero
+        recursos = contexto_certidao_por_numero(resultado['processo'])
+        for chave, valor in recursos.items():
+            ctx.setdefault(chave, valor)
+    except Exception:
+        pass
+    return ctx
 
 
 def gerar_preview(resultado, servidor, servidor_cargo, saida=None,

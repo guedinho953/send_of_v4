@@ -687,6 +687,14 @@ class RAGExample(TimeStampedModel):
             ],
             'cumprimentos': cumprimentos,
         }
+        try:
+            from projudi.certidao_contexto import contexto_certidao
+
+            recursos = contexto_certidao(self.process)
+            for chave, valor in recursos.items():
+                ctx.setdefault(chave, valor)
+        except Exception:
+            pass
         if cumprimentos:
             ctx['cumprimento'] = cumprimentos[0]
             ctx['cumprimento_ato'] = cumprimentos[0].get('ato', '')

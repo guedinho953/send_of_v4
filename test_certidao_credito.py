@@ -10,6 +10,7 @@ from django.urls import reverse
 
 from accounts.models import Tenant
 from processes.models import DocumentTemplate, Party, Process
+from projudi.certidao_contexto import contexto_certidao
 from projudi.certidao_credito import (
     contexto_certidao_credito, extrair_valores_texto,
 )
@@ -60,6 +61,14 @@ class CertidaoCreditoTest(TestCase):
         self.assertEqual(valores['valor_principal'], '1.000,00')
         self.assertEqual(valores['juros'], '100,00')
         self.assertEqual(valores['honorarios'], '200,00')
+
+    def test_contexto_comum_disponivel_para_qualquer_certidao(self):
+        ctx = contexto_certidao(self.processo)
+        self.assertEqual(ctx['autor_nome'], 'EXEQUENTE')
+        self.assertEqual(ctx['reu_nome'], 'EXECUTADO')
+        self.assertEqual(ctx['numero_processo'], self.processo.number)
+        self.assertEqual(ctx['valor_causa'], 'R$ 1.234,56')
+        self.assertEqual(ctx['vara_nome'], '2ª Vara do Sistema dos Juizados Especiais')
 
     def test_contexto_extrai_partes_e_valores(self):
         ctx = contexto_certidao_credito(
