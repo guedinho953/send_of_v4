@@ -46,6 +46,7 @@
 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
     <h1 class="section-title" style="font-size:22px; margin-bottom:6px;">📥 Fila de Petições</h1>
     <div style="display:flex; gap:8px;">
+        <a href="{% url 'projudi:rag_certidao_nova' %}" class="btn" style="background:#0f766e; color:#fff;">🧠 Nova RAG de certidão</a>
         <a href="{% url 'projudi:certidao_decurso_pagamento' %}" class="btn btn-outline">📄 Decurso do Prazo de Pagamento Voluntário</a>
         <a href="{% url 'projudi:certidao_decurso_pagamento' %}?modelo=remanescente" class="btn btn-outline">📄 Decurso — Débito Remanescente</a>
         <a href="?atualizar=1" class="btn btn-outline">🔄 Atualizar fila</a>
@@ -274,6 +275,8 @@
             {% endif %}
             <a href="{% url 'projudi:certidao_decurso_pagamento' %}?processo={{ item.processo|urlencode }}"
                class="btn btn-sm btn-outline">📄 Decurso do Prazo de Pagamento Voluntário</a>
+            <a href="{% url 'projudi:rag_certidao_nova' %}?processo={{ item.processo|urlencode }}&url={{ item.processo_url|urlencode }}&evento_intimacao={{ item.evento_intimacao|urlencode }}&evento_peticao={{ item.evento_recurso|urlencode }}&tipo_certidao={% if item.tipo == 'recurso_inominado' %}inominado{% elif item.tipo == 'decurso_contrarrazoes' %}decurso_contrarrazoes{% elif item.tipo == 'tempestividade_contrarrazoes' or item.tipo == 'contrarrazoes' %}tempestividade_contrarrazoes{% else %}{{ item.tipo }}{% endif %}"
+               class="btn btn-sm btn-outline">🧠 Nova RAG desta petição</a>
             <a href="{{ item.processo_url }}" target="_blank" class="btn btn-sm btn-outline">🔗 Processo</a>
         </div>
     </div>
