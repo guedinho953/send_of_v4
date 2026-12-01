@@ -1176,6 +1176,8 @@ class GerarObservacaoRagView(LoginRequiredMixin, View):
             ),
         }
         try:
+            from .certidao_contexto import aliases_maiusculos
+            aliases_maiusculos(ctx)
             texto = Template(texto).render(
                 Context(ctx, autoescape=False))
         except Exception:

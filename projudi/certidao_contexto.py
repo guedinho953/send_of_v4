@@ -30,6 +30,17 @@ def contexto_certidao(process, **kwargs):
     return ctx
 
 
+def aliases_maiusculos(contexto):
+    """Cria aliases em caixa alta para placeholders de modelos.
+
+    Ex.: ``processo`` também fica disponível como ``PROCESSO``.
+    """
+    for chave, valor in list((contexto or {}).items()):
+        if isinstance(chave, str):
+            contexto.setdefault(chave.upper(), valor)
+    return contexto
+
+
 def contexto_certidao_por_numero(numero, **kwargs):
     """Atalho para montar o contexto a partir do número CNJ local."""
     from base.utils import normalize_process_number

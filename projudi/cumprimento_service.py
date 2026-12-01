@@ -1994,6 +1994,8 @@ class CumprimentoService:
                     or getattr(self.user, 'first_name', '') or '...'),
                 'servidor_cargo': 'Secretário em Substituição',
             }
+            from .certidao_contexto import aliases_maiusculos
+            aliases_maiusculos(ctx)
             return tpl.render(ctx)
         except Exception:
             pass

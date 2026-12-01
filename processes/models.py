@@ -736,6 +736,8 @@ class RAGExample(TimeStampedModel):
             ctx['cumprimento_tipo'] = cumprimentos[0].get('tipo', '')
         if parte_id and ctx['partes']:
             ctx['parte'] = ctx['partes'][0]
+        from projudi.certidao_contexto import aliases_maiusculos
+        aliases_maiusculos(ctx)
         return ctx
 
     def __str__(self):

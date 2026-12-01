@@ -309,6 +309,12 @@
                 <br>
                 Para incluir a petição apenas quando ela for informada:
                 <code>{% templatetag openblock %} if peticao {% templatetag closeblock %}... evento nº {% templatetag openvariable %} peticao {% templatetag closevariable %} ...{% templatetag openblock %} endif {% templatetag closeblock %}</code>.
+                <br>
+                Os mesmos placeholders também funcionam em caixa alta:
+                <code>{{ PROCESSO }}</code>, <code>{{ PARTE }}</code>,
+                <code>{{ TEMPESTIVIDADE }}</code>,
+                <code>{{ RESULTADO_TEMPESTIVIDADE }}</code>,
+                <code>{{ SEGURANCA_JUIZO }}</code>.
             </div>
         </div>
 

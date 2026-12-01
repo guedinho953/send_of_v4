@@ -893,6 +893,8 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 'servidor_cargo': servidor_cargo,
             }
             ctx.update(ctx_extra)
+            from .certidao_contexto import aliases_maiusculos
+            aliases_maiusculos(ctx)
             html = Template(template.html_template).render(Context(ctx))
 
             seq = GeneratedDocument.proximo_numero(template)
