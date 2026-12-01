@@ -820,6 +820,22 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
             template_name = 'Certidão de Prazo'
             ctx_extra = {'observacao_prazo': texto}
 
+        ctx_extra.update({
+            'evento_impugnacao': evento_impugnacao or '',
+            'evento_intimacao': (
+                (request.POST.get('evento_intimacao') or '').strip()
+                or (intimacao_evento or {}).get('evento', '')
+            ),
+            'data_intimacao': data_inicio.strftime('%d/%m/%Y'),
+            'prazo_dias': info['dias'],
+            'ultimo_dia': resultado.ultimo_dia.strftime('%d/%m/%Y'),
+            'data_decurso': resultado.data_decurso.strftime('%d/%m/%Y'),
+            'seguranca_juizo': seguranca_juizo or '',
+            'data_protocolo': (
+                _fmt_data(data_protocolo) if data_protocolo else ''
+            ),
+        })
+
         # Dados internos/privados: ficam no log e na observação de juntada,
         # não no corpo público da certidão.
         origem_intimacao_label = ''

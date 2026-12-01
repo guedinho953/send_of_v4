@@ -1159,6 +1159,15 @@ class GerarObservacaoRagView(LoginRequiredMixin, View):
             'prazo_dias': dias,
             'evento_despacho': evento_despacho,
             'evento_intimacao': evento_intimacao,
+            'evento_impugnacao': rag.evento_peticao or '',
+            'data_protocolo': rag.data_protocolo or '',
+            'seguranca_juizo': rag.seguranca_juizo or '',
+            'data': datetime.now().strftime('%d/%m/%Y'),
+            'servidor': (
+                getattr(request.user, 'full_name', '')
+                or getattr(request.user, 'first_name', '') or ''
+            ),
+            'servidor_cargo': 'Secretário em Substituição',
             'data_intimacao': _fmt(data_intimacao),
             'ultimo_dia': _fmt(ultimo_dia),
             'data_decurso': _fmt(data_decurso),
