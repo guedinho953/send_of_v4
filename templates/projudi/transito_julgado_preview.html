@@ -86,6 +86,7 @@
                 {% endif %}
                 {% if p.ultimo_dia %}| Último dia: {{ p.ultimo_dia|date:"d/m/Y" }}{% endif %}
                 {% if p.decurso %}| Decurso: {{ p.decurso|date:"d/m/Y" }}{% endif %}
+                {% if p.data_renuncia %}| Renúncia: {{ p.data_renuncia|date:"d/m/Y" }}{% endif %}
             </div>
             {% if p.observacao %}
             <div class="party-meta">{{ p.observacao|truncatechars:200 }}</div>
@@ -113,6 +114,41 @@
             📄 Gerar certidão de trânsito para revisão
         </button>
     </form>
+
+    <form method="post" action="{% url 'projudi:transito_julgado' %}" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; width:100%;">
+        {% csrf_token %}
+        <input type="hidden" name="processo" value="{{ resultado.processo }}">
+        <input type="hidden" name="acao" value="renuncia">
+        <select name="parte_nome" required style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+            <option value="">Parte que renunciou ao prazo...</option>
+            {% for p in resultado.partes %}
+            <option value="{{ p.nome }}">{{ p.nome }} — {{ p.papel }}</option>
+            {% endfor %}
+        </select>
+        <input type="date" name="data" value="{{ hoje|date:'Y-m-d' }}"
+               style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+        <button type="submit" class="btn" style="background:#7c3aed; color:white;"
+                onclick="return confirm('Registrar renúncia ao prazo de recurso para a parte selecionada?');">
+            📝 Registrar renúncia
+        </button>
+    </form>
+
+    {% if partes_renunciadas %}
+    <form method="post" action="{% url 'projudi:transito_julgado_certidao' %}" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; width:100%;"
+          onsubmit="return confirm('Gerar a certidão de renúncia para revisão?');">
+        {% csrf_token %}
+        <input type="hidden" name="processo" value="{{ resultado.processo }}">
+        <input type="hidden" name="escopo" value="certidao_renuncia">
+        <select name="parte_nome" required style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+            {% for p in partes_renunciadas %}
+            <option value="{{ p.nome }}">{{ p.nome }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn" style="background:#5b21b6; color:white;">
+            📄 Gerar certidão de renúncia
+        </button>
+    </form>
+    {% endif %}
 
     <form method="post" action="{% url 'projudi:transito_julgado_criar' %}">
         {% csrf_token %}

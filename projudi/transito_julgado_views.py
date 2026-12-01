@@ -1,4 +1,6 @@
 """Prévia e criação da movimentação 848 — Trânsito em Julgado."""
+from datetime import date
+
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import redirect, render
@@ -47,6 +49,80 @@ class TransitoJulgadoView(LoginRequiredMixin, View):
                 _contexto_form(processo),
             )
 
+        if request.POST.get('acao') == 'renuncia':
+            from datetime import datetime
+            from base.utils import normalize_process_number
+            from processes.models import Process
+            from .models import TransitoRenuncia
+
+            parte_nome = (request.POST.get('parte_nome') or '').strip()
+            data_txt = (request.POST.get('data') or '').strip()
+            if not parte_nome:
+                messages.error(request, 'Selecione a parte que renunciou.')
+                return redirect('projudi:transito_julgado')
+            data_renuncia = datetime.now().date()
+            if data_txt:
+                for formato in ('%Y-%m-%d', '%d/%m/%Y'):
+                    try:
+                        data_renuncia = datetime.strptime(
+                            data_txt, formato
+                        ).date()
+                        break
+                    except ValueError:
+                        continue
+                else:
+                    messages.error(request, 'Data da renúncia inválida.')
+                    return redirect('projudi:transito_julgado')
+
+            digitos = normalize_process_number(
+                resultado['processo']
+            ).zfill(20)
+            processo_local = (
+                Process.objects.filter(number_normalized=digitos).first()
+                or Process.objects.filter(
+                    number__iexact=resultado['processo']
+                ).first()
+            )
+            if processo_local is None:
+                processo_local = Process.objects.create(
+                    number=resultado['processo'],
+                    number_normalized=digitos,
+                    tenant=getattr(request.user, 'tenant', None),
+                    status='analyzing',
+                    projudi_url=resultado.get('url') or '',
+                )
+            TransitoRenuncia.objects.update_or_create(
+                process=processo_local,
+                parte_nome=parte_nome,
+                defaults={
+                    'data': data_renuncia,
+                    'user': request.user,
+                    'observacao': 'Renúncia ao prazo de recurso.',
+                },
+            )
+            messages.success(
+                request,
+                f'Renúncia ao prazo de recurso registrada para '
+                f'{parte_nome} em {data_renuncia:%d/%m/%Y}.'
+            )
+            # Atualiza a prévia sem consultar o Projudi novamente.
+            for parte in resultado['partes']:
+                if parte.get('nome') == parte_nome:
+                    parte.update({
+                        'status': 'RENÚNCIA/DISPENSA',
+                        'data_renuncia': data_renuncia,
+                        'observacao': 'Renúncia ao prazo de recurso.',
+                    })
+                    break
+            resultado['status_geral'] = (
+                'TRANSITADO'
+                if all(
+                    p.get('status') in ('TRANSITADO', 'RENÚNCIA/DISPENSA')
+                    for p in resultado['partes']
+                )
+                else 'NÃO TRANSITADO'
+            )
+
         transited = {'TRANSITADO', 'RENÚNCIA/DISPENSA'}
         partes = resultado['partes']
         autores = [
@@ -76,6 +152,11 @@ class TransitoJulgadoView(LoginRequiredMixin, View):
                 'partes_transitadas': [
                     p for p in partes if p['status'] in transited
                 ],
+                'partes_renunciadas': [
+                    p for p in partes
+                    if p['status'] == 'RENÚNCIA/DISPENSA'
+                ],
+                'hoje': date.today(),
             },
         )
 
@@ -190,6 +271,124 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
 
         transited = {'TRANSITADO', 'RENÚNCIA/DISPENSA'}
         partes = resultado.get('partes') or []
+
+        if escopo == 'certidao_renuncia':
+            parte_nome = (request.POST.get('parte_nome') or '').strip()
+            parte = next(
+                (p for p in partes if p.get('nome') == parte_nome),
+                None,
+            )
+            if not parte:
+                messages.error(request, 'Selecione a parte renunciante.')
+                return redirect('projudi:transito_julgado')
+            if parte.get('status') != 'RENÚNCIA/DISPENSA':
+                messages.error(
+                    request,
+                    'A parte selecionada não está marcada como '
+                    'renúncia/dispensa.'
+                )
+                return redirect('projudi:transito_julgado')
+
+            from .certidao_layout import html_certidao_padrao
+            from .documento_logo import logo_data_uri
+
+            data_ren = parte.get('data_renuncia')
+            if not hasattr(data_ren, 'strftime'):
+                data_ren = datetime.now().date()
+            intro = (
+                'Certifico para os devidos fins que a parte '
+                f'{parte["nome"]} renunciou ao prazo de recurso no '
+                f'Processo n° {resultado["processo"]}, em '
+                f'{data_ren:%d/%m/%Y}, conforme registro nos autos.'
+            )
+            detalhes = (
+                '<div style="font-size:10pt;font-family:Courier New,monospace;'
+                'margin:22px 0 30px;line-height:1.8;">'
+                f'<strong>PARTE:</strong> {escape(parte["nome"])}<br>'
+                f'<strong>DATA DA RENÚNCIA:</strong> '
+                f'{data_ren:%d/%m/%Y}<br>'
+                '<strong>ASSINATURA DA PARTE:</strong> '
+                '________________________________________'
+                '</div>'
+            )
+            servidor = (
+                getattr(request.user, 'full_name', '')
+                or getattr(request.user, 'get_full_name', lambda: '')()
+                or getattr(request.user, 'email', '')
+            )
+            html = html_certidao_padrao(
+                intro,
+                titulo='CERTIDÃO DE RENÚNCIA AO PRAZO RECURSAL',
+                detalhes=detalhes,
+            )
+            html = Template(html).render(Context({
+                'processo': resultado['processo'],
+                'data': datetime.now().strftime('%d/%m/%Y'),
+                'servidor': servidor,
+                'servidor_cargo': 'Servidor(a) de Secretaria',
+                'logo_data_uri': logo_data_uri(),
+            }))
+
+            numero = normalize_process_number(processo).zfill(20)
+            proc = (
+                Process.objects.filter(number_normalized=numero).first()
+                or Process.objects.filter(number=processo).first()
+            )
+            if proc is None:
+                proc = Process.objects.create(
+                    number=resultado['processo'],
+                    number_normalized=numero,
+                    tenant=getattr(request.user, 'tenant', None),
+                    status='analyzing',
+                    projudi_url=resultado.get('url') or '',
+                )
+            template_salvar = (
+                DocumentTemplate.objects.filter(
+                    name__icontains='Renúncia',
+                    template_type='certidao',
+                    active=True,
+                ).order_by('-id').first()
+                or DocumentTemplate.objects.filter(
+                    name='Certidão de Prazo', active=True).first()
+            )
+            seq = GeneratedDocument.proximo_numero(template_salvar)
+            doc = GeneratedDocument.objects.create(
+                tenant=getattr(request.user, 'tenant', None),
+                process=proc,
+                template=template_salvar,
+                sequential_number=seq,
+                year=datetime.now().year,
+                recipient_name=(
+                    'Movimentação: Certidão de Renúncia ao Prazo Recursal'
+                ),
+                html_content=html,
+            )
+            try:
+                from .certidao_registro_service import registrar_documento
+                registrar_documento(
+                    request.user, doc,
+                    tipo_prazo='renuncia_prazo',
+                    origem='movimentacao',
+                    parte=parte['nome'],
+                    status='gerada',
+                    prazo_info={
+                        'renuncia': {
+                            'parte': parte['nome'],
+                            'data': str(data_ren),
+                        },
+                    },
+                    servidor=servidor,
+                    servidor_cargo='Servidor(a) de Secretaria',
+                )
+            except Exception:
+                pass
+            messages.success(
+                request,
+                f'✅ Certidão de renúncia #{doc.id} gerada. '
+                'Confira a prévia e escolha juntar, localizador, '
+                'contadoria ou conclusão.'
+            )
+            return redirect('projudi:certidao_peticao_preview', pk=doc.id)
 
         if escopo == 'autores':
             alvo = [

@@ -62,6 +62,30 @@ class TransitoJulgadoService:
         if not localizado:
             return {'erro': 'Processo não localizado no Projudi.'}
 
+        # Renúncias registradas manualmente no sistema local. Elas não
+        # substituem as movimentações do Projudi, mas permitem que o
+        # trânsito seja calculado antes de a renúncia ser movimentada.
+        self._renuncias = {}
+        try:
+            from processes.models import Process
+            from .models import TransitoRenuncia
+
+            processo_local = (
+                Process.objects.filter(number_normalized=digitos).first()
+                or Process.objects.filter(
+                    number__iexact=localizado.get('numero') or ''
+                ).first()
+            )
+            if processo_local:
+                self._renuncias = {
+                    _nome_compacto(r.parte_nome): r
+                    for r in TransitoRenuncia.objects.filter(
+                        process=processo_local
+                    )
+                }
+        except Exception:
+            self._renuncias = {}
+
         session = self._sessao()
         if not session:
             return {'erro': 'Sessão do Projudi não disponível.'}
@@ -248,6 +272,18 @@ class TransitoJulgadoService:
 
     def _status_parte(self, parte, intima, recurso, recorrentes, movs):
         nome = parte.get('nome') or ''
+        renuncia = getattr(self, '_renuncias', {}).get(
+            _nome_compacto(nome)
+        )
+        if renuncia:
+            return 'RENÚNCIA/DISPENSA', {
+                'evento_renuncia': '',
+                'data_renuncia': renuncia.data,
+                'observacao': (
+                    renuncia.observacao
+                    or 'Renúncia ao prazo recursal registrada manualmente.'
+                ),
+            }
         if nome in recorrentes:
             return 'RECURSO PENDENTE', {
                 'evento_recurso': recurso['evento'] if recurso else '',

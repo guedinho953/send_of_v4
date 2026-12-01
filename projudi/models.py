@@ -621,6 +621,38 @@ class MovimentacaoLog(TimeStampedModel):
         return f'[{self.tipo}] {self.movimentacao_id}'
 
 
+class TransitoRenuncia(TimeStampedModel):
+    """Renúncia/dispensa ao prazo recursal registrada manualmente.
+
+    Serve para o cálculo de trânsito em julgado considerar uma renúncia
+    que ainda não apareceu como movimentação no Projudi.
+    """
+
+    process = models.ForeignKey(
+        'processes.Process',
+        on_delete=models.CASCADE,
+        related_name='transito_renuncias',
+    )
+    parte_nome = models.CharField('Parte', max_length=200)
+    data = models.DateField('Data da renúncia')
+    user = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='transito_renuncias',
+    )
+    observacao = models.TextField('Observação', blank=True)
+
+    class Meta:
+        verbose_name = 'Renúncia ao prazo recursal'
+        verbose_name_plural = 'Renúncias ao prazo recursal'
+        unique_together = [('process', 'parte_nome')]
+        ordering = ['parte_nome']
+
+    def __str__(self):
+        return f'{self.parte_nome} — {self.data:%d/%m/%Y}'
+
+
 class CertidaoRegistro(TimeStampedModel):
     """Registro unificado de certidão gerada/executada.
 
