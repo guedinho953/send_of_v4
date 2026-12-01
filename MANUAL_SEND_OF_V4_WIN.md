@@ -893,6 +893,10 @@ tem prioridade sobre a data extraída do evento. Se ficar vazio, o sistema
 continua usando o evento automaticamente. Placeholders:
 
 - `{{ data_intimacao }}` → data usada no cálculo (19/11/2026);
+- `{{ peticao }}` → evento da petição/recurso informado no formulário;
+- `{% if peticao %}...{% endif %}` → inclui o trecho somente quando a
+  petição for informada. Exemplo para contrarrazões:
+  `{% if peticao %} referente ao Recurso interposto no evento nº {{ peticao }}{% endif %}`;
 - no texto, registre também “mandado juntado em 20/11/2026”.
 
 Atenção: há entendimento do STJ/TJSP (Tema 379) aplicando a juntada também

@@ -1,5 +1,7 @@
 """Testes das telas de modelos de certidão e RAGs de certidão."""
 
+from datetime import date
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -8,6 +10,7 @@ from django.urls import reverse
 
 from accounts.models import Tenant
 from processes.models import DocumentTemplate, Process, RAGExample
+from projudi.management.commands.prazo_djen import Command
 
 
 class CertidaoModelosTest(TestCase):
@@ -67,6 +70,68 @@ class CertidaoModelosTest(TestCase):
         self.assertEqual(resposta.status_code, 200)
         self.assertContains(resposta, 'Certifico')
         self.assertContains(resposta, '0000000-00.0000.8.05.0191')
+
+    @patch('projudi.arquivo_texto.escrever_certidao')
+    def test_certidao_renderiza_peticao_e_datas(self, escrever):
+        modelo = DocumentTemplate.objects.create(
+            name='Modelo com petição',
+            template_type='certidao',
+            html_template=(
+                '<p>{% if peticao %}Petição evento nº {{ peticao }} / '
+                '{% endif %}intimação {{ evento_intimacao }} / '
+                '{{ data_intimacao }} / {{ ultimo_dia }} / '
+                '{{ data_decurso }} / {{ prazo_dias }}.</p>'
+            ),
+            active=True,
+        )
+        res = SimpleNamespace(
+            prazo_dias=10,
+            data_disponibilizacao=date(2026, 12, 5),
+            data_publicacao=date(2026, 12, 7),
+            data_inicio_contagem=date(2026, 12, 9),
+            ultimo_dia=date(2026, 12, 14),
+            data_decurso=date(2026, 12, 15),
+        )
+        options = {
+            'processo': '0000001-11.2026.8.05.0191',
+            'parte': '',
+            'servidor': 'SERVIDOR',
+            'servidor_cargo': 'Cargo',
+            'evento_origem': '10',
+            'evento_intimacao': '11',
+            'evento_recurso': '77',
+            'evento_peticao': '77',
+            'template_id': modelo.pk,
+            'saida': '',
+            'tipo': 'contrarrazoes_inominado',
+        }
+        Command()._gerar_html(
+            res,
+            protocolo=None,
+            options=options,
+            info={'transito': False, 'label': 'Contrarrazões'},
+            texto_certidao='Texto da certidão.',
+        )
+        pagina = escrever.call_args.args[1]
+        self.assertIn('Petição evento nº 77', pagina)
+        self.assertIn('intimação 11', pagina)
+        self.assertIn('05/12/2026', pagina)
+        self.assertIn('14/12/2026', pagina)
+        self.assertIn('15/12/2026', pagina)
+        self.assertIn('10', pagina)
+
+        escrever.reset_mock()
+        options['evento_peticao'] = ''
+        Command()._gerar_html(
+            res,
+            protocolo=None,
+            options=options,
+            info={'transito': False, 'label': 'Contrarrazões'},
+            texto_certidao='Texto da certidão.',
+        )
+        pagina_sem = escrever.call_args.args[1]
+        self.assertNotIn('Petição evento nº', pagina_sem)
+        self.assertIn('intimação 11', pagina_sem)
 
     def test_cria_rag_somente_observacao_sem_modelo(self):
         resposta = self.client.post(

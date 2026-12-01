@@ -259,6 +259,7 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 processo_url=processo_url,
                 tipo_prazo=tipo_prazo,
                 evento=evento_despacho or evento_origem,
+                evento_peticao=evento_peticao or evento_impugnacao,
                 evento_intimacao=evento_intimacao,
                 data_intimacao_txt=data_intimacao_informada_txt,
                 data_protocolo_txt=data_envio,
@@ -434,9 +435,20 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                     peticao_documento=peticao_documento,
                     peticao_url=peticao_url,
                     evento_recurso=(
-                        evento_impugnacao
-                        if tipo_prazo == 'impugnacao_embargos_execucao'
-                        else evento_origem or 'infra'
+                        evento_peticao
+                        or evento_impugnacao
+                        or evento_origem
+                        or 'infra'
+                    ),
+                    evento_peticao=(
+                        evento_peticao
+                        or evento_impugnacao
+                        or (
+                            evento_origem
+                            if tipo_prazo in (
+                                'inominado', 'contrarrazoes_inominado')
+                            else ''
+                        )
                     ),
                     evento_origem=evento_origem or '',
                     evento_intimacao=evento_intimacao_final,
@@ -485,7 +497,8 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
 
     def _gerar_observacao(
             self, request, *, processo, processo_url, tipo_prazo, evento,
-            evento_intimacao, data_intimacao_txt, data_protocolo_txt, parte,
+            evento_peticao, evento_intimacao, data_intimacao_txt,
+            data_protocolo_txt, parte,
             modo_saida, observacao_tempestiva, observacao_intempestiva,
             prazo_dias, rag_id):
         """Cria a prévia da observação/intimação, sem executar no Projudi.
@@ -558,6 +571,8 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
             'parte': parte or '',
             'prazo_dias': dias or '',
             'evento_despacho': evento or '',
+            'evento_peticao': evento_peticao or '',
+            'peticao': evento_peticao or '',
             'evento_intimacao': evento_intimacao_final or '',
             'data_intimacao': (
                 data_intimacao.strftime('%d/%m/%Y')

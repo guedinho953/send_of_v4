@@ -215,6 +215,11 @@ class Command(BaseCommand):
             '--recorrente',
             help='Nome do recorrente (usado na linha RECORRENTE)')
         parser.add_argument(
+            '--evento-peticao', default='',
+            help=(
+                'Evento da petição/recurso usado no texto da certidão '
+                '(placeholder {{ peticao }}).'))
+        parser.add_argument(
             '--origem', choices=['peticao', 'movimentacao'],
             help=(
                 'Origem da certidão. Default: petição para recurso/'
@@ -649,6 +654,11 @@ class Command(BaseCommand):
             'servidor_cargo': (
                 options.get('servidor_cargo') or 'Servidor Secretaria 2'),
             'evento_despacho': options.get('evento_origem') or '',
+            'evento_peticao': options.get('evento_peticao') or '',
+            'peticao': (
+                options.get('evento_peticao')
+                if str(options.get('evento_peticao') or '').isdigit()
+                else ''),
             'evento_intimacao': options.get('evento_intimacao') or '',
             'data_intimacao': _fmt_curta(res.data_disponibilizacao),
             'data_publicacao': _fmt_curta(res.data_publicacao),

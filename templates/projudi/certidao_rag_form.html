@@ -229,6 +229,7 @@
         <div class="ajuda" style="margin-bottom:14px;">
             Usadas quando a saída for “Apenas observação” ou “Intimação da observação”.
             Placeholders: <code>&#123;&#123; prazo_dias &#125;&#125;</code>,
+            <code>&#123;&#123; peticao &#125;&#125;</code>,
             <code>&#123;&#123; evento_intimacao &#125;&#125;</code>,
             <code>&#123;&#123; data_intimacao &#125;&#125;</code>,
             <code>&#123;&#123; ultimo_dia &#125;&#125;</code>,
@@ -253,7 +254,16 @@
                 <code>{% templatetag openvariable %} data {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} servidor {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} servidor_cargo {% templatetag closevariable %}</code>,
-                <code>{% templatetag openvariable %} observacao_prazo {% templatetag closevariable %}</code>.
+                <code>{% templatetag openvariable %} observacao_prazo {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} peticao {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} evento_intimacao {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} data_intimacao {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} ultimo_dia {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} data_decurso {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} prazo_dias {% templatetag closevariable %}</code>.
+                <br>
+                Para incluir a petição apenas quando ela for informada:
+                <code>{% templatetag openblock %} if peticao {% templatetag closeblock %}... evento nº {% templatetag openvariable %} peticao {% templatetag closevariable %} ...{% templatetag openblock %} endif {% templatetag closeblock %}</code>.
             </div>
         </div>
 

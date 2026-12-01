@@ -146,8 +146,38 @@ class PeticaoFilaViewsTest(TestCase):
         self.assertEqual(kwargs['disponibilizacao'], '05/12/2026')
         self.assertEqual(kwargs['evento_intimacao'], '56')
         self.assertEqual(kwargs['evento_recurso'], '55')
+        self.assertEqual(kwargs['evento_peticao'], '55')
         self.assertEqual(kwargs['servidor_cargo'], 'Secretário em Substituição')
         localizar.assert_called_once()
+
+    @patch('projudi.peticoes_views.localizar_intimacao_do_processo')
+    @patch('projudi.peticoes_views.call_command')
+    def test_contrarrazoes_prioriza_evento_da_peticao(
+            self, comando, localizar):
+        localizar.return_value = {
+            'evento': '56',
+            'data': date(2026, 12, 5),
+            'meio': 'eletronico',
+        }
+        resposta = self.client.post(
+            reverse('projudi:certidao_peticoes_fila_gerar'),
+            {
+                'processo': '0000001-11.2026.8.05.0191',
+                'processo_url': 'https://projudi/processo',
+                'data_envio': '10/12/2026',
+                'tipo_prazo': 'contrarrazoes_inominado',
+                'evento_origem': '55',
+                'evento_peticao': '77',
+                'parte': 'FULANO DE TAL',
+                'assinante': 'ivan',
+                'acao': 'gerar',
+            },
+        )
+        self.assertEqual(resposta.status_code, 302)
+        comando.assert_called_once()
+        _args, kwargs = comando.call_args
+        self.assertEqual(kwargs['evento_recurso'], '77')
+        self.assertEqual(kwargs['evento_peticao'], '77')
 
     @patch('projudi.peticoes_views.call_command')
     def test_impugnacao_embargos_passa_seguranca_e_evento(self, comando):
@@ -185,6 +215,7 @@ class PeticaoFilaViewsTest(TestCase):
         self.assertEqual(kwargs['disponibilizacao'], '05/12/2026')
         self.assertEqual(kwargs['protocolo'], '10/12/2026')
         self.assertEqual(kwargs['evento_recurso'], '88')
+        self.assertEqual(kwargs['evento_peticao'], '88')
         self.assertEqual(kwargs['seguranca_juizo'], 'parcial')
 
     @patch('projudi.peticoes_views.call_command')
