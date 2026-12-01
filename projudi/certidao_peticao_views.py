@@ -94,12 +94,13 @@ def _texto_impugnacao_embargos(
             else resultado.data_inicio
         )
     )
+    meio_txt = f' {meio_label}' if meio_label else ''
     texto = (
         'Certifico, para os devidos fins, a '
         f'{conclusao} da Impugnação/Embargos à Execução apresentada'
         f'{_evento(evento_impugnacao)} (prazo de 15 (quinze) dias), '
-        f'referente ao processo nº {processo or "não informado"} e à '
-        f'intimação {meio_label}{_evento(evento_intimacao)}. '
+        f'referente ao processo nº {processo or "não informado"}. '
+        f'Intimação{meio_txt}{_evento(evento_intimacao)}. '
         f'Publicação em {publicacao.strftime("%d/%m/%Y")}; '
         f'início do prazo em {inicio.strftime("%d/%m/%Y")}; '
         f'termo final em {resultado.ultimo_dia.strftime("%d/%m/%Y")}.'
