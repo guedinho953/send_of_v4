@@ -865,6 +865,17 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
                     data_protocolo_txt = data_protocolo.strftime('%d/%m/%Y')
                     dados['data_protocolo'] = data_protocolo_txt
 
+        if (tipo_certidao == 'impugnacao_embargos_execucao'
+                and not data_protocolo
+                and not evento_impugnacao
+                and not evento_peticao):
+            messages.error(
+                request,
+                'Informe o evento da impugnação/embargos. A data do '
+                'protocolo é opcional e será buscada pelo evento.'
+            )
+            return self._render(request, **dados)
+
         if acao == 'calcular':
             if tipo_certidao not in (
                     'impugnacao_embargos_execucao',

@@ -270,7 +270,7 @@
                     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px; width:100%;">
                         <label style="font-size:12px; color:#374151;">Evento da impugnação/embargos:</label>
                         <input type="text" name="evento_impugnacao" value="{{ item.evento_impugnacao }}" placeholder="ex.: 35" style="width:90px; padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
-                        <label style="font-size:12px; color:#374151;">Data do protocolo:</label>
+                        <label style="font-size:12px; color:#374151;">Data do protocolo (opcional):</label>
                         <input type="text" name="data_protocolo" value="{{ item.data_protocolo }}" placeholder="dd/mm/aaaa" style="width:105px; padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
                         <label style="font-size:12px; color:#374151;">Segurança do juízo:</label>
                         <select name="seguranca_juizo" style="padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
@@ -340,6 +340,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const dataInput = card.querySelector('[name="data_inicio"]');
         const recurso = card.querySelector('.recurso-campos');
         const embargos = card.querySelector('.embargos-campos');
+        const eventoImpugnacao = card.querySelector('[name="evento_impugnacao"]');
         const aviso = card.querySelector('.aviso-decurso');
 
         function atualizarTipo() {
@@ -366,6 +367,9 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             if (embargos) {
                 embargos.style.display = ehEmbargos ? 'block' : 'none';
+            }
+            if (eventoImpugnacao) {
+                eventoImpugnacao.required = ehEmbargos;
             }
             if (aviso) {
                 aviso.style.display = ehDecurso ? 'block' : 'none';

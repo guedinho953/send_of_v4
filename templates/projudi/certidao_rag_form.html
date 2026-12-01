@@ -129,17 +129,20 @@
                 </div>
             </div>
             <div class="campo campo-protocolo">
-                <label for="data_protocolo">Data do protocolo</label>
+                <label for="data_protocolo">Data do protocolo (opcional)</label>
                 <input id="data_protocolo" name="data_protocolo"
                        value="{{ data_protocolo }}" placeholder="DD/MM/AAAA">
+                <div class="ajuda">
+                    Pode deixar em branco e informar apenas o evento ao lado.
+                </div>
             </div>
             <div class="campo campo-protocolo campo-evento-impugnacao">
                 <label for="evento_impugnacao">Evento da impugnação/embargos</label>
                 <input id="evento_impugnacao" name="evento_impugnacao"
                        value="{{ evento_impugnacao }}" placeholder="ex.: 35">
                 <div class="ajuda">
-                    É mais fácil informar o evento: a data do protocolo será
-                    buscada automaticamente no processo.
+                    Informe o evento; a data do protocolo será buscada
+                    automaticamente no processo.
                 </div>
             </div>
             <div class="campo campo-seguranca">
@@ -398,6 +401,11 @@
             'decurso_cumprimento_liminar',
             'decurso_contrarrazoes'
         ].includes(tipo.value);
+
+        const eventoImpugnacao = document.getElementById('evento_impugnacao');
+        if (eventoImpugnacao) {
+            eventoImpugnacao.required = embargos;
+        }
 
         const ajuda = document.getElementById('secaoAjuda');
         if (ajuda) {
