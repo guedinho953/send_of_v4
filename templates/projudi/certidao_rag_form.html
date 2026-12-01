@@ -134,6 +134,15 @@
                 <input id="data_protocolo" name="data_protocolo"
                        value="{{ data_protocolo }}" placeholder="DD/MM/AAAA">
             </div>
+            <div class="campo campo-protocolo campo-evento-impugnacao">
+                <label for="evento_impugnacao">Evento da impugnação/embargos</label>
+                <input id="evento_impugnacao" name="evento_impugnacao"
+                       value="{{ evento_impugnacao }}" placeholder="ex.: 35">
+                <div class="ajuda">
+                    É mais fácil informar o evento: a data do protocolo será
+                    buscada automaticamente no processo.
+                </div>
+            </div>
             <div class="campo campo-seguranca">
                 <label for="seguranca_juizo">Segurança do juízo</label>
                 <select id="seguranca_juizo" name="seguranca_juizo">
@@ -379,6 +388,10 @@
         document.querySelectorAll('.campo-protocolo')
             .forEach(function (campo) {
                 campo.style.display = (embargos || decurso) ? 'block' : 'none';
+            });
+        document.querySelectorAll('.campo-evento-impugnacao')
+            .forEach(function (campo) {
+                campo.style.display = embargos ? 'block' : 'none';
             });
         document.querySelectorAll('.campo-seguranca')
             .forEach(function (campo) {

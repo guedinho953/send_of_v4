@@ -552,6 +552,7 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             'processo_url': '',
             'evento_despacho': '',
             'evento_peticao': '',
+            'evento_impugnacao': '',
             'evento_intimacao': '',
             'intimacoes_texto': '',
             'data_protocolo': '',
@@ -637,6 +638,10 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
                         if base_rag.process else dados['processo_url']),
                     'evento_despacho': base_rag.evento_despacho,
                     'evento_peticao': base_rag.evento_peticao,
+                    'evento_impugnacao': (
+                        base_rag.evento_peticao
+                        if base_rag.tipo_certidao ==
+                        'impugnacao_embargos_execucao' else ''),
                     'evento_intimacao': base_rag.evento_intimacao,
                     'intimacoes_texto': '\n'.join(
                         f"{item.get('evento', '')}; "
@@ -688,6 +693,8 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
             request.POST.get('evento_despacho') or '').strip()
         evento_peticao = (
             request.POST.get('evento_peticao') or '').strip()
+        evento_impugnacao = (
+            request.POST.get('evento_impugnacao') or '').strip()
         evento_intimacao = (
             request.POST.get('evento_intimacao') or '').strip()
         intimacoes_texto = (
@@ -743,11 +750,15 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
         ]
 
         tipos = {t['valor']: t for t in TIPOS_CERTIDAO}
+        if (tipo_certidao == 'impugnacao_embargos_execucao'
+                and not evento_peticao):
+            evento_peticao = evento_impugnacao
         dados = {
             'processo': processo,
             'processo_url': processo_url,
             'evento_despacho': evento_despacho,
             'evento_peticao': evento_peticao,
+            'evento_impugnacao': evento_impugnacao,
             'evento_intimacao': evento_intimacao,
             'intimacoes_texto': intimacoes_texto,
             'data_protocolo': data_protocolo_txt,
