@@ -98,9 +98,8 @@ def _texto_impugnacao_embargos(
     texto = (
         'Certifico, para os devidos fins, a '
         f'{conclusao} da Impugnação/Embargos à Execução'
-        f'{_evento(evento_impugnacao)}, Processo: '
-        f'{processo or "não informado"} (prazo de 15 (quinze) dias), '
-        f'referente à intimação{meio_txt}{_evento(evento_intimacao)}. '
+        f'{_evento(evento_impugnacao)}, referente à '
+        f'intimação{meio_txt}{_evento(evento_intimacao)}. '
         f'Início do prazo em {inicio.strftime("%d/%m/%Y")}.'
     )
     if not tempestivo:
