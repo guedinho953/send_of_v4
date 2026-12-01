@@ -101,9 +101,7 @@ def _texto_impugnacao_embargos(
         f'{_evento(evento_impugnacao)}, Processo: '
         f'{processo or "não informado"} (prazo de 15 (quinze) dias), '
         f'referente à intimação{meio_txt}{_evento(evento_intimacao)}. '
-        f'Publicação em {publicacao.strftime("%d/%m/%Y")}; '
-        f'início do prazo em {inicio.strftime("%d/%m/%Y")}; '
-        f'termo final em {resultado.ultimo_dia.strftime("%d/%m/%Y")}.'
+        f'Início do prazo em {inicio.strftime("%d/%m/%Y")}.'
     )
     if not tempestivo:
         return texto
