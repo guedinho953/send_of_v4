@@ -166,6 +166,7 @@ class CertidaoContrarrazoesTest(TestCase):
                     'processo': self.numero,
                     'processo_url': self.processo.projudi_url,
                     'evento_intimacao': '42',
+                    'documento_texto': 'Mero expediente',
                 },
             )
 
@@ -177,6 +178,7 @@ class CertidaoContrarrazoesTest(TestCase):
             'Aguarde-se o prazo para as contrarrazões',
             record.observacao,
         )
+        self.assertNotIn('Mero expediente', record.observacao)
         self.assertIn('(10 dias) do BANCO BRADESCO S A', record.observacao)
         self.assertIn(
             'tendo como recorrente BRAZA BANK S A BANCO DE CAMBIO',

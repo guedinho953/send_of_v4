@@ -713,8 +713,6 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                     f'DECURSO DO PRAZO em '
                     f'{resultado.data_decurso.strftime("%d/%m/%Y")}.'
                 )
-                if documento:
-                    observacao += f' Documento: {documento}.'
                 url_mov = processo_url
                 if not url_mov:
                     try:
