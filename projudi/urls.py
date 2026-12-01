@@ -5,6 +5,7 @@ from . import mandado_views
 from . import cumprimento_views
 from . import movimentacao_views
 from . import certidao_views
+from . import certidao_credito_views
 from . import certidao_peticao_views
 from . import certidao_modelo_views
 from . import calendario_views
@@ -85,6 +86,7 @@ urlpatterns = [
     path('calendario/', calendario_views.CalendarioForenseView.as_view(), name='calendario_forense'),
     path('certidoes/', certidao_views.CertidaoHubView.as_view(), name='certidao_hub'),
     path('certidoes/dashboard/', certidao_views.CertidaoDashboardView.as_view(), name='certidao_dashboard'),
+    path('certidoes/credito/nova/', certidao_credito_views.CertidaoCreditoView.as_view(), name='certidao_credito_nova'),
     path('certidoes/rags/', certidao_views.RagCertidaoListView.as_view(), name='rag_certidoes'),
     path('certidoes/rags/nova/', rag_certidao_views.RagCertidaoCreateView.as_view(), name='rag_certidao_nova'),
     path('certidoes/tabela/', certidao_views.CertidaoTabelaView.as_view(), name='certidao_tabela'),

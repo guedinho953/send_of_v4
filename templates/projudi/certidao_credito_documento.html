@@ -1,0 +1,109 @@
+<div style="font-family:'Times New Roman',serif; font-size:12pt; max-width:780px; margin:0 auto;">
+  <div style="text-align:center; margin-bottom:6px;">
+    <img src="https://projudi.tjba.jus.br/projudi/imagens/brasaoPetroBranco.jpg" style="width:80px; margin-bottom:4px;">
+    <div style="font-size:11pt; font-weight:bold; text-transform:uppercase;">Poder Judiciário do Estado da Bahia</div>
+    <div style="font-size:11pt; font-weight:bold;">Tribunal de Justiça do Estado da Bahia</div>
+    <div style="font-size:10pt; font-weight:bold;">{{ vara_nome }}</div>
+    <div style="font-size:10pt; font-weight:bold;">{{ comarca }} - {{ uf }}</div>
+  </div>
+  <hr style="border:0.5px solid #000; margin:4px 0;">
+  <div style="font-size:9pt; text-align:center; margin:2px 0; line-height:1.2;">
+    Rua das Caraibeiras, 420, Quadra 04 - 1º Andar, General Dutra - PAULO AFONSO<br>
+    <strong>pafonso-2vsj@tjba.jus.br</strong> | Funcionamento: 13:00 às 19:00 | Tel.: (75)3281-8372
+  </div>
+  <hr style="border:0.5px solid #000; margin:4px 0;">
+
+  <h2 style="font-size:12pt; font-weight:bold; text-align:center; margin:24px 0 26px;">CERTIDÃO DE CRÉDITO</h2>
+
+  <p style="font-size:11pt; text-align:justify; text-indent:80px; line-height:1.5; margin:0 0 20px;">
+    Certifico e dou fé que os autos da execução abaixo identificada foram arquivados,
+    expedida a presente certidão para garantia do direito do credor, nos termos do
+    Provimento nº CGJ-04/2013, disponibilizado no DJE de 11/12/2013.
+  </p>
+
+  {% if incluir_transito %}
+  <p style="font-size:11pt; text-align:justify; text-indent:80px; line-height:1.5; margin:0 0 18px;">
+    Certifico ainda o trânsito em julgado da sentença, evento {{ evento_transito }}.
+  </p>
+  {% endif %}
+
+  <table style="width:100%; border-collapse:collapse; font-size:10pt; line-height:1.45; margin:0 0 18px;">
+    <tr>
+      <td style="width:180px; vertical-align:top;"><strong>Nº do Processo</strong></td>
+      <td style="vertical-align:top;">{{ processo }}</td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>Tipo de execução</strong></td>
+      <td style="vertical-align:top;">
+        ({% if tipo_execucao_extrajudicial %}X{% else %} {% endif %}) execução extrajudicial
+        &nbsp;&nbsp;
+        ({% if tipo_execucao_cumprimento_sentenca %}X{% else %} {% endif %}) cumprimento de sentença
+      </td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>Exequente</strong></td>
+      <td style="vertical-align:top;">{{ exequente_nome|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>Executado(a)</strong></td>
+      <td style="vertical-align:top;">{{ executado_nome|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>CPF/CNPJ — exequente</strong></td>
+      <td style="vertical-align:top;">{{ exequente_cpf_cnpj|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>CPF/CNPJ — executado(a)</strong></td>
+      <td style="vertical-align:top;">{{ executado_cpf_cnpj|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>Endereço — exequente</strong></td>
+      <td style="vertical-align:top;">{{ exequente_endereco|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>Endereço — executado(a)</strong></td>
+      <td style="vertical-align:top;">{{ executado_endereco|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>Advogado(a) — exequente</strong></td>
+      <td style="vertical-align:top;">{{ exequente_advogado|default:"—" }} &nbsp; OAB/{{ uf }}: {{ exequente_oab|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>Advogado(a) — executado(a)</strong></td>
+      <td style="vertical-align:top;">{{ executado_advogado|default:"—" }} &nbsp; OAB/{{ uf }}: {{ executado_oab|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>Data da distribuição</strong></td>
+      <td style="vertical-align:top;">{{ data_distribuicao|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>Valor total da execução</strong></td>
+      <td style="vertical-align:top;">{{ valor_total|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>Principal</strong></td>
+      <td style="vertical-align:top;">{{ valor_principal|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td style="vertical-align:top;"><strong>Honorários advocatícios</strong></td>
+      <td style="vertical-align:top;">{{ honorarios|default:"—" }}</td>
+    </tr>
+  </table>
+
+  {% if observacao_valor %}
+  <p style="font-size:10pt; text-align:justify; margin:0 0 18px;">
+    <strong>{{ observacao_valor }}</strong>
+  </p>
+  {% endif %}
+
+  <p style="font-size:10pt; text-align:justify; line-height:1.5; margin:0 0 18px;">
+    Secretaria da {{ vara_nome }} da Comarca de {{ comarca }}/{{ uf }}, em {{ data }}.
+  </p>
+  <p style="font-size:10pt; margin:0 0 30px;"><strong>Certidão isenta de custas.</strong></p>
+
+  <div style="font-size:10pt; text-align:center; margin-top:50px;">
+    <div style="margin-bottom:6px;">_________________________________________</div>
+    <div><strong>{{ servidor }}</strong></div>
+    <div>{{ servidor_cargo }}</div>
+  </div>
+</div>
