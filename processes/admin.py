@@ -313,10 +313,18 @@ class RAGExampleAdmin(admin.ModelAdmin):
 
     def resumo_sequencia(self, obj):
         seq = obj.sequencia_cumprimento or []
+        if isinstance(seq, str):
+            try:
+                seq = json.loads(seq or '[]')
+            except (TypeError, ValueError):
+                seq = []
+        if not isinstance(seq, list):
+            seq = []
+        seq = [s for s in seq if isinstance(s, dict)]
         if not seq:
             return '—'
         total = len(seq)
-        tipos = ', '.join(s.get('tipo', '?') for s in seq[:5])
+        tipos = ', '.join(str(s.get('tipo', '?')) for s in seq[:5])
         if total > 5:
             tipos += f' … +{total-5}'
         return f'{total} passo(s): {tipos}'

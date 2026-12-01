@@ -638,6 +638,18 @@ class RAGExample(TimeStampedModel):
             self.documentos = []
         if self.sequencia_cumprimento is None:
             self.sequencia_cumprimento = []
+        if isinstance(self.sequencia_cumprimento, str):
+            import json
+
+            try:
+                seq = json.loads(self.sequencia_cumprimento or '[]')
+            except (TypeError, ValueError):
+                seq = []
+            self.sequencia_cumprimento = seq if isinstance(seq, list) else []
+        if self.intimacoes is None:
+            self.intimacoes = []
+        if self.acoes_fluxo is None:
+            self.acoes_fluxo = []
         if self.frases_bloqueio is None:
             self.frases_bloqueio = []
         super().save(*args, **kwargs)
