@@ -187,6 +187,39 @@ class CertidaoContrarrazoesTest(TestCase):
         self.assertIn('04/12/2026', record.observacao)
         self.assertEqual(GeneratedDocument.objects.count(), 0)
 
+    def test_decurso_usa_parte_do_evento_de_intimacao(self):
+        intimacao = {
+            'evento': '46',
+            'data': date(2026, 11, 18),
+            'meio': 'intimacao',
+            'texto': 'Juntada de Outros Tipos de Documentos Para WAGNER.',
+            'parte': 'WAGNER WANTUY DE BARROS ALVES',
+            'recorrente': 'BRAZA BANK S A BANCO DE CAMBIO',
+            'recorrido': 'BANCO BRADESCO S A',
+        }
+        with patch(
+            'projudi.evento_processo_service.'
+            'localizar_intimacao_do_processo',
+            return_value=intimacao,
+        ):
+            response = self.client.post(
+                reverse('projudi:certidao_peticao_gerar'),
+                {
+                    'tipo': 'decurso_contrarrazoes',
+                    'processo': self.numero,
+                    'processo_url': self.processo.projudi_url,
+                    'evento_intimacao': '46',
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        record = MovimentacaoRecord.objects.order_by('-id').first()
+        self.assertIn(
+            'do WAGNER WANTUY DE BARROS ALVES',
+            record.observacao,
+        )
+        self.assertNotIn('BANCO BRADESCO S A', record.observacao)
+
     def test_decurso_decorrido_cria_certidao(self):
         intimacao = {
             'evento': '42',

@@ -1057,7 +1057,7 @@ class GerarObservacaoRagView(LoginRequiredMixin, View):
         evento_busca = evento_intimacao or evento_despacho
         recorrido = parte
         recorrente = ''
-        if not data_intimacao and evento_busca and processo_url:
+        if evento_busca and processo_url:
             try:
                 intima = localizar_intimacao_do_processo(
                     request.user, processo_url, evento_busca, parte=parte)
@@ -1066,8 +1066,8 @@ class GerarObservacaoRagView(LoginRequiredMixin, View):
                     evento_intimacao = (
                         evento_intimacao or intima.get('evento') or '')
                     recorrido = (
-                        intima.get('recorrido')
-                        or intima.get('parte')
+                        intima.get('parte')
+                        or intima.get('recorrido')
                         or recorrido
                     )
                     recorrente = intima.get('recorrente') or ''

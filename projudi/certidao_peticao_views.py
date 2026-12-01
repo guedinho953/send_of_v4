@@ -349,6 +349,11 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
         )
         precisa_consultar = (
             (not data_inicio and bool(evento_busca))
+            or (tipo in (
+                'contrarrazoes',
+                'tempestividade_contrarrazoes',
+                'decurso_contrarrazoes',
+            ) and bool(evento_busca))
             or (tipo == 'impugnacao_embargos_execucao'
                 and not data_protocolo and bool(evento_impugnacao))
         )
@@ -393,7 +398,12 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 return HttpResponseRedirect(reverse(self.url_voltar))
             data_envio = data_protocolo
 
-        if not data_inicio and evento_busca and processo_url:
+        if (evento_busca and processo_url
+                and (not data_inicio or tipo in (
+                    'contrarrazoes',
+                    'tempestividade_contrarrazoes',
+                    'decurso_contrarrazoes',
+                ))):
             from .evento_processo_service import (
                 localizar_intimacao_do_processo,
             )
@@ -442,9 +452,9 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
         recorrente = (request.POST.get('recorrente') or '').strip()
         recorrente = recorrente or recorrente_evento
         recorrido = (
-            parte
+            parte_intimada
             or (intimacao_evento or {}).get('recorrido')
-            or parte_intimada
+            or parte
             or ''
         )
         eh_contrarrazoes = tipo in (
@@ -739,7 +749,9 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
 
             situacao_label = 'Contrarrazões — prazo decorrido'
             evento_intimacao_doc = (
-                request.POST.get('evento_intimacao') or ''
+                request.POST.get('evento_intimacao')
+                or (intimacao_evento or {}).get('evento')
+                or ''
             ).strip()
             evento_recurso_doc = (
                 request.POST.get('evento_recurso') or evento_origem or ''
