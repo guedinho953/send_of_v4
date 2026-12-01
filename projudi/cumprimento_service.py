@@ -1115,6 +1115,24 @@ class CumprimentoService:
         # ── Fonte 2: atos do despacho / RAG (prazo em dias + modo) ──
         texto_despacho = self._texto_despacho_record(record)
         extr = self.extrair_prazo_do_despacho(texto_despacho)
+        rag = getattr(record, 'rag_example', None)
+
+        # Evento de intimação informado na RAG: é a fonte preferencial
+        # quando o usuário já disse qual evento deve ser usado.
+        data_evento_rag = None
+        if (rag and getattr(rag, 'evento_intimacao', '')
+                and getattr(record, 'url_processo', '')):
+            try:
+                from .evento_processo_service import (
+                    localizar_intimacao_do_processo,
+                )
+                intima = localizar_intimacao_do_processo(
+                    self.user, record.url_processo, rag.evento_intimacao,
+                )
+                if intima:
+                    data_evento_rag = intima.get('data')
+            except Exception:
+                pass
 
         # Config do RAG (flags de obs/certidão/polo/penhora/decurso) — lida cedo
         # para a trava da penhora valer ANTES de qualquer erro de data/prazo.
@@ -1137,8 +1155,17 @@ class CumprimentoService:
             return {'status': 'erro', 'skip_penhora': True,
                     'mensagem': 'Sem intimação da penhora nos atos — cumprimento pulado.'}
 
-        data_inicio = data_inicio or data_tracker or extr['data_inicio']
-        prazo_dias = prazo_dias or extr['prazo_dias']
+        data_inicio = (
+            data_inicio
+            or data_evento_rag
+            or data_tracker
+            or extr['data_inicio']
+        )
+        prazo_dias = (
+            prazo_dias
+            or getattr(rag, 'prazo_dias', None)
+            or extr['prazo_dias']
+        )
         modo = modo or extr['modo'] or 'uteis'
 
         if not data_inicio or not prazo_dias:
