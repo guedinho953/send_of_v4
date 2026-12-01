@@ -66,6 +66,10 @@ class CertidaoCreditoView(LoginRequiredMixin, View):
     def get(self, request):
         return render(request, self.template_name, self._contexto(
             processo=(request.GET.get('processo') or '').strip(),
+            incluir_transito=(
+                request.GET.get('incluir_transito') == '1'),
+            evento_transito=(
+                request.GET.get('evento_transito') or '848').strip(),
         ))
 
     def post(self, request):

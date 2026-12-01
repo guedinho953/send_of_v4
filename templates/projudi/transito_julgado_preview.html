@@ -219,6 +219,12 @@
             <input type="checkbox" name="incluir_certidao_credito">
             Incluir Certidão de Crédito no ato contínuo
         </label>
+        <a href="{% url 'projudi:certidao_credito_nova' %}?processo={{ resultado.processo }}&incluir_transito=1"
+           class="btn btn-outline"
+           style="display:inline-block; margin-bottom:6px; font-size:11px;"
+           title="Gera apenas a Certidão de Crédito; não cria a Mov848.">
+            📄 Só Certidão de Crédito (sem Mov848)
+        </a>
         <button type="submit" class="btn" style="background:#059669; color:white;"
                 {% if not pode_todos %}disabled{% endif %}
                 onclick="return confirm('Criar Mov848 — Transitado em Julgado para todas as partes?');">
