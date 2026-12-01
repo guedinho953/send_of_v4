@@ -695,6 +695,7 @@ class RAGExample(TimeStampedModel):
             ],
             'cumprimentos': cumprimentos,
             'peticao': self.evento_peticao,
+            'recurso': self.evento_peticao,
             'evento_peticao': self.evento_peticao,
             'evento_intimacao': self.evento_intimacao,
             'prazo_dias': self.prazo_dias or '',

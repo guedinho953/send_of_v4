@@ -1005,6 +1005,8 @@ class GerarObservacaoRagView(LoginRequiredMixin, View):
         processo_url = (request.POST.get('processo_url') or '').strip()
         evento_despacho = (
             request.POST.get('evento_despacho') or '').strip()
+        evento_peticao = (
+            request.POST.get('evento_peticao') or '').strip()
         evento_intimacao = (
             request.POST.get('evento_intimacao') or '').strip()
         parte = (request.POST.get('parte') or '').strip()
@@ -1105,6 +1107,8 @@ class GerarObservacaoRagView(LoginRequiredMixin, View):
             'parte': parte,
             'recorrido': recorrido,
             'recorrente': recorrente,
+            'recurso': evento_peticao or rag.evento_peticao or '',
+            'peticao': evento_peticao or rag.evento_peticao or '',
             'prazo_dias': dias,
             'evento_despacho': evento_despacho,
             'evento_intimacao': evento_intimacao,

@@ -516,6 +516,9 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
             or evento_origem
             or ''
         ).strip() or 'não informado'
+        recurso_doc = (
+            request.POST.get('evento_recurso') or evento_origem or ''
+        ).strip()
 
         if eh_recurso:
             cabecalho = (
@@ -650,6 +653,8 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                     'CERTIDÃO DE TEMPESTIVIDADE DAS CONTRARRAZÕES'
                 ),
                 'ocultar_promovido': True,
+                'recurso': recurso_doc,
+                'peticao': recurso_doc,
             }
         elif tipo == 'decurso_contrarrazoes':
             partes_txt = (
@@ -753,6 +758,7 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 'ultimo_dia': resultado.ultimo_dia.strftime('%d/%m/%Y'),
                 'data_decurso': resultado.data_decurso.strftime('%d/%m/%Y'),
                 'peticao': evento_recurso_doc,
+                'recurso': evento_recurso_doc,
             }
         else:
             situacao_label = ''
