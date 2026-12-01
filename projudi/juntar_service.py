@@ -24,6 +24,8 @@ def _template_nome(registro) -> str:
         return 'Certidão de Recurso Inominado (COJE)'
     if registro.tipo_prazo == 'decurso_pagamento':
         return 'Certidão de Decurso de Prazo para Pagamento Voluntário'
+    if registro.tipo_prazo == 'certidao_credito':
+        return 'Certidão de Crédito — Execução Arquivada'
     return 'Certidão de Prazo — Modelo Base'
 
 
@@ -209,6 +211,9 @@ def _polo_intimacao(
         registro, situacao, polo_informado='', user=None) -> str:
     if polo_informado in ('autores', 'res'):
         return polo_informado
+    if registro.tipo_prazo == 'certidao_credito':
+        # A certidão de crédito é para ciência do exequente/promovente.
+        return 'autores'
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':
         # O embargado é o exequente/credor (polo ativo).
         return 'autores'
@@ -226,6 +231,8 @@ def _polo_intimacao(
 def _prazo_intimacao(registro, situacao, prazo_informado='') -> str:
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':
         return '15'
+    if registro.tipo_prazo == 'certidao_credito':
+        return '5'
     if prazo_informado in ('5', '10', '15'):
         return prazo_informado
     return '5' if situacao == 'intempestivo' else '10'
@@ -383,6 +390,8 @@ def _observacao_juntada(registro, template_nome) -> str:
         else:
             texto = corpo or f'Juntada da {template_nome}.'
         return _latin1(texto)[:500]
+    if registro.tipo_prazo == 'certidao_credito':
+        return 'Juntada da Certidão de Crédito — Execução Arquivada.'
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':
         conclusao = (
             'TEMPESTIVIDADE' if registro.tempestivo
@@ -407,6 +416,11 @@ def _observacao_juntada(registro, template_nome) -> str:
 def _observacao_intimacao(registro, situacao) -> str:
     evento = str(registro.evento_recurso or '').strip()
     texto_evento = f' (evento {evento})' if evento.isdigit() else ''
+    if registro.tipo_prazo == 'certidao_credito':
+        return (
+            'Intime-se o(a) exequente/promovente para ciência da '
+            'Certidão de Crédito, conforme certidão em anexo.'
+        )
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':
         if situacao != 'embargos_tempestivos':
             return ''
@@ -471,6 +485,8 @@ def montar_plano(registro, user=None, processo_url='', polo='',
 
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':
         pode_intimar = situacao == 'embargos_tempestivos'
+    elif registro.tipo_prazo == 'certidao_credito':
+        pode_intimar = True
     else:
         pode_intimar = (
             registro.tipo_prazo == 'inominado'
@@ -484,7 +500,12 @@ def montar_plano(registro, user=None, processo_url='', polo='',
 
     parte_exibida = registro.parte
     parte_label = 'Parte/recorrente'
-    if registro.tipo_prazo == 'impugnacao_embargos_execucao':
+    if registro.tipo_prazo == 'certidao_credito':
+        parte_exibida = (
+            _nome_parte_por_polo(registro, 'autores')
+            or registro.parte)
+        parte_label = 'Exequente/Promovente'
+    elif registro.tipo_prazo == 'impugnacao_embargos_execucao':
         parte_exibida = _nome_parte_por_polo(registro, polo_final)
         parte_label = (
             'Embargado(a)' if polo_final == 'autores'

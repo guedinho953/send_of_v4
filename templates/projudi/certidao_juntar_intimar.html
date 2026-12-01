@@ -144,7 +144,7 @@
             </span>
         </div>
 
-        {% if registro.tipo_prazo == 'impugnacao_embargos_execucao' %}
+        {% if registro.tipo_prazo == 'impugnacao_embargos_execucao' or registro.tipo_prazo == 'certidao_credito' %}
         <div style="background:#eef2ff; border:1px solid #c7d2fe; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
             <div style="font-size:12px; font-weight:700; color:#3730a3; margin-bottom:4px;">
                 Depois do prazo da intimação realizada agora

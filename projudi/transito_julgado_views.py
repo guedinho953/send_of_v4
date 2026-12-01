@@ -607,4 +607,48 @@ class TransitoJulgadoCriarView(LoginRequiredMixin, View):
             f'✅ Mov848 criada na fila (#{record.id}) para {nomes}. '
             'Confira e execute na Fila de Movimentações.'
         )
+
+        if (request.POST.get('incluir_certidao_credito') == 'on'
+                and escopo == 'todos'):
+            try:
+                from base.utils import normalize_process_number
+                from processes.models import Process
+                from projudi.certidao_credito_service import (
+                    gerar_certidao_credito,
+                )
+
+                numero = normalize_process_number(resultado['processo'])
+                proc = Process.objects.filter(
+                    number_normalized=numero).first()
+                if proc is None:
+                    raise ValueError(
+                        'processo não encontrado no banco local')
+                credito, _ctx, _saida = gerar_certidao_credito(
+                    proc,
+                    user=request.user,
+                    servidor=(
+                        (request.user.get_full_name()
+                         if hasattr(request.user, 'get_full_name') else '')
+                        or request.user.email),
+                    servidor_cargo='Servidor',
+                    incluir_transito=True,
+                    evento_transito='848',
+                    proximo='juntar',
+                )
+                messages.success(
+                    request,
+                    f'📄 Certidão de Crédito gerada no ato contínuo '
+                    f'(#{credito.id}). Confira o exequente e confirme '
+                    'Juntar/Intimar.'
+                )
+                return redirect(
+                    'projudi:certidao_juntar_intimar', pk=credito.id)
+            except Exception as exc:
+                messages.warning(
+                    request,
+                    'A Mov848 foi criada, mas a Certidão de Crédito não '
+                    f'pôde ser gerada automaticamente: {exc}. '
+                    'Use “Nova Certidão de Crédito” para gerar manualmente.'
+                )
+
         return redirect('projudi:movimentacao_fila')

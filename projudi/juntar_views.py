@@ -49,6 +49,8 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
             if plano.get('situacao') == 'intempestivo':
                 return 'o recorrente (ciência da intempestividade)'
             return 'o recorrido (contrarrazões)'
+        if registro.tipo_prazo == 'certidao_credito':
+            return 'o(a) exequente/promovente (ciência da certidão de crédito)'
         return 'o(a) embargado(a)'
 
     def _contexto(self, registro, plano, **extra):
@@ -70,6 +72,7 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
         elif plano.get('pode_intimar') and plano.get('ja_juntada'):
             acoes.append(('intimar', 'Apenas intimar'))
         embargos = registro.tipo_prazo == 'impugnacao_embargos_execucao'
+        credito = registro.tipo_prazo == 'certidao_credito'
         fluxo = registro.acoes_fluxo or []
         if 'intimar' in fluxo and plano.get('pode_intimar'):
             acao_padrao = (
@@ -85,9 +88,12 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
             'acoes': acoes,
             'polos': [
                 ('autores', 'Embargado(a) / Exequente'
-                 if embargos else 'Autoras/Autores'),
+                 if embargos else (
+                     'Exequente/Promovente' if credito
+                     else 'Autoras/Autores')),
                 ('res', 'Embargante / Executado(a)'
-                 if embargos else 'Réus/Rés'),
+                 if embargos else (
+                     'Executado(a)' if credito else 'Réus/Rés')),
             ],
             'prazos': (
                 [('15', '15 dias úteis')]
@@ -142,7 +148,8 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
         )
         agendar_contadoria = (
             request.POST.get('agendar_contadoria') == 'on'
-            and registro.tipo_prazo == 'impugnacao_embargos_execucao'
+            and registro.tipo_prazo in (
+                'impugnacao_embargos_execucao', 'certidao_credito')
         )
         enviar_mp = request.POST.get('enviar_mp') == 'on'
         tipo_localizador = (

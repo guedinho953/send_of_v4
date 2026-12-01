@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}Certidão de Crédito — Send of v4{% endblock %}
+
+{% block extra_css %}
+<style>
+    .card { background:#fff; border-radius:10px; padding:18px 20px; box-shadow:0 1px 3px rgba(0,0,0,.08); margin-bottom:16px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+    label { display:block; font-size:12px; font-weight:600; color:#374151; margin-bottom:4px; }
+    input[type="text"], input[type="number"], input[type="date"], textarea {
+        width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; box-sizing:border-box;
+    }
+    .hint { font-size:11px; color:#6b7280; margin-top:3px; line-height:1.4; }
+    .valor { background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:12px; }
+    .evento { background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px; }
+    .btn-outline { background:transparent; border:1px solid #d1d5db; color:#374151; }
+    .btn-outline:hover { background:#f3f4f6; }
+    .btn-green { background:#059669; color:white; }
+    .btn-green:hover { background:#047857; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:16px;">
+    <div>
+        <h1 class="section-title" style="font-size:22px; margin:0;">📄 Certidão de Crédito</h1>
+        <p style="font-size:13px; color:#6b7280; margin:4px 0 0;">
+            Execução arquivada — garantia do direito do credor.
+        </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{% url 'projudi:certidao_dashboard' %}" class="btn btn-outline">← Certidões</a>
+        {% if modelo %}
+        <a href="{% url 'projudi:certidao_modelo_preview' modelo.pk %}" class="btn btn-outline">👁 Prévia do modelo</a>
+        {% endif %}
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<form method="post">
+    {% csrf_token %}
+
+    <div class="card">
+        <div class="grid">
+            <div>
+                <label for="processo">Processo (CNJ) *</label>
+                <input id="processo" name="processo" required value="{{ processo }}"
+                       placeholder="0000000-00.0000.8.05.0191">
+                <div class="hint">O processo precisa estar cadastrado no banco local.</div>
+            </div>
+            <div>
+                <label for="data">Data da certidão</label>
+                <input id="data" name="data" value="{{ data }}" placeholder="DD/MM/AAAA">
+            </div>
+        </div>
+    </div>
+
+    <div class="card evento">
+        <strong style="display:block; margin-bottom:6px; color:#1e40af;">Buscar valor no evento (opcional)</strong>
+        <div class="grid">
+            <div>
+                <label for="evento_valor">Evento do Projudi</label>
+                <input id="evento_valor" name="evento_valor" value="{{ evento_valor }}"
+                       placeholder="ex.: 148">
+                <div class="hint">Busca o texto/documento do evento e tenta extrair total, principal e honorários.</div>
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+                <button type="submit" name="acao" value="buscar_valor" class="btn btn-outline">
+                    🔎 Buscar valor do evento
+                </button>
+            </div>
+        </div>
+        {% if texto_evento %}
+        <details style="margin-top:12px;">
+            <summary style="cursor:pointer; font-size:12px; color:#1e40af;">Texto lido do evento</summary>
+            <textarea readonly rows="7" style="margin-top:8px;">{{ texto_evento }}</textarea>
+        </details>
+        {% endif %}
+        {% if valores_encontrados %}
+        <div class="hint" style="margin-top:8px;">
+            Valores encontrados: {{ valores_encontrados|join:", " }}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card valor">
+        <strong style="display:block; margin-bottom:10px; color:#166534;">Valores</strong>
+        <div class="grid">
+            <div>
+                <label for="valor_total">Valor total da execução</label>
+                <input id="valor_total" name="valor_total" value="{{ valor_total }}"
+                       placeholder="R$ 0,00">
+            </div>
+            <div>
+                <label for="valor_principal">Principal</label>
+                <input id="valor_principal" name="valor_principal" value="{{ valor_principal }}"
+                       placeholder="R$ 0,00">
+            </div>
+            <div>
+                <label for="honorarios">Honorários advocatícios</label>
+                <input id="honorarios" name="honorarios" value="{{ honorarios }}"
+                       placeholder="R$ 0,00">
+            </div>
+        </div>
+        <label style="display:flex; align-items:center; gap:6px; margin-top:12px; font-weight:500;">
+            <input type="checkbox" name="usar_contadoria"
+                   {% if usar_contadoria %}checked{% endif %}>
+            Cálculo do débito pela contadoria do juízo (opcional)
+        </label>
+        <div class="hint">Se marcar, a certidão registrará que o valor será apurado pela contadoria.</div>
+    </div>
+
+    <div class="card">
+        <strong style="display:block; margin-bottom:10px; color:#5b21b6;">Trânsito em julgado (opcional)</strong>
+        <label style="display:flex; align-items:center; gap:6px; font-weight:500;">
+            <input type="checkbox" name="incluir_transito"
+                   {% if incluir_transito %}checked{% endif %}>
+            Incluir certidão de trânsito em julgado (evento 848)
+        </label>
+        <div class="grid" style="margin-top:10px;">
+            <div>
+                <label for="evento_transito">Evento do trânsito</label>
+                <input id="evento_transito" name="evento_transito" value="{{ evento_transito }}">
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <strong style="display:block; margin-bottom:10px; color:#374151;">Assinatura</strong>
+        <div class="grid">
+            <div>
+                <label for="servidor">Nome</label>
+                <input id="servidor" name="servidor" value="{{ servidor }}">
+            </div>
+            <div>
+                <label for="servidor_cargo">Cargo</label>
+                <input id="servidor_cargo" name="servidor_cargo" value="{{ servidor_cargo }}">
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <label for="proximo">Depois de gerar</label>
+        <select name="proximo" id="proximo" style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+            <option value="detalhe" {% if proximo == 'detalhe' %}selected{% endif %}>Abrir detalhe da certidão</option>
+            <option value="juntar" {% if proximo == 'juntar' %}selected{% endif %}>Abrir Juntar/Intimar (exequente)</option>
+        </select>
+        <div class="hint">A juntada e a intimação só acontecem depois da confirmação na tela seguinte.</div>
+    </div>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="submit" name="acao" value="gerar" class="btn btn-green">
+            💾 Gerar Certidão de Crédito
+        </button>
+        <a href="{% url 'projudi:certidao_dashboard' %}" class="btn btn-outline">Cancelar</a>
+    </div>
+</form>
+{% endblock %}

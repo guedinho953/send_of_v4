@@ -215,6 +215,10 @@
         {% csrf_token %}
         <input type="hidden" name="processo" value="{{ resultado.processo }}">
         <input type="hidden" name="escopo" value="todos">
+        <label style="display:block; font-size:11px; color:#065f46; margin:4px 0 6px;">
+            <input type="checkbox" name="incluir_certidao_credito">
+            Incluir Certidão de Crédito no ato contínuo
+        </label>
         <button type="submit" class="btn" style="background:#059669; color:white;"
                 {% if not pode_todos %}disabled{% endif %}
                 onclick="return confirm('Criar Mov848 — Transitado em Julgado para todas as partes?');">

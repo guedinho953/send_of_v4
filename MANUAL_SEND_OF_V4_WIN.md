@@ -1144,6 +1144,46 @@ colar/selecionar).
 > `expedir_oficios_por_tipo.py`. Nesta versão o editor abre no Projudi e
 > o registro é concluído lá.
 
+## 7.11 Certidão de Crédito — execução arquivada
+
+Rota: `/projudi/certidoes/credito/nova/`
+
+Usa o modelo **“Certidão de Crédito — Execução Arquivada”** e puxa do
+processo/partes: número, vara/comarca, exequente, executado, CPF/CNPJ,
+endereço, advogado/OAB, data de distribuição e valor da causa. O texto
+não começa com “Diretor(a) de Secretaria”; usa “Certifico e dou fé”.
+
+Opções da tela:
+
+- **valor manual** — total, principal e honorários;
+- **buscar valor no evento (xx)** — lê o evento no Projudi e tenta
+  extrair total/principal/honorários do texto;
+- **contadoria do juízo** — opcional; registra que o valor será apurado
+  pela contadoria e já pré-seleciona a ação de contadoria;
+- **trânsito em julgado** — opcional; inclui o evento 848 (editável);
+- **depois de gerar** — abrir o detalhe ou direto o **Juntar/Intimar**.
+
+No fluxo **Juntar/Intimar** dessa certidão:
+
+- o polo sugerido é **Exequente/Promovente**;
+- a intimação é para ciência da Certidão de Crédito;
+- o prazo sugerido é **5 dias úteis**;
+- as ações padrão são **Juntar + intimar**.
+
+Na tela de **Trânsito em Julgado**, a criação da **Mov848 — todas as
+partes** tem a opção **“Incluir Certidão de Crédito no ato contínuo”**.
+Se marcada, a Mov848 é criada e a certidão de crédito é gerada na
+sequência, abrindo o Juntar/Intimar do exequente.
+
+Também é possível gerar apenas o HTML/localmente:
+
+```powershell
+python manage.py certidao_credito --processo 0002416-27.2026.8.05.0191
+```
+
+Nada é enviado ao Projudi por esse comando; ele apenas grava a prévia em
+`var/`.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual

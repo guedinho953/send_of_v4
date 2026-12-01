@@ -10,6 +10,7 @@ from . import impugnacao_embargos_views
 from . import juntar_views
 from . import peticoes_views
 from . import certidao_modelo_views
+from . import certidao_credito_views
 from . import transito_julgado_views
 
 app_name = 'projudi'
@@ -135,6 +136,11 @@ urlpatterns = [
         name='certidao_peticoes_fila_gerar',
     ),
     path('certidoes/movimentacoes/', certidao_views.CertidaoMovimentacaoView.as_view(), name='certidao_movimentacoes'),
+    path(
+        'certidoes/credito/nova/',
+        certidao_credito_views.CertidaoCreditoView.as_view(),
+        name='certidao_credito_nova',
+    ),
     path(
         'certidoes/movimentacoes/decurso-pagamento/',
         decurso_views.CertidaoDecursoPagamentoView.as_view(),
