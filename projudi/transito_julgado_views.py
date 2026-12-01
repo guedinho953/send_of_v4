@@ -12,6 +12,20 @@ def _contexto_form(processo=''):
     return {'processo': processo}
 
 
+def _json_serializavel(valor):
+    """Converte datas/decimais de um resultado para JSONField."""
+    if hasattr(valor, 'isoformat'):
+        return valor.isoformat()
+    if isinstance(valor, dict):
+        return {
+            chave: _json_serializavel(item)
+            for chave, item in valor.items()
+        }
+    if isinstance(valor, (list, tuple)):
+        return [_json_serializavel(item) for item in valor]
+    return valor
+
+
 class TransitoJulgadoView(LoginRequiredMixin, View):
     template_name = 'projudi/transito_julgado.html'
 
@@ -202,6 +216,8 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
         ocorrido = all(
             p.get('status') in transited for p in alvo
         )
+        previsao = None
+        pendentes = []
         if ocorrido:
             intro = (
                 'Certifico para os devidos fins o Trânsito em Julgado do '
@@ -211,12 +227,46 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             )
             titulo = 'CERTIDÃO DE TRÂNSITO EM JULGADO'
         else:
+            pendentes = [
+                p for p in alvo
+                if p.get('status') not in transited
+            ]
+            datas = [
+                p.get('decurso') for p in pendentes if p.get('decurso')
+            ]
+            previsao = max(datas) if datas else None
             intro = (
                 'Certifico para os devidos fins que o Trânsito em Julgado '
                 f'do Processo n° {resultado["processo"]}, para {rotulo}, '
                 'ainda NÃO OCORREU, tendo em vista o decurso do prazo de '
                 '10 (dez) dias úteis, conforme as observações a seguir:'
             )
+            if previsao:
+                previsao_txt = (
+                    previsao.strftime('%d/%m/%Y')
+                    if hasattr(previsao, 'strftime') else str(previsao)
+                )
+                intro += (
+                    ' A previsão do trânsito em julgado geral é '
+                    f'{previsao_txt}, após o decurso do '
+                    'prazo da última parte intimada.'
+                )
+            nomes_pendentes = ', '.join(
+                str(p.get('nome') or '') for p in pendentes
+            )
+            if nomes_pendentes:
+                intro += f' Partes pendentes: {nomes_pendentes}.'
+            renunciadas = [
+                p for p in alvo
+                if p.get('status') == 'RENÚNCIA/DISPENSA'
+            ]
+            if renunciadas:
+                nomes_ren = '; '.join(
+                    str(p.get('nome') or '') for p in renunciadas)
+                intro += (
+                    ' Ressalte-se que há registro de renúncia ao prazo de '
+                    f'recurso da parte: {nomes_ren}.'
+                )
             titulo = 'CERTIDÃO DE PREVISÃO DE TRÂNSITO EM JULGADO'
 
         linhas = []
@@ -316,7 +366,13 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
                 status='gerada',
                 evento_despacho=(resultado.get('sentenca') or {}).get(
                     'evento', ''),
-                prazo_info={'transito': alvo},
+                prazo_info={
+                    'transito': _json_serializavel(alvo),
+                    **(
+                        {'previsao': str(previsao)}
+                        if previsao else {}
+                    ),
+                },
                 servidor=servidor,
                 servidor_cargo='Servidor(a) de Secretaria',
             )
