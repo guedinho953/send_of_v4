@@ -430,12 +430,25 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
         rag = RAGExample.objects.create(
             process=proc,
             tenant=tenant,
-            despacho_ato=(tipo or 'Movimentação')[:200],
+            despacho_ato=(
+                tipo
+                or (base_cert.despacho_ato if base_cert else '')
+                or 'Movimentação'
+            )[:200],
             despacho_observacao=texto,
             despacho_data=data,
             evento_despacho=evento,
             documentos=documentos,
             tipo_certidao=tipo_certidao,
+            despacho_autor=(
+                base_cert.despacho_autor if base_cert else ''),
+            evento_peticao=(
+                base_cert.evento_peticao if base_cert else ''),
+            evento_intimacao=(
+                base_cert.evento_intimacao if base_cert else ''),
+            intimacoes=(
+                copy.deepcopy(base_cert.intimacoes or [])
+                if base_cert else []),
             tipo_localizador=(
                 base_cert.tipo_localizador if base_cert else ''),
             localizador=base_cert.localizador if base_cert else '',
@@ -455,12 +468,16 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
             observacao_intempestiva=(
                 base_cert.observacao_intempestiva if base_cert else ''),
             acoes_fluxo=(
-                list(base_cert.acoes_fluxo or []) if base_cert else []),
+                copy.deepcopy(base_cert.acoes_fluxo or [])
+                if base_cert else []),
             frases_bloqueio=(
                 copy.deepcopy(base_cert.frases_bloqueio or [])
                 if base_cert else []),
             exigir_todas_frases=(
                 base_cert.exigir_todas_frases if base_cert else False),
+            sequencia_cumprimento=(
+                copy.deepcopy(base_cert.sequencia_cumprimento or [])
+                if base_cert else []),
             active=True,
         )
         templates_base = []
