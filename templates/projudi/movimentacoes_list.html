@@ -186,6 +186,15 @@
                                 </option>
                                 {% endfor %}
                             </select>
+                            <select name="rag_base_certidao_id"
+                                    style="max-width:260px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;">
+                                <option value="">RAG de certidão base (opcional)</option>
+                                {% for r in rags_certidao %}
+                                <option value="{{ r.id }}">
+                                    #{{ r.id }} — {{ r.tipo_certidao|default:"certidão" }} — {{ r.despacho_ato|truncatechars:45 }}
+                                </option>
+                                {% endfor %}
+                            </select>
                             <button type="submit" name="modo" value="certidao"
                                     class="btn btn-sm"
                                     style="background:#7c3aed; color:#fff;">

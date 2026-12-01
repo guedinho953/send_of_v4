@@ -449,6 +449,22 @@ para a nova RAG. O texto de matching (`despacho_observacao`) vem da
 movimentação atual. Se não escolher base, ele cria uma RAG simples com um
 único passo de movimentação.
 
+**RAG de certidão a partir de outra RAG de certidão:** na mesma caixa de
+criação, escolha uma opção em **“RAG de certidão base (opcional)”** antes
+de clicar em **🧠 RAG de certidão**. O sistema copia:
+
+- tipo de certidão;
+- tipo de localizador e localizador;
+- tipo de conclusão e juiz;
+- segurança do juízo;
+- similaridade mínima, prazo e modo de saída;
+- observações tempestiva/intempestiva;
+- ações do fluxo;
+- modelo(s) de certidão vinculados.
+
+A RAG base só é aceita se tiver `tipo_certidao` ou modelo de certidão
+ativo.
+
 Na própria fila de movimentações, quando o despacho casa com uma RAG de
 movimentação simples, aparece:
 

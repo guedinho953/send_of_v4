@@ -154,6 +154,13 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
         context['cargos'] = CARGOS
         context['rags_movimentacao'] = rags_movimentacao_simples(
             incluir_intimacao=True)[:50]
+        from processes.models import RAGExample
+        context['rags_certidao'] = list(
+            RAGExample.objects.filter(active=True)
+            .exclude(tipo_certidao='')
+            .select_related('process')
+            .order_by('-created_at')[:100]
+        )
         context['session_active'] = ProjudiSession.objects.filter(
             user=self.request.user, 
             status='active'

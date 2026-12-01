@@ -313,6 +313,19 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
                     base, incluir_intimacao=True):
                 rag_base = base
 
+        rag_base_certidao_id = (
+            request.POST.get('rag_base_certidao_id') or '').strip()
+        rag_base_certidao = None
+        if modo == 'certidao' and rag_base_certidao_id.isdigit():
+            base_cert = RAGExample.objects.filter(
+                id=int(rag_base_certidao_id), active=True).first()
+            if base_cert and (
+                base_cert.tipo_certidao
+                or base_cert.suggested_templates.filter(
+                    template_type='certidao', active=True).exists()
+            ):
+                rag_base_certidao = base_cert
+
         voltar = HttpResponseRedirect(reverse('projudi:movimentacoes'))
         if not processo:
             messages.error(
@@ -460,15 +473,51 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
                     'admin:processes_ragexample_change', args=[rag.id]))
             return voltar
 
-        tipo_certidao = _tipo_por_texto(texto)
+        base_cert = rag_base_certidao
+        tipo_certidao = (
+            (base_cert.tipo_certidao if base_cert else '')
+            or _tipo_por_texto(texto)
+        )
         rag = RAGExample.objects.create(
             process=proc,
             tenant=tenant,
-            despacho_ato=(tipo or 'Movimentação')[:200],
+            despacho_ato=(
+                tipo
+                or (base_cert.despacho_ato if base_cert else '')
+                or 'Movimentação'
+            )[:200],
             despacho_observacao=texto,
             despacho_data=data,
             documentos=documentos,
             tipo_certidao=tipo_certidao,
+            tipo_localizador=(
+                base_cert.tipo_localizador if base_cert else ''),
+            localizador=(base_cert.localizador if base_cert else ''),
+            tipo_conclusao=(
+                base_cert.tipo_conclusao if base_cert else ''),
+            juiz_conclusao=(
+                base_cert.juiz_conclusao if base_cert else ''),
+            seguranca_juizo=(
+                base_cert.seguranca_juizo if base_cert else ''),
+            similaridade_minima=(
+                base_cert.similaridade_minima if base_cert else None),
+            prazo_dias=(
+                base_cert.prazo_dias if base_cert else None),
+            modo_saida=(
+                base_cert.modo_saida if base_cert else 'certidao'),
+            observacao_tempestiva=(
+                base_cert.observacao_tempestiva if base_cert else ''),
+            observacao_intempestiva=(
+                base_cert.observacao_intempestiva if base_cert else ''),
+            acoes_fluxo=copy.deepcopy(
+                base_cert.acoes_fluxo or []) if base_cert else [],
+            frases_bloqueio=copy.deepcopy(
+                base_cert.frases_bloqueio or []) if base_cert else [],
+            exigir_todas_frases=(
+                base_cert.exigir_todas_frases if base_cert else False),
+            sequencia_cumprimento=copy.deepcopy(
+                base_cert.sequencia_cumprimento or [])
+            if base_cert else [],
             active=True,
         )
         template_por_tipo = {
@@ -486,7 +535,14 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
             template_type='certidao',
             active=True,
         ).first()
-        if template:
+        templates_base = (
+            list(base_cert.suggested_templates.filter(
+                template_type='certidao', active=True))
+            if base_cert else []
+        )
+        if templates_base:
+            rag.suggested_templates.set(templates_base)
+        elif template:
             rag.suggested_templates.add(template)
 
         messages.success(
