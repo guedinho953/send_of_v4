@@ -25,6 +25,10 @@ class Command(BaseCommand):
             '--somente-certidoes', action='store_true',
             help='Importa apenas RAGs com tipo_certidao preenchido.',
         )
+        parser.add_argument(
+            '--somente-novos', action='store_true',
+            help='Importa apenas RAGs cujo import_key ainda não existe.',
+        )
 
     def handle(self, *args, **options):
         with open(options['arquivo'], encoding='utf-8') as f:
@@ -41,6 +45,16 @@ class Command(BaseCommand):
             rags = [
                 r for r in rags
                 if (r.get('tipo_certidao') or '').strip()
+            ]
+
+        if options['somente_novos']:
+            existentes = set(
+                RAGExample.objects.exclude(import_key='')
+                .values_list('import_key', flat=True)
+            )
+            rags = [
+                r for r in rags
+                if (r.get('import_key') or '') not in existentes
             ]
 
         self.stdout.write(
