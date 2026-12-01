@@ -185,6 +185,7 @@ class CertidaoContrarrazoesTest(TestCase):
         self.assertIn('conforme intimação - evento 42', record.observacao)
         self.assertIn('03/12/2026', record.observacao)
         self.assertIn('04/12/2026', record.observacao)
+        self.assertEqual(record.codigo_movimentacao, '11383')
         self.assertEqual(GeneratedDocument.objects.count(), 0)
 
     def test_decurso_usa_parte_do_evento_de_intimacao(self):

@@ -727,7 +727,7 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                         pass
                 record = MovimentacaoService(request.user).importar(
                     processo_numero=processo,
-                    act_verb='registre-se',
+                    act_verb='certifique-se',
                     observacao=observacao,
                     categoria='registro',
                     origem='movimentacao',
@@ -735,14 +735,14 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                     parte_nome=recorrente,
                     parte_papel='recorrente',
                     url_processo=url_mov,
-                    codigo_movimentacao='581',
-                    descricao_movimentacao='Cumprimento de Decisão',
+                    codigo_movimentacao='11383',
+                    descricao_movimentacao='Cumprimento de Ofício',
                 )
                 messages.success(
                     request,
                     '✅ Observação de aguardamento do prazo criada na fila '
-                    f'(movimentação #{record.id}). Confira e execute no '
-                    'Projudi.',
+                    f'(movimentação #{record.id}, 11383). Confira e execute '
+                    'no Projudi.',
                 )
                 return HttpResponseRedirect(reverse(
                     'projudi:movimentacao_detail', args=[record.id]))
