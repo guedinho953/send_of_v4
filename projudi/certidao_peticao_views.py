@@ -100,7 +100,9 @@ def _texto_impugnacao_embargos(
         f'{conclusao} da Impugnação/Embargos à Execução'
         f'{_evento(evento_impugnacao)}, referente à '
         f'intimação{meio_txt}{_evento(evento_intimacao)}. '
-        f'Início do prazo em {inicio.strftime("%d/%m/%Y")}.'
+        f'Início do prazo em {inicio.strftime("%d/%m/%Y")}; '
+        f'decurso do prazo em '
+        f'{resultado.data_decurso.strftime("%d/%m/%Y")}.'
     )
     if not tempestivo:
         return texto
