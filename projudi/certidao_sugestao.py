@@ -19,46 +19,71 @@ from django.urls import reverse
 BASE = 'https://projudi.tjba.jus.br/projudi/'
 
 TIPOS_CERTIDAO = [
-    {'valor': 'inominado', 'label': 'Recurso Inominado', 'dias': 10},
+    {
+        'valor': 'inominado',
+        'label': 'Recurso Inominado',
+        'dias': 10,
+        'grupo': 'Recurso',
+    },
     {
         'valor': 'contrarrazoes_inominado',
         'label': 'Contrarrazões ao Recurso Inominado',
         'dias': 10,
+        'grupo': 'Recurso',
+    },
+    {
+        'valor': 'tempestividade_contrarrazoes',
+        'label': 'Tempestividade das Contrarrazões',
+        'dias': 10,
+        'grupo': 'Recurso',
+    },
+    {
+        'valor': 'decurso_contrarrazoes',
+        'label': 'Decurso do Prazo para as Contrarrazões',
+        'dias': 10,
+        'grupo': 'Recurso',
     },
     {
         'valor': 'cumprimento_sentenca',
         'label': 'Impugnação/Cumprimento de Sentença',
         'dias': 15,
+        'grupo': 'Execução',
     },
     {
         'valor': 'pagamento_impugnacao_penhora',
         'label': 'Impugnação/Decurso da Penhora',
         'dias': 15,
+        'grupo': 'Execução',
     },
     {
         'valor': 'decurso_pagamento',
         'label': 'Decurso de Pagamento Voluntário',
         'dias': 15,
+        'grupo': 'Pagamento / Decurso',
     },
     {
         'valor': 'decurso_manifestacao_adjudicacao',
         'label': 'Decurso de Manifestação sobre Adjudicação',
         'dias': 5,
+        'grupo': 'Adjudicação',
     },
     {
         'valor': 'decurso_cumprimento_liminar',
         'label': 'Decurso de Prazo para Cumprimento de Decisão Liminar',
         'dias': 5,
+        'grupo': 'Liminar',
     },
     {
         'valor': 'impugnacao_embargos_execucao',
         'label': 'Impugnação/Embargos à Execução',
         'dias': 15,
+        'grupo': 'Execução',
     },
     {
         'valor': 'transito_julgado',
         'label': 'Trânsito em Julgado (geral ou por parte)',
         'dias': 0,
+        'grupo': 'Trânsito',
     },
 ]
 
@@ -158,6 +183,10 @@ def _texto_documento(session, url):
 def _tipo_por_texto(texto):
     alvo = _normalizar(texto)
     if 'CONTRARRAZOES' in alvo:
+        if 'DECURSO' in alvo:
+            return 'decurso_contrarrazoes'
+        if 'TEMPESTIVIDADE' in alvo:
+            return 'tempestividade_contrarrazoes'
         return 'contrarrazoes_inominado'
     if 'RECURSO INOMINADO' in alvo:
         return 'inominado'

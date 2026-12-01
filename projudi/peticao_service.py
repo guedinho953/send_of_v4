@@ -49,11 +49,27 @@ TIPOS = {
         ),
     },
     'contrarrazoes': {
-        'label': 'Contrarrazões ao Recurso Inominado',
+        'label': 'Contrarrazões ao Recurso Inominado (legado)',
         'dias': 10,
         'descricao': (
             'Certifica o prazo de 10 dias para apresentação de '
             'contrarrazões.'
+        ),
+    },
+    'tempestividade_contrarrazoes': {
+        'label': 'Tempestividade das Contrarrazões',
+        'dias': 10,
+        'descricao': (
+            'Certifica se as contrarrazões ao recurso inominado foram '
+            'apresentadas dentro do prazo.'
+        ),
+    },
+    'decurso_contrarrazoes': {
+        'label': 'Decurso do Prazo para as Contrarrazões',
+        'dias': 10,
+        'descricao': (
+            'Certifica o decurso do prazo para contrarrazões ao recurso '
+            'inominado.'
         ),
     },
     'impugnacao_cumprimento': {
@@ -106,6 +122,7 @@ TIPOS_PETICAO = {
         'impugnacao_embargos_execucao',
         'decurso_manifestacao_adjudicacao',
         'decurso_cumprimento_liminar',
+        'contrarrazoes',
     }
 }
 
@@ -121,8 +138,33 @@ TIPOS_MOVIMENTACAO = {
         'decurso_manifestacao_adjudicacao',
         'decurso_cumprimento_liminar',
         'recurso_inominado',
-        'contrarrazoes',
+        'tempestividade_contrarrazoes',
+        'decurso_contrarrazoes',
     )
+}
+
+# Agrupamento visual por finalidade.
+GRUPOS_TIPOS = {
+    'Recurso': (
+        'recurso_inominado',
+        'tempestividade_contrarrazoes',
+        'decurso_contrarrazoes',
+    ),
+    'Execução': (
+        'impugnacao_cumprimento',
+        'impugnacao_penhora',
+        'impugnacao_embargos_execucao',
+    ),
+    'Pagamento / Decurso': (
+        'decurso_pagamento',
+        'decurso_debito_remanescente',
+    ),
+    'Liminar': (
+        'decurso_cumprimento_liminar',
+    ),
+    'Adjudicação': (
+        'decurso_manifestacao_adjudicacao',
+    ),
 }
 
 
@@ -140,7 +182,7 @@ def classificar_peticao(texto):
     if 'RECURSO INOMINADO' in alvo:
         return 'recurso_inominado'
     if 'CONTRARRAZOES' in alvo or 'CONTRARRAZAO' in alvo:
-        return 'contrarrazoes'
+        return 'tempestividade_contrarrazoes'
 
     tem_impugnacao = 'IMPUGNACAO' in alvo
     tem_penhora = 'PENHORA' in alvo or 'DECURSO' in alvo

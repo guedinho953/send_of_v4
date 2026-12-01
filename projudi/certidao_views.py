@@ -657,7 +657,10 @@ class RagCertidaoListView(LoginRequiredMixin, TemplateView):
             TIPOS_CERTIDAO, _normalizar, _tipo_por_texto,
         )
 
-        tipos_peticao = {'inominado', 'contrarrazoes_inominado'}
+        tipos_peticao = {
+            'inominado', 'contrarrazoes_inominado',
+            'tempestividade_contrarrazoes', 'decurso_contrarrazoes',
+        }
         labels = {t['valor']: t['label'] for t in TIPOS_CERTIDAO}
 
         busca = (self.request.GET.get('q') or '').strip()

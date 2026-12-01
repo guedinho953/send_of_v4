@@ -10,7 +10,7 @@ from django.urls import reverse
 from accounts.models import Tenant
 from base.utils import normalize_process_number
 from processes.models import DocumentTemplate, GeneratedDocument, Process
-from projudi.models import CertidaoRegistro
+from projudi.models import CertidaoRegistro, MovimentacaoRecord
 
 
 class CertidaoContrarrazoesTest(TestCase):
@@ -48,8 +48,21 @@ class CertidaoContrarrazoesTest(TestCase):
             ),
             active=True,
         )
+        DocumentTemplate.objects.create(
+            name=(
+                'RECORRENTE ESPECÍFICO - DECURSO DO PRAZO PARA '
+                'CONTRARRAZÕES AO RECURSO'
+            ),
+            template_type='certidao',
+            html_template=(
+                '<div>CERTIDÃO DE DECURSO</div>'
+                '<div>PARTE: {{ parte }}</div>'
+                '<div>DECURSO: {{ data_decurso }}</div>'
+            ),
+            active=True,
+        )
 
-    def test_identifica_recorrido_e_certifica_prazo_em_curso(self):
+    def test_certidao_vinculada_ao_recorrente_sem_promovido(self):
         intimacao = {
             'evento': '42',
             'data': date(2026, 11, 18),
@@ -67,7 +80,7 @@ class CertidaoContrarrazoesTest(TestCase):
             response = self.client.post(
                 reverse('projudi:certidao_peticao_gerar'),
                 {
-                    'tipo': 'contrarrazoes',
+                    'tipo': 'tempestividade_contrarrazoes',
                     'processo': self.numero,
                     'processo_url': self.processo.projudi_url,
                     'evento_intimacao': '42',
@@ -77,20 +90,22 @@ class CertidaoContrarrazoesTest(TestCase):
         self.assertEqual(response.status_code, 200)
         doc = GeneratedDocument.objects.order_by('-id').first()
         self.assertIsNotNone(doc)
-        self.assertIn('BANCO BRADESCO S A', doc.html_content)
         self.assertIn('BRAZA BANK S A BANCO DE CAMBIO', doc.html_content)
+        self.assertNotIn('BANCO BRADESCO S A', doc.html_content)
         self.assertNotIn('não identificado', doc.html_content)
         self.assertEqual(
-            doc.html_content.count('Certifico que'), 1
+            doc.html_content.count('Aguarde-se o prazo para contrarrazões'),
+            1,
         )
-        self.assertIn('encontrando-se ainda em curso', doc.html_content)
 
         registro = CertidaoRegistro.objects.filter(
             generated_document=doc,
         ).first()
         self.assertIsNotNone(registro)
-        self.assertEqual(registro.tipo_prazo, 'contrarrazoes')
-        self.assertEqual(registro.parte, 'BANCO BRADESCO S A')
+        self.assertEqual(
+            registro.tipo_prazo, 'tempestividade_contrarrazoes')
+        self.assertEqual(
+            registro.parte, 'BRAZA BANK S A BANCO DE CAMBIO')
         self.assertIsNotNone(registro.ultimo_dia)
         self.assertIsNotNone(registro.data_decurso)
 
@@ -112,7 +127,7 @@ class CertidaoContrarrazoesTest(TestCase):
             response = self.client.post(
                 reverse('projudi:certidao_peticao_gerar'),
                 {
-                    'tipo': 'contrarrazoes',
+                    'tipo': 'tempestividade_contrarrazoes',
                     'processo': self.numero,
                     'processo_url': self.processo.projudi_url,
                     'evento_intimacao': '42',
@@ -122,6 +137,86 @@ class CertidaoContrarrazoesTest(TestCase):
 
         self.assertEqual(response.status_code, 200)
         doc = GeneratedDocument.objects.order_by('-id').first()
-        self.assertIn('foram apresentadas em 26/11/2026, tempestivas', doc.html_content)
+        self.assertIn(
+            'foram apresentadas em 26/11/2026, tempestivas',
+            doc.html_content,
+        )
         self.assertIn('termo final em 03/12/2026', doc.html_content)
         self.assertIn('decurso em 04/12/2026', doc.html_content)
+
+    def test_decurso_em_curso_cria_observacao(self):
+        intimacao = {
+            'evento': '42',
+            'data': date(2026, 11, 18),
+            'meio': 'intimacao',
+            'texto': 'Intimar recorridas para contrarrazões.',
+            'parte': '',
+            'recorrente': 'BRAZA BANK S A BANCO DE CAMBIO',
+            'recorrido': 'BANCO BRADESCO S A',
+        }
+        with patch(
+            'projudi.evento_processo_service.'
+            'localizar_intimacao_do_processo',
+            return_value=intimacao,
+        ):
+            response = self.client.post(
+                reverse('projudi:certidao_peticao_gerar'),
+                {
+                    'tipo': 'decurso_contrarrazoes',
+                    'processo': self.numero,
+                    'processo_url': self.processo.projudi_url,
+                    'evento_intimacao': '42',
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/movimentacoes/', response.url)
+        record = MovimentacaoRecord.objects.order_by('-id').first()
+        self.assertIsNotNone(record)
+        self.assertIn(
+            'Aguarde-se o prazo para contrarrazões',
+            record.observacao,
+        )
+        self.assertIn('03/12/2026', record.observacao)
+        self.assertIn('04/12/2026', record.observacao)
+        self.assertEqual(GeneratedDocument.objects.count(), 0)
+
+    def test_decurso_decorrido_cria_certidao(self):
+        intimacao = {
+            'evento': '42',
+            'data': date(2026, 1, 10),
+            'meio': 'intimacao',
+            'texto': 'Intimar recorridas para contrarrazões.',
+            'parte': '',
+            'recorrente': 'BRAZA BANK S A BANCO DE CAMBIO',
+            'recorrido': 'BANCO BRADESCO S A',
+        }
+        with patch(
+            'projudi.evento_processo_service.'
+            'localizar_intimacao_do_processo',
+            return_value=intimacao,
+        ):
+            response = self.client.post(
+                reverse('projudi:certidao_peticao_gerar'),
+                {
+                    'tipo': 'decurso_contrarrazoes',
+                    'processo': self.numero,
+                    'processo_url': self.processo.projudi_url,
+                    'evento_intimacao': '42',
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        doc = GeneratedDocument.objects.order_by('-id').first()
+        self.assertIsNotNone(doc)
+        self.assertEqual(
+            doc.template.name,
+            'RECORRENTE ESPECÍFICO - DECURSO DO PRAZO PARA '
+            'CONTRARRAZÕES AO RECURSO',
+        )
+        self.assertIn('BRAZA BANK S A BANCO DE CAMBIO', doc.html_content)
+        self.assertNotIn('BANCO BRADESCO S A', doc.html_content)
+        registro = CertidaoRegistro.objects.filter(
+            generated_document=doc,
+        ).first()
+        self.assertEqual(registro.tipo_prazo, 'decurso_contrarrazoes')

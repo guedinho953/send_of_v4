@@ -17,7 +17,7 @@ from .certidao_constants import (
 )
 from .cumprimento_service import CumprimentoService
 from .peticao_service import (
-    MEIO_LABEL, TIPOS, TIPOS_PETICAO, PeticaoQueueService,
+    GRUPOS_TIPOS, MEIO_LABEL, TIPOS, TIPOS_PETICAO, PeticaoQueueService,
 )
 
 
@@ -242,12 +242,31 @@ class CertidaoPeticaoQueueView(LoginRequiredMixin, TemplateView):
         for item in itens:
             contagem[item['tipo']] = contagem.get(item['tipo'], 0) + 1
 
+        tipos_agrupados = {}
+        for grupo, chaves in GRUPOS_TIPOS.items():
+            itens_grupo = {
+                chave: TIPOS_PETICAO[chave]
+                for chave in chaves
+                if chave in TIPOS_PETICAO
+            }
+            if itens_grupo:
+                tipos_agrupados[grupo] = itens_grupo
+        restantes = {
+            chave: info for chave, info in TIPOS_PETICAO.items()
+            if not any(
+                chave in chaves for chaves in GRUPOS_TIPOS.values()
+            )
+        }
+        if restantes:
+            tipos_agrupados['Outros'] = restantes
+
         context.update({
             'itens': itens,
             'erro': erro,
             'total': len(itens),
             'contagem': contagem,
             'tipos': TIPOS_PETICAO,
+            'tipos_agrupados': tipos_agrupados,
             'meios': MEIO_LABEL,
             'assinante_padrao': ASSINANTE_PADRAO,
             'assinantes': [
@@ -422,31 +441,24 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
         ).strip()
         recorrente = (request.POST.get('recorrente') or '').strip()
         recorrente = recorrente or recorrente_evento
-        recorrido = ''
-        if tipo == 'contrarrazoes':
-            # Quem apresenta contrarrazões é sempre o recorrido. O nome
-            # vem da intimação do evento informado; se não vier, usa o
-            # campo "parte" do formulário.
-            recorrido = (
-                parte
-                or (intimacao_evento or {}).get('recorrido')
-                or parte_intimada
-                or ''
-            )
-            if not recorrente and processo_url:
-                try:
-                    from .evento_processo_service import (
-                        localizar_recorrente_processo,
-                    )
-                    recorrente = localizar_recorrente_processo(
-                        request.user, processo_url,
-                    )
-                except Exception:
-                    recorrente = ''
-        parte_documento = (
-            recorrido if tipo == 'contrarrazoes'
-            else (recorrente or parte or '')
+        eh_contrarrazoes = tipo in (
+            'contrarrazoes',
+            'tempestividade_contrarrazoes',
+            'decurso_contrarrazoes',
         )
+        if eh_contrarrazoes and not recorrente and processo_url:
+            try:
+                from .evento_processo_service import (
+                    localizar_recorrente_processo,
+                )
+                recorrente = localizar_recorrente_processo(
+                    request.user, processo_url,
+                )
+            except Exception:
+                recorrente = ''
+        # A certidão é vinculada à parte recorrente; não inclui o
+        # promovido/recorrido no corpo nem na tabela.
+        parte_documento = recorrente or parte or ''
         documento = (request.POST.get('documento_texto') or '').strip()
 
         assinante = (request.POST.get('assinante') or ASSINANTE_PADRAO).strip()
@@ -562,28 +574,22 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 situacao_label = 'Intempestivo'
             template_name = 'Certidão de Impugnação/Embargos à Execução'
             ctx_extra = {'observacao_prazo': texto}
-        elif tipo == 'contrarrazoes':
-            partes_txt = ''
-            if recorrente and recorrido:
-                partes_txt = (
-                    f' interposto pela recorrente {recorrente}, pela parte '
-                    f'recorrida {recorrido}'
-                )
-            elif recorrente:
-                partes_txt = f' interposto pela recorrente {recorrente}'
-            elif recorrido:
-                partes_txt = f' pela parte recorrida {recorrido}'
-            em_curso = resultado.data_decurso > date.today()
-            situacao_label = (
-                'Contrarrazões — prazo em curso'
-                if em_curso
-                else 'Contrarrazões — prazo decorrido'
+        elif tipo in ('contrarrazoes', 'tempestividade_contrarrazoes'):
+            partes_txt = (
+                f' interposto pela recorrente {recorrente}'
+                if recorrente else ''
             )
+            em_curso = resultado.data_decurso > date.today()
             dias_prazo = info['dias']
             inicio_prazo = (
                 resultado.dias_contados[0]
                 if getattr(resultado, 'dias_contados', None)
                 else data_inicio
+            )
+            situacao_label = (
+                'Contrarrazões — prazo em curso'
+                if em_curso
+                else 'Contrarrazões — prazo decorrido'
             )
             if data_envio:
                 tempestivo = data_envio <= resultado.ultimo_dia
@@ -610,16 +616,14 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 )
             elif em_curso:
                 texto = (
-                    'Certifico que, referente ao processo em epígrafe, a '
-                    'intimação para contrarrazões ao Recurso '
-                    f'Inominado{partes_txt}, foi realizada em '
+                    'Aguarde-se o prazo para contrarrazões ao Recurso '
+                    f'Inominado{partes_txt}. A intimação foi realizada em '
                     f'{data_inicio.strftime("%d/%m/%Y")}; o prazo de '
                     f'{dias_prazo} dias úteis teve início em '
-                    f'{inicio_prazo.strftime("%d/%m/%Y")} e tem término em '
-                    f'{resultado.ultimo_dia.strftime("%d/%m/%Y")}, com '
+                    f'{inicio_prazo.strftime("%d/%m/%Y")}, com termo final '
+                    f'em {resultado.ultimo_dia.strftime("%d/%m/%Y")} e '
                     f'decurso em '
-                    f'{resultado.data_decurso.strftime("%d/%m/%Y")}, '
-                    'encontrando-se ainda em curso.'
+                    f'{resultado.data_decurso.strftime("%d/%m/%Y")}.'
                 )
             else:
                 texto = (
@@ -634,7 +638,100 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
             if documento:
                 texto += f' Documento: {documento}.'
             template_name = 'Certidão de Prazo'
-            ctx_extra = {'observacao_prazo': texto}
+            ctx_extra = {
+                'observacao_prazo': texto,
+                'titulo_certidao': (
+                    'CERTIDÃO DE TEMPESTIVIDADE DAS CONTRARRAZÕES'
+                ),
+                'ocultar_promovido': True,
+            }
+        elif tipo == 'decurso_contrarrazoes':
+            partes_txt = (
+                f' interposto pela recorrente {recorrente}'
+                if recorrente else ''
+            )
+            em_curso = resultado.data_decurso > date.today()
+            tempestivo = bool(
+                data_envio and data_envio <= resultado.ultimo_dia
+            )
+            dias_prazo = info['dias']
+            inicio_prazo = (
+                resultado.dias_contados[0]
+                if getattr(resultado, 'dias_contados', None)
+                else data_inicio
+            )
+            if em_curso or tempestivo:
+                # Antes do decurso (ou com contrarrazões tempestivas),
+                # não se emite certidão de decurso: apenas uma observação
+                # para aguardar o prazo.
+                from .movimentacao_service import MovimentacaoService
+
+                observacao = (
+                    'Aguarde-se o prazo para contrarrazões ao Recurso '
+                    f'Inominado{partes_txt}. A intimação foi realizada em '
+                    f'{data_inicio.strftime("%d/%m/%Y")}; o prazo de '
+                    f'{dias_prazo} dias úteis teve início em '
+                    f'{inicio_prazo.strftime("%d/%m/%Y")}, com termo final '
+                    f'em {resultado.ultimo_dia.strftime("%d/%m/%Y")} e '
+                    f'decurso em '
+                    f'{resultado.data_decurso.strftime("%d/%m/%Y")}.'
+                )
+                if documento:
+                    observacao += f' Documento: {documento}.'
+                url_mov = processo_url
+                if not url_mov:
+                    try:
+                        from processes.models import Process
+                        proc_local = Process.objects.filter(
+                            number=processo).first()
+                        if proc_local:
+                            url_mov = proc_local.projudi_url or ''
+                    except Exception:
+                        pass
+                record = MovimentacaoService(request.user).importar(
+                    processo_numero=processo,
+                    act_verb='registre-se',
+                    observacao=observacao,
+                    categoria='registro',
+                    origem='movimentacao',
+                    processo_cnj=processo,
+                    parte_nome=recorrente,
+                    parte_papel='recorrente',
+                    url_processo=url_mov,
+                    codigo_movimentacao='581',
+                    descricao_movimentacao='Cumprimento de Decisão',
+                )
+                messages.success(
+                    request,
+                    '✅ Observação de aguardamento do prazo criada na fila '
+                    f'(movimentação #{record.id}). Confira e execute no '
+                    'Projudi.',
+                )
+                return HttpResponseRedirect(reverse(
+                    'projudi:movimentacao_detail', args=[record.id]))
+
+            situacao_label = 'Contrarrazões — prazo decorrido'
+            evento_intimacao_doc = (
+                request.POST.get('evento_intimacao') or ''
+            ).strip()
+            evento_recurso_doc = (
+                request.POST.get('evento_recurso') or evento_origem or ''
+            ).strip()
+            template_name = (
+                'RECORRENTE ESPECÍFICO - DECURSO DO PRAZO PARA '
+                'CONTRARRAZÕES AO RECURSO'
+            )
+            ctx_extra = {
+                'parte': recorrente,
+                'evento_intimacao': evento_intimacao_doc,
+                'data_intimacao': data_inicio.strftime('%d/%m/%Y'),
+                'data_publicacao': data_inicio.strftime('%d/%m/%Y'),
+                'data_inicio_contagem': inicio_prazo.strftime('%d/%m/%Y'),
+                'prazo_dias': dias_prazo,
+                'ultimo_dia': resultado.ultimo_dia.strftime('%d/%m/%Y'),
+                'data_decurso': resultado.data_decurso.strftime('%d/%m/%Y'),
+                'peticao': evento_recurso_doc,
+            }
         else:
             situacao_label = ''
             if self.origem == 'movimentacao':

@@ -184,10 +184,14 @@
                 <label for="tipo_certidao">Tipo de certidão *</label>
                 <select id="tipo_certidao" name="tipo_certidao" required>
                     <option value="">Selecione...</option>
-                    {% for t in tipos_certidao %}
-                    <option value="{{ t.valor }}" {% if tipo_certidao == t.valor %}selected{% endif %}>
-                        {{ t.label }}
-                    </option>
+                    {% for grupo, tipos_grupo in grupos_certidao.items %}
+                    <optgroup label="{{ grupo }}">
+                        {% for t in tipos_grupo %}
+                        <option value="{{ t.valor }}" {% if tipo_certidao == t.valor %}selected{% endif %}>
+                            {{ t.label }}
+                        </option>
+                        {% endfor %}
+                    </optgroup>
                     {% endfor %}
                 </select>
             </div>

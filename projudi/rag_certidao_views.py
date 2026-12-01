@@ -39,6 +39,7 @@ TIPOS_DECURSO = {
     'decurso_pagamento',
     'decurso_manifestacao_adjudicacao',
     'decurso_cumprimento_liminar',
+    'decurso_contrarrazoes',
 }
 
 
@@ -107,7 +108,12 @@ def _template_do_tipo(tipo):
 
     mapa = {
         'inominado': 'Certidão de Recurso Inominado (COJE)',
-        'contrarrazoes_inominado': 'Certidão de Prazo — Modelo Base',
+        'contrarrazoes_inominado': 'Certidão de Prazo',
+        'tempestividade_contrarrazoes': 'Certidão de Prazo',
+        'decurso_contrarrazoes': (
+            'RECORRENTE ESPECÍFICO - DECURSO DO PRAZO PARA '
+            'CONTRARRAZÕES AO RECURSO'
+        ),
         'cumprimento_sentenca': 'Certidão de Prazo — Modelo Base',
         'pagamento_impugnacao_penhora': 'Certidão de Prazo — Modelo Base',
         'impugnacao_embargos_execucao': 'Certidão de Prazo — Modelo Base',
@@ -520,8 +526,14 @@ class RagCertidaoCreateView(LoginRequiredMixin, View):
     def _contexto(self, **extra):
         from processes.models import DocumentTemplate
 
+        grupos_certidao = {}
+        for tipo in TIPOS_CERTIDAO:
+            grupos_certidao.setdefault(
+                tipo.get('grupo') or 'Outros', []
+            ).append(tipo)
         context = {
             'tipos_certidao': TIPOS_CERTIDAO,
+            'grupos_certidao': grupos_certidao,
             'modelos_base': DocumentTemplate.objects.filter(
                 template_type='certidao', active=True,
             ).order_by('name'),
