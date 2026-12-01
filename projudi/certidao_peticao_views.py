@@ -72,7 +72,7 @@ def _evento_recurso_certidao(html):
 def _texto_impugnacao_embargos(
         resultado, data_protocolo, evento_impugnacao='',
         evento_despacho='', evento_intimacao='', meio_label='DJEN',
-        seguranca='nenhuma'):
+        seguranca='nenhuma', processo=''):
     """Certidão de tempestividade + segurança do juízo (FONAJE 117)."""
     tempestivo = bool(
         data_protocolo and data_protocolo <= resultado.ultimo_dia
@@ -98,7 +98,7 @@ def _texto_impugnacao_embargos(
         'Certifico, para os devidos fins, a '
         f'{conclusao} da Impugnação/Embargos à Execução apresentada'
         f'{_evento(evento_impugnacao)} (prazo de 15 (quinze) dias), '
-        f'referente ao despacho{_evento(evento_despacho)} e à '
+        f'referente ao processo nº {processo or "não informado"} e à '
         f'intimação {meio_label}{_evento(evento_intimacao)}. '
         f'Publicação em {publicacao.strftime("%d/%m/%Y")}; '
         f'início do prazo em {inicio.strftime("%d/%m/%Y")}; '
@@ -587,9 +587,11 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 ).strip(),
                 meio_label=(
                     'eletrônica (DJEN)' if meio == 'eletronico'
+                    else '' if rotulo_meio.lower() == 'intimação'
                     else f'por {rotulo_meio}'
                 ),
                 seguranca=seguranca_juizo,
+                processo=processo,
             )
             tempestivo_embargos = bool(
                 data_protocolo <= resultado.ultimo_dia
