@@ -56,6 +56,104 @@ def _classificar_meio(texto):
     return 'intimacao'
 
 
+def extrair_parte_intimada(texto):
+    """Extrai o nome da parte destinatária de uma movimentação de intimação.
+
+    Exemplos reais do Projudi:
+      - "(P/ Advgs. de BANCO BRADESCO S A) Prazo: 10 dias"
+      - "Disponibilização ... para BANCO BRADESCO S A *Referente..."
+      - "Intimação lido(a) (Para WAGNER WANTUY DE BARROS ALVES)"
+    """
+    bruto = str(texto or '')
+    padroes = (
+        r'\(\s*(?:P/|Para)\s+'
+        r'(?:Advgs?\.?\s+de\s+|Advogados?\s+de\s+)?'
+        r'([^)]+?)\s*\)',
+        r'\bpara\s+'
+        r'(?:Advgs?\.?\s+de\s+|Advogados?\s+de\s+)?'
+        r'([A-ZÀ-Ú0-9][A-ZÀ-Ú0-9\.\-&/ ]{3,160}?)'
+        r'(?=\s*(?:\*Referente|Prazo|Sem prazo|em\s+\d{1,2}/|$))',
+    )
+    for padrao in padroes:
+        achado = re.search(padrao, bruto, re.I | re.DOTALL)
+        if not achado:
+            continue
+        nome = re.sub(r'\s+', ' ', achado.group(1)).strip(' .,-')
+        nome = re.sub(
+            r'^(?:Advgs?\.?|Advogados?)\s+de\s+', '', nome, flags=re.I
+        ).strip()
+        if (len(nome) >= 4
+                and not any(k in _norm(nome) for k in (
+                    'INTIMACAO', 'DISPONIBILIZACAO', 'REFERENTE',
+                    'PROCESSO', 'PRAZO',
+                ))):
+            return nome
+    return ''
+
+
+def extrair_recorrente_movs(movs):
+    """Localiza o nome do recorrente no texto das movimentações."""
+    for mov in movs or []:
+        texto = _texto_proprio(mov.get('texto') or '')
+        achado = re.search(
+            r'interpost[oa]\s+pela\s+recorrente\s+([^,.;]+)',
+            texto, re.I,
+        )
+        if achado:
+            nome = re.sub(r'\s+', ' ', achado.group(1)).strip(' .,-')
+            if len(nome) >= 4:
+                return nome
+        achado = re.search(
+            r'\bRECORRENTE\s*:?\s*'
+            r'([A-ZÀ-Ú0-9][A-ZÀ-Ú0-9\.\-&/ ]{3,120}?)(?:\n|,|\.\s)',
+            texto,
+        )
+        if achado:
+            nome = re.sub(r'\s+', ' ', achado.group(1)).strip(' .,-')
+            if len(nome) >= 4:
+                return nome
+    return ''
+
+
+def localizar_recorrente_processo(user, processo_url):
+    """Localiza o nome do recorrente no texto das movimentações."""
+    return extrair_recorrente_movs(
+        carregar_movimentacoes(user, processo_url)
+    )
+
+
+def extrair_recorrido_movs(movs, recorrente=''):
+    """Sugere o recorrido a partir das intimações de contrarrazões.
+
+    Dá mais peso para disponibilização no DJEN e para intimações expedidas
+    ao advogado da parte, evitando escolher o próprio recorrente.
+    """
+    alvo = _nome_compacto(recorrente) if recorrente else ''
+    pontuacao = {}
+    for mov in movs or []:
+        texto = _texto_proprio(mov.get('texto') or '')
+        parte = extrair_parte_intimada(texto)
+        if not parte:
+            continue
+        chave = _nome_compacto(parte)
+        if not chave or chave == alvo:
+            continue
+        up = _norm(texto)
+        peso = 100
+        if 'DISPONIBILIZACAO' in up and 'DJEN' in up:
+            peso = 1000
+        elif 'P ADVGS' in up or 'PARA ADVGS' in up:
+            peso = 500
+        elif 'INTIMACAO EXPEDIDO' in up:
+            peso = 300
+        if 'CONTRARRAZOES' in up:
+            peso += 2000
+        pontuacao[parte] = pontuacao.get(parte, 0) + peso
+    if not pontuacao:
+        return ''
+    return max(pontuacao, key=pontuacao.get)
+
+
 def carregar_movimentacoes(user, processo_url):
     if not processo_url:
         return []
@@ -102,6 +200,8 @@ def localizar_intimacao_do_processo(user, processo_url, evento, parte=''):
         return None
 
     alvo_parte = _nome_compacto(parte) if parte else ''
+    recorrente = extrair_recorrente_movs(movs)
+    recorrido = extrair_recorrido_movs(movs, recorrente)
 
     def item(mov, origem):
         texto = _texto_proprio(mov.get('texto') or '')
@@ -117,6 +217,9 @@ def localizar_intimacao_do_processo(user, processo_url, evento, parte=''):
             'data': data,
             'meio': _classificar_meio(texto),
             'texto': texto[:500],
+            'parte': extrair_parte_intimada(texto),
+            'recorrente': recorrente,
+            'recorrido': recorrido,
             'origem': origem,
         }
 

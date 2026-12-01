@@ -318,6 +318,8 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
         data_inicio = _parse_data_br(request.POST.get('data_inicio'))
         data_protocolo = data_envio
         intimacao_evento = None
+        parte_intimada = ''
+        recorrente_evento = ''
 
         # Evento informado dispensa a data: busca no processo.
         evento_busca = (
@@ -384,6 +386,13 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
             )
             if intimacao_evento:
                 data_inicio = intimacao_evento['data']
+                parte_intimada = (
+                    intimacao_evento.get('parte') or ''
+                ).strip()
+                if not (request.POST.get('recorrente') or '').strip():
+                    recorrente_evento = (
+                        intimacao_evento.get('recorrente') or ''
+                    ).strip()
 
         if (not data_inicio
                 and tipo == 'impugnacao_embargos_execucao'):
@@ -412,6 +421,32 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
             request.POST.get('origem_intimacao') or ''
         ).strip()
         recorrente = (request.POST.get('recorrente') or '').strip()
+        recorrente = recorrente or recorrente_evento
+        recorrido = ''
+        if tipo == 'contrarrazoes':
+            # Quem apresenta contrarrazões é sempre o recorrido. O nome
+            # vem da intimação do evento informado; se não vier, usa o
+            # campo "parte" do formulário.
+            recorrido = (
+                parte
+                or (intimacao_evento or {}).get('recorrido')
+                or parte_intimada
+                or ''
+            )
+            if not recorrente and processo_url:
+                try:
+                    from .evento_processo_service import (
+                        localizar_recorrente_processo,
+                    )
+                    recorrente = localizar_recorrente_processo(
+                        request.user, processo_url,
+                    )
+                except Exception:
+                    recorrente = ''
+        parte_documento = (
+            recorrido if tipo == 'contrarrazoes'
+            else (recorrente or parte or '')
+        )
         documento = (request.POST.get('documento_texto') or '').strip()
 
         assinante = (request.POST.get('assinante') or ASSINANTE_PADRAO).strip()
@@ -527,6 +562,55 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 situacao_label = 'Intempestivo'
             template_name = 'Certidão de Impugnação/Embargos à Execução'
             ctx_extra = {'observacao_prazo': texto}
+        elif tipo == 'contrarrazoes':
+            partes_txt = ''
+            if recorrente and recorrido:
+                partes_txt = (
+                    f' interposto pela recorrente {recorrente}, pela parte '
+                    f'recorrida {recorrido}'
+                )
+            elif recorrente:
+                partes_txt = f' interposto pela recorrente {recorrente}'
+            elif recorrido:
+                partes_txt = f', pela parte recorrida {recorrido}'
+            em_curso = resultado.data_decurso > date.today()
+            situacao_label = (
+                'Contrarrazões — prazo em curso'
+                if em_curso
+                else 'Contrarrazões — prazo decorrido'
+            )
+            dias_prazo = info['dias']
+            inicio_prazo = (
+                resultado.dias_contados[0]
+                if getattr(resultado, 'dias_contados', None)
+                else data_inicio
+            )
+            if em_curso:
+                texto = (
+                    'Certifico que, referente ao processo em epígrafe, o '
+                    f'prazo de {dias_prazo} dias úteis para apresentação de '
+                    'contrarrazões ao Recurso '
+                    f'Inominado{partes_txt}, teve início em '
+                    f'{inicio_prazo.strftime("%d/%m/%Y")} e tem término em '
+                    f'{resultado.ultimo_dia.strftime("%d/%m/%Y")}, com '
+                    f'decurso em '
+                    f'{resultado.data_decurso.strftime("%d/%m/%Y")}, '
+                    'encontrando-se ainda em curso.'
+                )
+            else:
+                texto = (
+                    'Certifico que, referente ao processo em epígrafe, '
+                    f'decorreu em '
+                    f'{resultado.data_decurso.strftime("%d/%m/%Y")} o prazo '
+                    f'de {dias_prazo} dias úteis para apresentação de '
+                    'contrarrazões ao Recurso '
+                    f'Inominado{partes_txt}, cujo termo final ocorreu em '
+                    f'{resultado.ultimo_dia.strftime("%d/%m/%Y")}.'
+                )
+            if documento:
+                texto += f' Documento: {documento}.'
+            template_name = 'Certidão de Prazo'
+            ctx_extra = {'observacao_prazo': texto}
         else:
             situacao_label = ''
             if self.origem == 'movimentacao':
@@ -610,8 +694,8 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
 
             ctx = {
                 'processo': processo,
-                'parte': recorrente or 'parte',
-                'recorrente': recorrente or 'não identificado',
+                'parte': parte_documento or 'parte',
+                'recorrente': recorrente or '',
                 'data': date.today().strftime('%d/%m/%Y'),
                 'servidor': servidor,
                 'servidor_cargo': servidor_cargo,
@@ -646,7 +730,7 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                     request.user, doc,
                     tipo_prazo=tipo,
                     origem=self.origem,
-                    parte=recorrente or parte or '',
+                    parte=parte_documento or parte or '',
                     status='gerada',
                     data_intimacao=data_inicio,
                     data_inicio=data_inicio,

@@ -246,12 +246,16 @@
                         </select>
                         <label style="font-size:12px; color:#374151;">Evento do recurso:</label>
                         <input type="text" name="evento_recurso" value="{{ item.evento_recurso }}" placeholder="ex.: 55" style="width:80px; padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
-                        <label style="font-size:12px; color:#374151;">Evento da intimação (sentença/embargos):</label>
+                        <label style="font-size:12px; color:#374151;">Evento da intimação (sentença/embargos/contrarrazões):</label>
                         <input type="text" name="evento_intimacao" value="{{ item.evento_intimacao }}" placeholder="ex.: 48" style="width:80px; padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
                     </div>
                     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px; width:100%;">
                         <label style="font-size:12px; color:#374151;">Recorrente:</label>
                         <input type="text" name="recorrente" value="{{ item.recorrente }}" placeholder="nome do recorrente" style="flex:1; min-width:220px; padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px; width:100%;">
+                        <label style="font-size:12px; color:#374151;">Parte intimada/recorrida:</label>
+                        <input type="text" name="parte" value="{{ item.parte_intimada }}" placeholder="opcional; o sistema tenta extrair do evento" style="flex:1; min-width:220px; padding:5px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px;">
                     </div>
                 </div>
 
@@ -314,7 +318,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const marcado = card.querySelector('.tipo-radio:checked');
             const valor = marcado ? marcado.value : '';
             const ehDecurso = valor === 'decurso_pagamento';
-            const ehRecurso = valor === 'recurso_inominado';
+            const ehRecurso = valor === 'recurso_inominado'
+                || valor === 'contrarrazoes';
 
             if (camposData) {
                 camposData.style.display = ehDecurso ? 'none' : 'flex';
