@@ -6,8 +6,9 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from processes.models import DocumentTemplate
+from projudi.certidao_constants import NOME_CERTIDAO_CREDITO
 
-NOME_MODELO = 'Certidão de Crédito — Execução Arquivada'
+NOME_MODELO = NOME_CERTIDAO_CREDITO
 
 
 class Command(BaseCommand):

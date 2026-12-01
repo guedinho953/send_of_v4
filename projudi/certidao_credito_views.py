@@ -20,8 +20,9 @@ from projudi.certidao_credito import (
     contexto_certidao_credito, extrair_valores_texto,
 )
 from projudi.models import CertidaoRegistro
+from projudi.certidao_constants import NOME_CERTIDAO_CREDITO
 
-NOME_MODELO = 'Certidão de Crédito — Execução Arquivada'
+NOME_MODELO = NOME_CERTIDAO_CREDITO
 
 
 class CertidaoCreditoView(LoginRequiredMixin, View):
@@ -208,7 +209,9 @@ class CertidaoCreditoView(LoginRequiredMixin, View):
             template=modelo,
             sequential_number=seq,
             year=datetime.now().year,
-            recipient_name=f'Certidão de Crédito — {process.number}',
+            recipient_name=(
+                f'Movimentação: Certidão de Crédito — {process.number}'
+            ),
             html_content=html,
         )
         registro = CertidaoRegistro.objects.create(

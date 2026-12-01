@@ -127,6 +127,13 @@
             embargado.
             {% endif %}
         </div>
+        {% elif item.eh_credito %}
+        <div style="margin-bottom:12px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:6px; padding:10px 12px; font-size:12px; color:#065f46; line-height:1.5;">
+            <strong>Certidão de Crédito — execução arquivada.</strong>
+            A intimação será dirigida ao exequente/promovente, no polo ativo,
+            para ciência da certidão em <strong>5 dias úteis</strong>.
+            Confira o nome da parte antes de executar a ação no Projudi.
+        </div>
         {% elif item.eh_recurso %}
         <div style="margin-bottom:12px; background:#fef3c7; border-left:4px solid #f59e0b; border-radius:6px; padding:10px 12px; font-size:12px; color:#92400e; line-height:1.5;">
             <strong>Não foi possível identificar a situação da certidão.</strong>
@@ -173,6 +180,16 @@
                 📨 Apenas intimar embargado (15 dias)
                 {% else %}
                 📎📨 Juntar certidão + intimar embargado (15 dias)
+                {% endif %}
+            </button>
+            {% elif item.eh_credito and item.pode_intimar %}
+            <button type="submit" name="acao" value="{% if documento.exported_to_projudi %}intimar{% else %}juntar_intimar{% endif %}"
+                    class="btn" style="background:#0f766e; border-color:#0f766e;"
+                    onclick="return confirm('{% if documento.exported_to_projudi %}Intimar o exequente/promovente para ciência da Certidão de Crédito em 5 dias úteis?{% else %}Juntar a Certidão de Crédito e intimar o exequente/promovente para ciência em 5 dias úteis?{% endif %}');">
+                {% if documento.exported_to_projudi %}
+                📨 Apenas intimar exequente (5 dias)
+                {% else %}
+                📎📨 Juntar certidão + intimar exequente (5 dias)
                 {% endif %}
             </button>
             {% elif item.eh_embargos and documento.exported_to_projudi %}

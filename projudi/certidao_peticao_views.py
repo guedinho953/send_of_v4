@@ -12,7 +12,9 @@ from django.views import View
 from django.views.generic import TemplateView
 
 from .assinantes import ASSINANTE_PADRAO, ASSINANTES
-from .certidao_constants import NOME_CERTIDAO_CUSTAS
+from .certidao_constants import (
+    NOME_CERTIDAO_CREDITO, NOME_CERTIDAO_CUSTAS,
+)
 from .cumprimento_service import CumprimentoService
 from .peticao_service import (
     MEIO_LABEL, TIPOS, TIPOS_PETICAO, PeticaoQueueService,
@@ -763,6 +765,8 @@ class CertidaoPeticaoPreviewView(LoginRequiredMixin, TemplateView):
 
     Permite voltar à certidão depois de uma juntada parcial (por exemplo,
     certidão juntada mas intimação falhou) e usar a ação "Apenas intimar".
+    Também trata a Certidão de Crédito, cuja intimação é dirigida ao
+    exequente/promovente no polo ativo.
     Os detalhes internos da geração não são recuperados nesta tela — só o
     corpo da certidão e as ações de juntada/intimação.
     """
@@ -781,6 +785,7 @@ class CertidaoPeticaoPreviewView(LoginRequiredMixin, TemplateView):
         rotulo = doc.template.name if doc.template else 'Certidão'
         eh_recurso = rotulo == 'Certidão de Recurso Inominado'
         eh_embargos = rotulo == 'Certidão de Impugnação/Embargos à Execução'
+        eh_credito = rotulo == NOME_CERTIDAO_CREDITO
         origem = (
             'movimentacao'
             if (doc.recipient_name or '').startswith('Movimentação:')
@@ -819,6 +824,15 @@ class CertidaoPeticaoPreviewView(LoginRequiredMixin, TemplateView):
                 )
                 if m_evento:
                     evento_impugnacao = m_evento.group(1)
+        situacao_label = ''
+        if eh_embargos and situacao_embargos == 'tempestivo':
+            situacao_label = 'Embargos tempestivos'
+        elif eh_embargos:
+            situacao_label = 'Embargos intempestivos'
+        elif eh_credito:
+            situacao_label = (
+                'Certidão de crédito — ciência do exequente/promovente'
+            )
         context.update({
             'documento': doc,
             'html_content': doc.html_content,
@@ -838,6 +852,7 @@ class CertidaoPeticaoPreviewView(LoginRequiredMixin, TemplateView):
                 'tipo': '',
                 'eh_recurso': eh_recurso,
                 'eh_embargos': eh_embargos,
+                'eh_credito': eh_credito,
                 'situacao_recurso': situacao,
                 'situacao_embargos': situacao_embargos,
                 'evento_impugnacao': evento_impugnacao,
@@ -846,15 +861,11 @@ class CertidaoPeticaoPreviewView(LoginRequiredMixin, TemplateView):
                         'preparo', 'intempestivo', 'gratuidade',
                     ))
                     or (eh_embargos and situacao_embargos == 'tempestivo')
+                    or eh_credito
                 ),
                 'polo_recorrente': '',
                 'tipo_label': rotulo,
-                'situacao_label': (
-                    'Embargos tempestivos'
-                    if eh_embargos and situacao_embargos == 'tempestivo'
-                    else 'Embargos intempestivos'
-                    if eh_embargos else ''
-                ),
+                'situacao_label': situacao_label,
                 'recorrente': '',
                 'evento_recurso': '',
                 'evento_recurso_numero': (
@@ -882,7 +893,8 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
 
     A certidão é inserida na movimentação 581 (com assinatura) e, em seguida,
     é feita a intimação conforme a situação da certidão: parte contrária
-    (contrarrazões) ou recorrente (ciência da intempestividade).
+    (contrarrazões), recorrente (ciência da intempestividade) ou
+    exequente/promovente (ciência da certidão de crédito).
 
     Ações aceitas:
       - juntar: apenas junta a certidão;
@@ -927,16 +939,18 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
         eh_embargos = (
             rotulo_certidao == 'Certidão de Impugnação/Embargos à Execução'
         )
+        eh_credito = rotulo_certidao == NOME_CERTIDAO_CREDITO
         acao = (request.POST.get('acao') or 'juntar_intimar').strip().lower()
         if acao not in ('juntar', 'intimar', 'juntar_intimar'):
             messages.error(request, 'Ação inválida.')
             return self._preview_redirect(doc)
         if acao in ('intimar', 'juntar_intimar') and not (
-                eh_recurso or eh_embargos):
+                eh_recurso or eh_embargos or eh_credito):
             messages.error(
                 request,
                 'A intimação só se aplica às certidões de recurso '
-                'inominado e de impugnação/embargos à execução.'
+                'inominado, de impugnação/embargos à execução e de '
+                'crédito.'
             )
             return self._preview_redirect(doc)
 
@@ -1007,6 +1021,10 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
         if eh_embargos:
             # O embargado é o exequente/credor (polo ativo).
             polo = 'autores'
+        elif eh_credito:
+            # A certidão de crédito é dada para ciência do
+            # exequente/promovente, sempre no polo ativo.
+            polo = 'autores'
 
         observacao = (
             request.POST.get('observacao_juntada') or ''
@@ -1045,6 +1063,11 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
         certidao_juntada = bool(doc.exported_to_projudi)
         if acao in ('juntar', 'juntar_intimar') and not certidao_juntada:
             try:
+                if eh_credito and not observacao:
+                    observacao = (
+                        'Juntada da Certidão de Crédito — '
+                        'Execução Arquivada.'
+                    )
                 observacao_mov = (
                     observacao
                     if (eh_embargos or origem_certidao == 'movimentacao')
@@ -1142,7 +1165,18 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
                 f' (evento {evento_recurso})' if evento_recurso else ''
             )
 
-            if eh_embargos:
+            if eh_credito:
+                observacao_intimacao = (
+                    'Intime-se o(a) exequente/promovente para ciência da '
+                    'Certidão de Crédito, conforme certidão em anexo.'
+                )
+                prazo_dias = '5'
+                prazo_codigo = '2'
+                rotulo_intimacao = (
+                    'exequente/promovente para ciência da certidão de '
+                    'crédito em 5 dias úteis'
+                )
+            elif eh_embargos:
                 observacao_intimacao = (
                     'Intime-se o(a) embargado(a) para, querendo, no prazo '
                     'de 15 (quinze) dias úteis, apresentar '
@@ -1230,7 +1264,12 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
             )
             return self._preview_redirect(doc)
 
-        if eh_embargos:
+        if eh_credito:
+            mensagem = (
+                '✅ Certidão de Crédito juntada e exequente/promovente '
+                'intimado(a) para ciência em 5 dias úteis.'
+            )
+        elif eh_embargos:
             mensagem = (
                 '✅ Certidão juntada e embargado(a) intimado(a) para '
                 'manifestação sobre os embargos em 15 dias úteis.'
