@@ -42,6 +42,7 @@ class CertidaoCreditoView(LoginRequiredMixin, View):
             'evento_valor': '',
             'texto_evento': '',
             'valores_encontrados': [],
+            'evento_contadoria': '',
             'valor_total': '',
             'valor_principal': '',
             'honorarios': '',
@@ -72,6 +73,7 @@ class CertidaoCreditoView(LoginRequiredMixin, View):
         evento_valor = (request.POST.get('evento_valor') or '').strip()
         texto_evento = (request.POST.get('texto_evento') or '').strip()
         valores_encontrados = []
+        calculo_valores = {}
         acao = (request.POST.get('acao') or 'gerar').strip()
         dados = {
             'processo': processo,
@@ -131,6 +133,7 @@ class CertidaoCreditoView(LoginRequiredMixin, View):
                 return render(
                     request, self.template_name, self._contexto(**dados))
             valores = extrair_valores_texto(texto)
+            calculo_valores = valores
             valores_encontrados = valores.get('valores_encontrados') or []
             dados.update({
                 'texto_evento': texto[:4000],
@@ -149,6 +152,11 @@ class CertidaoCreditoView(LoginRequiredMixin, View):
                 'gerar a certidão.')
             return render(
                 request, self.template_name, self._contexto(**dados))
+
+        if not calculo_valores and texto_evento:
+            calculo_valores = extrair_valores_texto(texto_evento)
+            valores_encontrados = (
+                calculo_valores.get('valores_encontrados') or [])
 
         if not dados['data']:
             dados['data'] = datetime.now().strftime('%d/%m/%Y')
@@ -173,6 +181,8 @@ class CertidaoCreditoView(LoginRequiredMixin, View):
             usar_contadoria=dados['usar_contadoria'],
             incluir_transito=dados['incluir_transito'],
             evento_transito=dados['evento_transito'],
+            evento_contadoria=(
+                evento_valor if dados['usar_contadoria'] else ''),
         )
         html = Template(modelo.html_template).render(Context(ctx))
 
@@ -214,6 +224,16 @@ class CertidaoCreditoView(LoginRequiredMixin, View):
                 'incluir_transito': dados['incluir_transito'],
                 'evento_transito': dados['evento_transito'],
                 'usar_contadoria': dados['usar_contadoria'],
+                'evento_contadoria': (
+                    evento_valor if dados['usar_contadoria'] else ''),
+                'calculo_contadoria': (
+                    {
+                        'evento': evento_valor,
+                        'valores': calculo_valores,
+                        'texto': texto_evento[:2000],
+                    }
+                    if calculo_valores else {}
+                ),
             },
         )
         messages.success(

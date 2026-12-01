@@ -21,7 +21,7 @@ def gerar_certidao_credito(
         data_emissao='', valor_total='', valor_principal='',
         honorarios='', usar_contadoria=False, incluir_transito=False,
         evento_transito='848', evento_valor='', valores_encontrados=None,
-        proximo='detalhe'):
+        evento_contadoria='', calculo_contadoria=None, proximo='detalhe'):
     """Gera o HTML e o registro da certidão de crédito."""
     modelo = DocumentTemplate.objects.filter(
         name=NOME_MODELO,
@@ -48,6 +48,7 @@ def gerar_certidao_credito(
         usar_contadoria=usar_contadoria,
         incluir_transito=incluir_transito,
         evento_transito=evento_transito,
+        evento_contadoria=evento_contadoria,
     )
     html = Template(modelo.html_template).render(Context(ctx))
 
@@ -89,6 +90,8 @@ def gerar_certidao_credito(
             'incluir_transito': incluir_transito,
             'evento_transito': evento_transito,
             'usar_contadoria': usar_contadoria,
+            'evento_contadoria': evento_contadoria,
+            'calculo_contadoria': calculo_contadoria or {},
             'proximo': proximo,
         },
     )

@@ -10,7 +10,9 @@ from django.urls import reverse
 
 from accounts.models import Tenant
 from processes.models import DocumentTemplate, Party, Process
-from projudi.certidao_credito import contexto_certidao_credito
+from projudi.certidao_credito import (
+    contexto_certidao_credito, extrair_valores_texto,
+)
 from projudi.certidao_credito_service import NOME_MODELO
 from projudi.juntar_service import _polo_intimacao, _prazo_intimacao
 from projudi.models import PrazoDjenRecord
@@ -49,6 +51,15 @@ class CertidaoCreditoTest(TestCase):
                 '{{ valor_total }}|{{ observacao_valor }}|'
                 '{% if incluir_transito %}{{ evento_transito }}{% endif %}'
                 '</p>'))
+
+    def test_extrai_resultado_de_calculo_da_contadoria(self):
+        valores = extrair_valores_texto(
+            'Principal R$ 1.000,00; juros R$ 100,00; '
+            'honorários R$ 200,00; total do débito R$ 1.300,00.')
+        self.assertEqual(valores['total'], '1.300,00')
+        self.assertEqual(valores['valor_principal'], '1.000,00')
+        self.assertEqual(valores['juros'], '100,00')
+        self.assertEqual(valores['honorarios'], '200,00')
 
     def test_contexto_extrai_partes_e_valores(self):
         ctx = contexto_certidao_credito(

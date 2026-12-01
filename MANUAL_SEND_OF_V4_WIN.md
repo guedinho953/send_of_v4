@@ -1158,8 +1158,10 @@ Opções da tela:
 - **valor manual** — total, principal e honorários;
 - **buscar valor no evento (xx)** — lê o evento no Projudi e tenta
   extrair total/principal/honorários do texto;
-- **contadoria do juízo** — opcional; registra que o valor será apurado
-  pela contadoria e já pré-seleciona a ação de contadoria;
+- **contadoria do juízo** — opcional; lê o evento do cálculo e tenta
+  extrair total, principal, juros, correção, custas e honorários; registra
+  o resultado em `prazo_info["calculo_contadoria"]` para reutilização e
+  já pré-seleciona a ação de contadoria;
 - **trânsito em julgado** — opcional; inclui o evento 848 (editável);
 - **depois de gerar** — abrir o detalhe ou direto o **Juntar/Intimar**.
 

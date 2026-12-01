@@ -56,7 +56,11 @@ def _juntar(partes, atributo):
 
 
 def extrair_valores_texto(texto):
-    """Tenta separar total, principal e honorários de um texto de evento."""
+    """Extrai valores de um evento, inclusive resultado de contadoria.
+
+    Serve para a Certidão de Crédito e pode ser reutilizado por outros
+    fluxos que leiam cálculos/decisões no Projudi.
+    """
     bruto = str(texto or '')
     valores = re.findall(r'R\$\s*([\d.]+,\d{2})', bruto)
     if not valores:
@@ -65,26 +69,37 @@ def extrair_valores_texto(texto):
     def apos(rotulos):
         for rotulo in rotulos:
             achado = re.search(
-                rf'{rotulo}[^\d]{{0,100}}R\$\s*([\d.]+,\d{{2}})',
+                rf'{rotulo}[^\d]{{0,120}}R\$\s*([\d.]+,\d{{2}})',
                 bruto, re.IGNORECASE | re.DOTALL,
             )
             if achado:
                 return achado.group(1)
         return ''
 
-    total = apos(('valor\\s+total', 'total\\s+da\\s+execução',
-                  'total\\s+do\\s+débito', 'total'))
+    total = apos((
+        'total\\s+do\\s+débito', 'débito\\s+total',
+        'valor\\s+total', 'total\\s+a\\s+pagar',
+        'valor\\s+devido', 'total\\s+geral', 'total',
+    ))
     principal = apos(('principal',))
     honorarios = apos(('honorários', 'honorarios'))
+    juros = apos(('juros',))
+    correcao = apos(('correção\\s+monetária', 'correcao\\s+monetaria'))
+    custas = apos(('custas',))
+
     if not total and valores:
         # Sem rótulo: usa o maior valor monetário encontrado.
         def _chave(valor):
             return Decimal(valor.replace('.', '').replace(',', '.'))
         total = max(valores, key=_chave)
     return {
+        'total': total,
         'valor_total': total,
         'valor_principal': principal,
         'honorarios': honorarios,
+        'juros': juros,
+        'correcao_monetaria': correcao,
+        'custas': custas,
         'valores_encontrados': valores,
     }
 
@@ -116,7 +131,8 @@ def contexto_certidao_credito(
         process, *, servidor='', servidor_cargo='',
         data_emissao=None, valor_total='', valor_principal='',
         honorarios='', usar_contadoria=False,
-        incluir_transito=False, evento_transito=''):
+        incluir_transito=False, evento_transito='',
+        evento_contadoria=''):
     """Monta o contexto da certidão de crédito a partir do processo."""
     partes = list(process.parties.all())
     exequentes = [
@@ -155,6 +171,19 @@ def contexto_certidao_credito(
     exequente = _grupo(exequentes)
     executado = _grupo(executados)
 
+    if usar_contadoria:
+        if valor_total or valor_principal or honorarios:
+            observacao_valor = 'Cálculo conforme contadoria do juízo'
+            if str(evento_contadoria or '').strip().isdigit():
+                observacao_valor += (
+                    f', evento {str(evento_contadoria).strip()}')
+            observacao_valor += '.'
+        else:
+            observacao_valor = (
+                'Valor total a ser apurado pela contadoria do juízo.')
+    else:
+        observacao_valor = ''
+
     return {
         'processo': process.number,
         'vara_nome': vara_nome,
@@ -178,9 +207,8 @@ def contexto_certidao_credito(
             valor_total or getattr(process, 'value', None)),
         'valor_principal': _fmt_moeda(valor_principal),
         'honorarios': _fmt_moeda(honorarios),
-        'observacao_valor': (
-            'Valor total a ser apurado pela contadoria do juízo.'
-            if usar_contadoria else ''),
+        'observacao_valor': observacao_valor,
+        'evento_contadoria': str(evento_contadoria or '').strip(),
         'incluir_transito': bool(incluir_transito),
         'evento_transito': str(evento_transito or '848').strip(),
         'data': _fmt_data(data_emissao or date.today()),

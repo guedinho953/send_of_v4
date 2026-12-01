@@ -51,6 +51,9 @@ class Command(BaseCommand):
             '--usar-contadoria', action='store_true',
             help='Indica que o valor será apurado pela contadoria.')
         parser.add_argument(
+            '--evento-contadoria', default='',
+            help='Evento do cálculo da contadoria (opcional).')
+        parser.add_argument(
             '--incluir-transito', action='store_true',
             help='Inclui a certidão do trânsito em julgado.')
         parser.add_argument(
@@ -103,6 +106,7 @@ class Command(BaseCommand):
             usar_contadoria=bool(options.get('usar_contadoria')),
             incluir_transito=bool(options.get('incluir_transito')),
             evento_transito=options.get('evento_transito') or '848',
+            evento_contadoria=options.get('evento_contadoria') or '',
         )
         html = Template(template.html_template).render(Context(ctx))
 
