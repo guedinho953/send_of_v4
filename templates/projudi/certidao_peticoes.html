@@ -202,12 +202,13 @@
                 </div>
                 <div class="modelo-grid">
                     {% for chave, info in itens_grupo.items %}
-                    <label class="modelo-card {% if item.tipo == chave %}sugerido{% endif %}{% if chave == 'decurso_pagamento' and item.tipo != chave %} destaque{% endif %}">
+                    <label class="modelo-card {% if item.tipo == chave %}sugerido{% endif %}{% if chave == 'decurso_pagamento' or chave == 'tempestividade_embargos_execucao' and item.tipo != chave %} destaque{% endif %}">
                         <input type="radio" name="tipo" value="{{ chave }}"
                                class="tipo-radio" required
                                {% if item.tipo == chave %}checked{% endif %}>
                         <span class="modelo-titulo">{{ info.label }}</span>
                         <span class="modelo-dias">{{ info.dias }} dias</span>
+                        {% if chave == 'tempestividade_embargos_execucao' %}<span class="badge-sugerido">★ Destaque</span>{% endif %}
                         {% if item.tipo == chave %}<span class="badge-sugerido">Sugerido</span>{% endif %}
                         <span class="modelo-desc">{{ info.descricao }}</span>
                     </label>

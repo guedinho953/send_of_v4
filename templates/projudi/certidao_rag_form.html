@@ -56,7 +56,7 @@
                     <option value="">Selecione um modelo para copiar o texto...</option>
                     {% for m in modelos_base %}
                     <option value="{{ m.id }}" {% if modelo_base == m.id|stringformat:'s' %}selected{% endif %}>
-                        {{ m.name }}
+                        {% if m.name == 'Certidão de Tempestividade dos Embargos à Execução' %}★ {% endif %}{{ m.name }}
                     </option>
                     {% endfor %}
                 </select>
@@ -223,7 +223,7 @@
                     <optgroup label="{{ grupo }}">
                         {% for t in tipos_grupo %}
                         <option value="{{ t.valor }}" {% if tipo_certidao == t.valor %}selected{% endif %}>
-                            {{ t.label }}
+                            {% if t.valor == 'tempestividade_embargos_execucao' %}★ {% endif %}{{ t.label }}
                         </option>
                         {% endfor %}
                     </optgroup>
@@ -299,12 +299,16 @@
                 <code>{% templatetag openvariable %} peticao {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} recurso {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} evento_impugnacao {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} evento_despacho {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} seguranca_juizo {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} seguranca_juizo_texto {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} situacao_embargos {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} tempestividade {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} resultado_tempestividade {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} data_protocolo {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} evento_intimacao {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} data_inicio {% templatetag closevariable %}</code>,
+                <code>{% templatetag openvariable %} data_inicio_contagem {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} data_intimacao {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} ultimo_dia {% templatetag closevariable %}</code>,
                 <code>{% templatetag openvariable %} data_decurso {% templatetag closevariable %}</code>,
