@@ -690,6 +690,11 @@ function atualizarAssinatura() {
                     card.dataset.temCertidao = '0';
                     card.dataset.bloqueado = '1';
                     card.classList.add('mov-bloqueado');
+                    const badge = card.querySelector('.badge-rag');
+                    if (badge) {
+                        badge.textContent = '🚫 Não executar';
+                        badge.style.display = 'inline-block';
+                    }
                     const nota = card.querySelector('.rag-nota');
                     if (nota) {
                         nota.textContent = dados.mensagem || (
