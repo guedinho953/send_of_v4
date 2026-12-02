@@ -20,6 +20,60 @@ if PROJECT_ROOT not in sys.path:
 
 from .models import MovimentacaoRecord, MovimentacaoLog
 
+# Seleção de partes no painel de intimação (Autoras/Rés).
+# - se config.nome: seleciona somente as partes cujo nome contém o texto;
+# - se config.texto: tenta achar o nome da parte no despacho; sem match,
+#   marca todas as partes do polo individualmente;
+# - sem nome/texto: marca todas as partes do polo individualmente.
+_JS_SELECIONAR_PARTES = r"""
+(config) => {
+    const normalizar = (valor) => (valor || '')
+        .toUpperCase()
+        .replace(/[^A-Z0-9À-Ü ]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const alvo = normalizar(config.nome);
+    const texto = normalizar(config.texto);
+    const boxes = Array.from(document.querySelectorAll(config.seletor));
+    const info = boxes.map(box => {
+        const tr = box.closest('tr');
+        const tds = tr ? tr.querySelectorAll('td') : [];
+        const nome = normalizar(
+            tds.length > 1 ? tds[1].innerText : (tr ? tr.innerText : '')
+        );
+        return {box, nome};
+    });
+    let escolhidos;
+    if (alvo) {
+        escolhidos = info.filter(item => item.nome.includes(alvo));
+    } else if (texto) {
+        const porTexto = info.filter(item => {
+            if (!item.nome) return false;
+            if (texto.includes(item.nome)) return true;
+            const tokens = item.nome.split(' ').filter(t => t.length >= 4);
+            return tokens.length >= 2
+                && tokens.filter(t => texto.includes(t)).length >= 2;
+        });
+        escolhidos = porTexto.length ? porTexto : info;
+    } else {
+        escolhidos = info;
+    }
+    let marcados = 0;
+    escolhidos.forEach(item => {
+        if (!item.box.checked) {
+            item.box.click();
+            marcados += 1;
+        }
+    });
+    return {
+        marcados: marcados,
+        total: info.length,
+        encontrou: escolhidos.length > 0,
+        automatico: !alvo && !!texto,
+    };
+}
+"""
+
 # Código do localizador → descrição (para pre-check por conteúdo —
 # localizadores compostos tipo "AGUARDAR ASSINAR; PESQUISA DE ENDEREÇO")
 # WSLg: sem renderização por software o Firefox do Playwright abre a janela
@@ -1855,6 +1909,7 @@ class MovimentacaoService:
         # seleciona somente a parte cujo nome contém o texto.
         intimacao_individual: bool = False,
         parte_nome: str = '',
+        texto_despacho: str = '',
         # Quando True, o chamador já verificou que há canal eletrônico e
         # quer pular o pre-check de canal do histórico (AR/mandado).
         forcar_eletronica: bool = False,
@@ -2446,25 +2501,17 @@ class MovimentacaoService:
                     if marcar_autoras:
                         try:
                             if intimacao_individual:
-                                marcados = page.evaluate('''(config) => {
-                                    const alvo = (config.nome || '').trim().toUpperCase();
-                                    let marcados = 0;
-                                    document.querySelectorAll(config.seletor).forEach(box => {
-                                        const tr = box.closest('tr');
-                                        const texto = tr ? tr.innerText.toUpperCase() : '';
-                                        if ((!alvo || texto.includes(alvo)) && !box.checked) {
-                                            box.click();
-                                            marcados += 1;
-                                        }
-                                    });
-                                    return marcados;
-                                }''', {
-                                    'seletor': 'input[name="partesAutora"]',
-                                    'nome': parte_nome,
-                                })
-                                if marcados:
+                                resultado_parte = page.evaluate(
+                                    _JS_SELECIONAR_PARTES, {
+                                        'seletor': 'input[name="partesAutora"]',
+                                        'nome': parte_nome,
+                                        'texto': texto_despacho,
+                                    })
+                                marcados = resultado_parte.get('marcados', 0)
+                                encontrou_parte = resultado_parte.get('encontrou', False)
+                                if encontrou_parte:
                                     parte_individual_encontrada = True
-                                if parte_nome and not marcados:
+                                if parte_nome and not encontrou_parte:
                                     print(f'   ⚠️ Parte autora "{parte_nome}" não encontrada no painel')
                                 else:
                                     print(f'   ✅ Autoras individuais marcadas: {marcados}')
@@ -2492,25 +2539,17 @@ class MovimentacaoService:
                     if marcar_res:
                         try:
                             if intimacao_individual:
-                                marcados = page.evaluate('''(config) => {
-                                    const alvo = (config.nome || '').trim().toUpperCase();
-                                    let marcados = 0;
-                                    document.querySelectorAll(config.seletor).forEach(box => {
-                                        const tr = box.closest('tr');
-                                        const texto = tr ? tr.innerText.toUpperCase() : '';
-                                        if ((!alvo || texto.includes(alvo)) && !box.checked) {
-                                            box.click();
-                                            marcados += 1;
-                                        }
-                                    });
-                                    return marcados;
-                                }''', {
-                                    'seletor': 'input[name="partesRe"]',
-                                    'nome': parte_nome,
-                                })
-                                if marcados:
+                                resultado_parte = page.evaluate(
+                                    _JS_SELECIONAR_PARTES, {
+                                        'seletor': 'input[name="partesRe"]',
+                                        'nome': parte_nome,
+                                        'texto': texto_despacho,
+                                    })
+                                marcados = resultado_parte.get('marcados', 0)
+                                encontrou_parte = resultado_parte.get('encontrou', False)
+                                if encontrou_parte:
                                     parte_individual_encontrada = True
-                                if parte_nome and not marcados:
+                                if parte_nome and not encontrou_parte:
                                     print(f'   ⚠️ Parte ré "{parte_nome}" não encontrada no painel')
                                 else:
                                     print(f'   ✅ Rés individuais marcadas: {marcados}')
@@ -2603,23 +2642,15 @@ class MovimentacaoService:
                         parte_individual_encontrada = False
                         if marcar_autoras:
                             if intimacao_individual:
-                                marcados = page.evaluate('''(config) => {
-                                    const alvo = (config.nome || '').trim().toUpperCase();
-                                    let marcados = 0;
-                                    document.querySelectorAll(config.seletor).forEach(box => {
-                                        const tr = box.closest('tr');
-                                        const texto = tr ? tr.innerText.toUpperCase() : '';
-                                        if ((!alvo || texto.includes(alvo)) && !box.checked) {
-                                            box.click();
-                                            marcados += 1;
-                                        }
-                                    });
-                                    return marcados;
-                                }''', {
-                                    'seletor': 'input[name="partesAutora"]',
-                                    'nome': parte_nome,
-                                })
-                                if marcados:
+                                resultado_parte = page.evaluate(
+                                    _JS_SELECIONAR_PARTES, {
+                                        'seletor': 'input[name="partesAutora"]',
+                                        'nome': parte_nome,
+                                        'texto': texto_despacho,
+                                    })
+                                marcados = resultado_parte.get('marcados', 0)
+                                encontrou_parte = resultado_parte.get('encontrou', False)
+                                if encontrou_parte:
                                     parte_individual_encontrada = True
                                 print(f'   ✅ Autoras individuais (FLUXO B): {marcados}')
                             else:
@@ -2636,23 +2667,15 @@ class MovimentacaoService:
                             print('   ⏭️ Polo sem autoras — aba Autoras NÃO acionada (FLUXO B)')
                         if marcar_res:
                             if intimacao_individual:
-                                marcados = page.evaluate('''(config) => {
-                                    const alvo = (config.nome || '').trim().toUpperCase();
-                                    let marcados = 0;
-                                    document.querySelectorAll(config.seletor).forEach(box => {
-                                        const tr = box.closest('tr');
-                                        const texto = tr ? tr.innerText.toUpperCase() : '';
-                                        if ((!alvo || texto.includes(alvo)) && !box.checked) {
-                                            box.click();
-                                            marcados += 1;
-                                        }
-                                    });
-                                    return marcados;
-                                }''', {
-                                    'seletor': 'input[name="partesRe"]',
-                                    'nome': parte_nome,
-                                })
-                                if marcados:
+                                resultado_parte = page.evaluate(
+                                    _JS_SELECIONAR_PARTES, {
+                                        'seletor': 'input[name="partesRe"]',
+                                        'nome': parte_nome,
+                                        'texto': texto_despacho,
+                                    })
+                                marcados = resultado_parte.get('marcados', 0)
+                                encontrou_parte = resultado_parte.get('encontrou', False)
+                                if encontrou_parte:
                                     parte_individual_encontrada = True
                                 print(f'   ✅ Rés individuais (FLUXO B): {marcados}')
                             else:
@@ -3216,6 +3239,7 @@ class MovimentacaoService:
         polo_intimacao: str = 'todos',
         intimacao_individual: bool = False,
         parte_nome: str = '',
+        texto_despacho: str = '',
     ) -> bool:
         """Executa a intimação PELOS CORREIOS (AR digital) no Projudi.
 
@@ -3255,6 +3279,7 @@ class MovimentacaoService:
             polo_intimacao=polo_intimacao,
             intimacao_individual=intimacao_individual,
             parte_nome=parte_nome,
+            texto_despacho=texto_despacho,
         )
 
     def _expedir_intimacao_ar(self, page, proc_projudi, natureza,

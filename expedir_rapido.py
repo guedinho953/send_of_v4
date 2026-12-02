@@ -1186,6 +1186,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     intimacao_individual=bool(
                         passo.get('intimacao_individual', False)),
                     parte_nome=passo.get('parte_nome') or '',
+                    texto_despacho=texto,
                     fallback_template_id=passo.get('fallback_template_id'),
                     fallback_subtipo=passo.get('fallback_subtipo'),
                     fallback_prazo=passo.get('fallback_prazo'),
@@ -1279,6 +1280,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     intimacao_individual=bool(
                         passo.get('intimacao_individual', False)),
                     parte_nome=passo.get('parte_nome') or '',
+                    texto_despacho=texto,
                     fallback_template_id=passo.get('fallback_template_id'),
                     fallback_subtipo=passo.get('fallback_subtipo'),
                     fallback_prazo=passo.get('fallback_prazo'),
@@ -1362,6 +1364,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     intimacao_individual=bool(
                         passo.get('intimacao_individual', False)),
                     parte_nome=passo.get('parte_nome') or '',
+                    texto_despacho=texto,
                 )
                 if ok:
                     print('   ✅ Intimação pelos correios (AR digital) concluída')

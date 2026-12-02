@@ -625,10 +625,17 @@ Campos aceitos no passo:
 Regras:
 
 - com `parte_nome`, marca somente a parte cujo nome contém o texto;
-- sem `parte_nome`, marca cada parte do polo individualmente;
-- se o nome não for encontrado, a execução é cancelada para não intimar
-  a parte errada;
+- sem `parte_nome`, tenta localizar o nome da parte no texto do despacho;
+  se o despacho citar uma parte, marca somente ela;
+- se o despacho não citar nenhuma parte, marca cada parte do polo
+  individualmente;
+- se o `parte_nome` explícito não for encontrado, a execução é cancelada
+  para não intimar a parte errada;
 - `--sem-individual` no comando configura o polo inteiro.
+
+Exemplo automático: o despacho diz “intime-se o executado BANCO
+BRADESCO...”. Com `intimacao_individual: true` e sem `parte_nome`, o
+sistema encontra “BANCO BRADESCO” no painel e marca somente esse réu.
 
 Exemplo para uma parte ré específica:
 

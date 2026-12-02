@@ -231,6 +231,7 @@ def _executar_sequencia(sequencia, mov, proc_num, texto,
                         intimacao_individual=bool(
                             passo.get('intimacao_individual', False)),
                         parte_nome=passo.get('parte_nome') or '',
+                        texto_despacho=texto,
                         fallback_mandado=(
                             passo.get('fallback') in ('mandado', 'solicitar_mandado',
                                                       'solicitar_expedicao')
