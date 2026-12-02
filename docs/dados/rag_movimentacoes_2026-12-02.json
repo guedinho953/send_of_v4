@@ -1,0 +1,201 @@
+{
+  "exported_at": "2026-12-02T19:35:39",
+  "templates": [],
+  "rags": [
+    {
+      "oficio": "",
+      "despacho_ato": "INTIMAÇÃO DA PARTE AUTORA PARA MANIFESTAÇÃO SOBRE EVENTO XX, NO PRAZO DE 05 DIAS",
+      "despacho_observacao": "DESPACHO ¹ Intime-se a parte autora, através de sua defesa, para ciência e manifestação, acerca do ventilado pela promovida no evento 46, no prazo de 05 dias. Aguarde-se o decurso do prazo para contrarrazões.",
+      "despacho_data": "01/12/2026",
+      "despacho_autor": "",
+      "evento_despacho": "",
+      "evento_peticao": "",
+      "evento_intimacao": "",
+      "intimacoes": [],
+      "import_key": "send_of_v4:local:2647",
+      "cumprimentos": [],
+      "documentos": [
+        {
+          "url": "https://projudi.tjba.jus.br/projudi/listagens/DownloadArquivo?arquivo=210937395",
+          "nome": "Documento — 01/12/2026"
+        }
+      ],
+      "tipo_certidao": "",
+      "tipo_localizador": "",
+      "localizador": "",
+      "tipo_conclusao": "",
+      "juiz_conclusao": "",
+      "situacao_recurso": "",
+      "seguranca_juizo": "",
+      "similaridade_minima": null,
+      "acoes_fluxo": [],
+      "prazo_dias": null,
+      "data_protocolo": "",
+      "modo_saida": "certidao",
+      "observacao_tempestiva": "",
+      "observacao_intempestiva": "",
+      "active": true,
+      "frases_bloqueio": [],
+      "exigir_todas_frases": false,
+      "sequencia_cumprimento": [
+        {
+          "polo": "autores",
+          "tipo": "intimacao_eletronica",
+          "fluxo": "movimentar",
+          "codigo_mov": "581",
+          "observacao": "Intime-se a parte autora, através de sua defesa, para ciência e manifestação acerca o alegado pela promovida {{evento}}, no prazo de 05 dias",
+          "descricao_mov": "Intimação",
+          "fluxo_fallback": true,
+          "tipo_intimacao": "geral",
+          "prazo_intimacao": "2",
+          "motivo_intimacao": "3",
+          "intimacao_individual": true
+        }
+      ],
+      "processo": "0002377-30.2026.8.05.0191",
+      "suggested_templates": []
+    },
+    {
+      "oficio": "",
+      "despacho_ato": "INTIMACAO DO EXECUTADO PARA CUMPRIMENTO DE SENTENÇA 15 DIAS",
+      "despacho_observacao": "DESPACHO ¹ 1 - Intime(m)-se o(a)(s) executado(a)(s) para cumprir(em) a sentença/acórdão, no prazo de 15 dias, a partir de quando, caso não a cumpra, passará a incidir sobre o montante da condenação a multa de 10% prevista no art. 523, § 1º, do CPC, sem prejuízo de eventual multa penal acordada;",
+      "despacho_data": "01/12/2026",
+      "despacho_autor": "",
+      "evento_despacho": "",
+      "evento_peticao": "",
+      "evento_intimacao": "",
+      "intimacoes": [],
+      "import_key": "send_of_v4:local:2648",
+      "cumprimentos": [],
+      "documentos": [
+        {
+          "url": "https://projudi.tjba.jus.br/projudi/listagens/DownloadArquivo?arquivo=210937181",
+          "nome": "Documento — 01/12/2026"
+        }
+      ],
+      "tipo_certidao": "",
+      "tipo_localizador": "",
+      "localizador": "",
+      "tipo_conclusao": "",
+      "juiz_conclusao": "",
+      "situacao_recurso": "",
+      "seguranca_juizo": "",
+      "similaridade_minima": null,
+      "acoes_fluxo": [],
+      "prazo_dias": null,
+      "data_protocolo": "",
+      "modo_saida": "certidao",
+      "observacao_tempestiva": "",
+      "observacao_intempestiva": "",
+      "active": true,
+      "frases_bloqueio": [],
+      "exigir_todas_frases": false,
+      "sequencia_cumprimento": [
+        {
+          "polo": "res",
+          "tipo": "intimacao_eletronica",
+          "fluxo": "movimentar",
+          "codigo_mov": "581",
+          "observacao": "Intime(m)-se o(a)(s) executado(a)(s) para cumprir(em) a sentença/acórdão, no prazo de 15 dias, a partir de quando, caso não a cumpra, passará a incidir sobre o montante da condenação a multa de 10% prevista no art. 523, § 1º, do CPC, sem prejuízo de eventual multa penal acordada;",
+          "descricao_mov": "Liminar",
+          "fluxo_fallback": true,
+          "tipo_intimacao": "geral",
+          "prazo_intimacao": "4",
+          "motivo_intimacao": "3"
+        }
+      ],
+      "processo": "0003090-05.2026.8.05.0191",
+      "suggested_templates": []
+    },
+    {
+      "oficio": "",
+      "despacho_ato": "REMESSA À CONTADORIA - DIVERGENCIA DE VALORES - EVENTO - C/ PRAZO DE RESPOSTA",
+      "despacho_observacao": "Ante a divergência de valores apontada no evento nº 103, remetam-se os autos à contadoria, para conferência das contas, tendo prazo de 10 dias para resposta. Apresentada a memória discriminada do cálculo, conceda-se vista às partes para manifestação no prazo comum de 05 dias.",
+      "despacho_data": "",
+      "despacho_autor": "",
+      "evento_despacho": "",
+      "evento_peticao": "",
+      "evento_intimacao": "",
+      "intimacoes": [],
+      "import_key": "send_of_v4:local:2650",
+      "cumprimentos": [],
+      "documentos": [],
+      "tipo_certidao": "",
+      "tipo_localizador": "",
+      "localizador": "",
+      "tipo_conclusao": "",
+      "juiz_conclusao": "",
+      "situacao_recurso": "",
+      "seguranca_juizo": "",
+      "similaridade_minima": 40,
+      "acoes_fluxo": [],
+      "prazo_dias": null,
+      "data_protocolo": "",
+      "modo_saida": "certidao",
+      "observacao_tempestiva": "",
+      "observacao_intempestiva": "",
+      "active": true,
+      "frases_bloqueio": [],
+      "exigir_todas_frases": false,
+      "sequencia_cumprimento": [
+        {
+          "tipo": "contadoria",
+          "codigo_mov": "11383",
+          "observacao": "Ante a divergência de valores apontada {{evento_divergencia_citacao}}, remetam-se os autos à contadoria, para conferência das contas, tendo prazo de {{prazo}} dias para resposta. Apresentada a memória discriminada do cálculo, conceda-se vista às partes para manifestação no prazo comum de {{prazo_comum}} dias.",
+          "descricao_mov": "Remessa à Contadoria",
+          "enviar_contador": true
+        }
+      ],
+      "processo": "0000414-84.2026.8.05.0191",
+      "suggested_templates": []
+    },
+    {
+      "oficio": "",
+      "despacho_ato": "REMESSA À CONTADORIA - DIVERGÊNCIA DE VALORES - VÁRIOS EVENTOS - PRAZO 30 DIAS P RESP",
+      "despacho_observacao": "vistos, etc... No evento  foi proferida sentença extinguindo a execução com relação à obrigação de pagar, prosseguindo-se o feito com relação à obrigação de fazer. Ante a divergência de valores apontada nos eventos 111/112 e 130, remetam-se os autos à contadoria, para conferência das contas, tendo prazo de 30 dias para resposta, nos termos do 524, § 2º, do CPC, devendo ser observada a data de postagem do produto nos correios. Apresentada a memória discriminada do cálculo, conceda-se vista às partes para manifestação no prazo comum de 05 dias.",
+      "despacho_data": "01/12/2026",
+      "despacho_autor": "",
+      "evento_despacho": "",
+      "evento_peticao": "",
+      "evento_intimacao": "",
+      "intimacoes": [],
+      "import_key": "send_of_v4:local:2651",
+      "cumprimentos": [],
+      "documentos": [
+        {
+          "url": "https://projudi.tjba.jus.br/projudi/listagens/DownloadArquivo?arquivo=210938131",
+          "nome": "Documento — 01/12/2026"
+        }
+      ],
+      "tipo_certidao": "",
+      "tipo_localizador": "",
+      "localizador": "",
+      "tipo_conclusao": "",
+      "juiz_conclusao": "",
+      "situacao_recurso": "",
+      "seguranca_juizo": "",
+      "similaridade_minima": null,
+      "acoes_fluxo": [],
+      "prazo_dias": null,
+      "data_protocolo": "",
+      "modo_saida": "certidao",
+      "observacao_tempestiva": "",
+      "observacao_intempestiva": "",
+      "active": true,
+      "frases_bloqueio": [],
+      "exigir_todas_frases": false,
+      "sequencia_cumprimento": [
+        {
+          "tipo": "contadoria",
+          "codigo_mov": "11383",
+          "observacao": "Ante a divergência de valores apontada {{evento_divergencia_citacao}}, remetam-se os autos à contadoria, para conferência das contas, tendo prazo de {{prazo}} dias para resposta, nos termos do 524, § 2º, do CPC, devendo ser observada a data de postagem do produto nos correios. Apresentada a memória discriminada do cálculo, conceda-se vista às partes para manifestação no prazo comum de {{prazo_comum}} dias.",
+          "descricao_mov": "Remessa à Contadoria",
+          "enviar_contador": true
+        }
+      ],
+      "processo": "0001186-47.2026.8.05.0191",
+      "suggested_templates": []
+    }
+  ],
+  "bens_eventos": []
+}
