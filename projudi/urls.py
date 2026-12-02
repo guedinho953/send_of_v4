@@ -87,6 +87,7 @@ urlpatterns = [
     path('calendario/dados/', calendario_views.CalendarioDadosView.as_view(), name='calendario_dados'),
     path('calendario/calcular/', calendario_views.CalcularPrazoView.as_view(), name='calcular_prazo'),
     path('calendario/marcar/', calendario_views.MarcarDiaView.as_view(), name='marcar_dia'),
+    path('calendario/remover/', calendario_views.RemoverDiaView.as_view(), name='remover_dia'),
     path('certidoes/', certidao_views.CertidaoHubView.as_view(), name='certidao_hub'),
     path('certidoes/dashboard/', certidao_views.CertidaoDashboardView.as_view(), name='certidao_dashboard'),
     path('certidoes/credito/nova/', certidao_credito_views.CertidaoCreditoView.as_view(), name='certidao_credito_nova'),

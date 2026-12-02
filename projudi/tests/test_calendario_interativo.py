@@ -84,3 +84,23 @@ class CalendarioInterativoTest(TestCase):
             data_inicio=date(2026, 11, 3),
             data_fim=date(2026, 11, 5),
         ).exists())
+
+    def test_remover_marcacao_feriado(self):
+        resposta = self.client.post(
+            reverse('projudi:marcar_dia'),
+            {
+                'data': '2026-10-30',
+                'tipo': 'feriado',
+                'nome': 'Feriado para remover',
+            },
+        )
+        self.assertEqual(resposta.status_code, 200)
+        feriado = Feriado.objects.get(
+            tenant=self.tenant, nome='Feriado para remover')
+        resposta = self.client.post(
+            reverse('projudi:remover_dia'),
+            {'id': feriado.id, 'tipo': 'feriado'},
+        )
+        self.assertEqual(resposta.status_code, 200)
+        feriado.refresh_from_db()
+        self.assertFalse(feriado.is_active)

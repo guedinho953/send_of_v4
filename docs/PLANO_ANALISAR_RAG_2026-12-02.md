@@ -1086,3 +1086,26 @@ Testes locais:
 ```text
 45 testes OK
 ```
+
+## 25. Remover marcação do calendário
+
+Ao clicar em um dia do calendário, o modal mostra as marcações daquele
+dia e um botão **✕ Remover**.
+
+A remoção desativa o feriado/suspensão (`is_active=False`), sem apagar o
+histórico do cadastro.
+
+Endpoint:
+
+```text
+/projudi/calendario/remover/
+```
+
+Depois de remover, o calendário e a calculadora já usam o cadastro
+corrigido.
+
+Testes locais:
+
+```text
+46 testes OK
+```

@@ -140,6 +140,10 @@
     .cal-btn.calc { background:#7c3aed; }
     .cal-msg { font-size:11px; margin-top:7px; min-height:16px; }
     .cal-resultado { margin-top:10px; padding:9px; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; font-size:12px; color:#4c1d95; line-height:1.5; white-space:pre-wrap; }
+    .cal-eventos-dia { margin:8px 0; padding:7px 9px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:7px; font-size:11px; color:#374151; }
+    .cal-evento-linha { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:3px 0; }
+    .cal-remover { border:0; background:#fee2e2; color:#991b1b; border-radius:5px; padding:3px 7px; font-size:10px; cursor:pointer; }
+    .cal-remover:hover { background:#fecaca; }
 </style>
 {% endblock %}
 
@@ -1331,6 +1335,7 @@ function atualizarAssinatura() {
                     <span class="f">Feriado / sem expediente</span>
                     <span class="s">Suspensão de prazo</span>
                 </div>
+                <div id="cal-eventos-dia" class="cal-eventos-dia"></div>
                 <form id="cal-marcar">
                     {% csrf_token %}
                     <div class="cal-form-linha">
@@ -1506,12 +1511,64 @@ function atualizarAssinatura() {
             html += '</button>';
         }
         grid.innerHTML = html;
+        renderEventosDia();
         const hoje = isoHoje();
         const atual = grid.querySelector('[data-date="' + selecionada + '"]');
         if (!atual && hoje) {
             const h = grid.querySelector('[data-date="' + hoje + '"]');
             if (h) h.classList.add('selecionado');
         }
+    }
+
+    function renderEventosDia() {
+        const box = document.getElementById('cal-eventos-dia');
+        const ev = ((dadosAtuais || {}).dias || {})[selecionada] || {};
+        const eventos = ev.eventos || [];
+        box.innerHTML = '';
+        if (!eventos.length) {
+            box.textContent = 'Nenhuma marcação neste dia.';
+            return;
+        }
+        const titulo = document.createElement('strong');
+        titulo.textContent = 'Marcações de ' + formatar(selecionada) + ':';
+        box.appendChild(titulo);
+        eventos.forEach(function (evento) {
+            const linha = document.createElement('div');
+            linha.className = 'cal-evento-linha';
+            const texto = document.createElement('span');
+            texto.textContent = evento.texto + ' (' +
+                (evento.tipo === 'suspensao' ? 'suspensão' : 'feriado') + ')';
+            linha.appendChild(texto);
+            if (evento.id) {
+                const remover = document.createElement('button');
+                remover.type = 'button';
+                remover.className = 'cal-remover';
+                remover.textContent = '✕ Remover';
+                remover.addEventListener('click', async function () {
+                    if (!window.confirm('Remover esta marcação do calendário?')) return;
+                    try {
+                        const resposta = await fetch("{% url 'projudi:remover_dia' %}", {
+                            method: 'POST',
+                            headers: {'X-CSRFToken': csrf},
+                            body: new URLSearchParams({
+                                'id': String(evento.id),
+                                'tipo': evento.tipo
+                            })
+                        });
+                        const dados = await resposta.json();
+                        if (!resposta.ok || !dados.ok) {
+                            throw new Error(dados.erro || 'Não foi possível remover.');
+                        }
+                        await carregar();
+                    } catch (erro) {
+                        msg.textContent = '⚠️ ' + erro.message;
+                        msg.style.color = '#b91c1c';
+                    }
+                });
+                linha.appendChild(remover);
+            }
+            box.appendChild(linha);
+        });
     }
 
     function selecionarDia(iso) {
@@ -1521,6 +1578,7 @@ function atualizarAssinatura() {
         grid.querySelectorAll('.cal-dia').forEach(function (el) {
             el.classList.toggle('selecionado', el.dataset.date === iso);
         });
+        renderEventosDia();
     }
 
     grid.addEventListener('click', function (evento) {

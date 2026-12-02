@@ -29,11 +29,12 @@ def _eventos_do_mes(tenant, ano: int, mes: int):
 
     eventos = {}
 
-    def adicionar(dia, texto, tipo):
+    def adicionar(dia, texto, tipo, objeto_id=None):
         if dia.year == ano and dia.month == mes:
             eventos.setdefault(dia, []).append({
                 'texto': texto,
                 'tipo': tipo,
+                'id': objeto_id,
             })
 
     for feriado in feriados:
@@ -44,11 +45,13 @@ def _eventos_do_mes(tenant, ano: int, mes: int):
                         date(ano, mes, feriado.dia),
                         feriado.nome,
                         'feriado',
+                        feriado.id,
                     )
                 except ValueError:
                     continue
         elif feriado.data:
-            adicionar(feriado.data, feriado.nome, 'feriado')
+            adicionar(
+                feriado.data, feriado.nome, 'feriado', feriado.id)
 
     for suspensao in suspensoes:
         if not suspensao.data_inicio or not suspensao.data_fim:
@@ -59,7 +62,7 @@ def _eventos_do_mes(tenant, ano: int, mes: int):
             date(ano, mes, calendar.monthrange(ano, mes)[1]),
         )
         while dia <= fim:
-            adicionar(dia, suspensao.nome, 'suspensao')
+            adicionar(dia, suspensao.nome, 'suspensao', suspensao.id)
             dia += timedelta(days=1)
     return eventos
 
@@ -318,3 +321,32 @@ class MarcarDiaView(LoginRequiredMixin, View):
             observacao=observacao,
         )
         return JsonResponse({'ok': True, 'id': obj.id, 'tipo': 'feriado'})
+
+
+class RemoverDiaView(LoginRequiredMixin, View):
+    """Desfaz uma marcação de feriado/suspensão feita no calendário."""
+
+    def post(self, request):
+        from projudi.models import Feriado, SuspensaoPrazo
+
+        try:
+            objeto_id = int(request.POST.get('id') or 0)
+        except (TypeError, ValueError):
+            objeto_id = 0
+        tipo = (request.POST.get('tipo') or '').strip().lower()
+        tenant = getattr(request.user, 'tenant', None)
+        if not objeto_id or not tenant:
+            return JsonResponse(
+                {'erro': 'Marcação inválida.'}, status=400)
+        if tipo == 'suspensao':
+            obj = SuspensaoPrazo.objects.filter(
+                id=objeto_id, tenant=tenant).first()
+        else:
+            obj = Feriado.objects.filter(
+                id=objeto_id, tenant=tenant).first()
+        if obj is None:
+            return JsonResponse(
+                {'erro': 'Marcação não encontrada.'}, status=404)
+        obj.is_active = False
+        obj.save(update_fields=['is_active'])
+        return JsonResponse({'ok': True})
