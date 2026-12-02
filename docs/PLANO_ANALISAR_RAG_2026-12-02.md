@@ -469,3 +469,29 @@ Implementar primeiro **Fase 1 + Fase 2 + Fase 3**, porque:
 - têm baixo risco em relação ao restante do sistema.
 
 As fases 4, 5 e 6 podem vir depois, com mais calma.
+
+## 11. Status da implementação local (2026-12-02)
+
+Implementado no branch `feature/certidoes-win`:
+
+- [x] Fase 1 — cache de PDF, cache de sugestão por usuário e análise sob demanda;
+- [x] botão **Analisar 5 (devagar)**;
+- [x] Fase 2 — contrato com `template_nome`, similaridade e alternativas;
+- [x] similaridade mínima por RAG;
+- [x] Fase 3 — `rag_e_bloqueio` e status “Não executar”;
+- [x] Fase 5 parcial — prefetch de processo/modelos no motor de match;
+- [x] testes locais de cache e bloqueio;
+- [x] página inicial da fila não dispara análise por linha.
+
+Ainda não implementado:
+
+- [ ] Fase 4 completa — tabela/colunas do pacote;
+- [ ] Fase 5 completa — cache da lista de movimentações;
+- [ ] Fase 6 — importação dos RAGs de bloqueio e RAG CNP 21828;
+- [ ] Fase 7 completa — testes de UI e importação.
+
+Testes locais:
+
+```text
+19 testes OK
+```
