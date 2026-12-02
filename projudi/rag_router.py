@@ -96,8 +96,13 @@ def _executar_sequencia(sequencia, mov, proc_num, texto,
         print(f'      [{i}/{len(sequencia)}] {tipo}', end='')
 
         try:
-            if tipo == 'movimentacao':
+            if tipo in ('movimentacao', 'contadoria'):
                 service = MovimentacaoService(user)
+                desc_mov_padrao = (
+                    'Remessa à Contadoria'
+                    if tipo == 'contadoria'
+                    else 'Cumprimento de Decisão'
+                )
                 record = service.importar(
                     processo_numero=proc_num,
                     act_verb='movimentacao',
@@ -105,9 +110,11 @@ def _executar_sequencia(sequencia, mov, proc_num, texto,
                     categoria=_mapear_categoria_por_obs(obs or texto),
                     processo_cnj=proc_num,
                     url_processo=mov.get('link_processo', ''),
-                    codigo_movimentacao=str(passo.get('codigo_mov', '581')),
+                    codigo_movimentacao=str(passo.get(
+                        'codigo_mov',
+                        '11343' if tipo == 'contadoria' else '581')),
                     descricao_movimentacao=passo.get(
-                        'descricao_mov', 'Cumprimento de Decisão'),
+                        'descricao_mov', desc_mov_padrao),
                     localizador=passo.get('localizador', ''),
                     tipo_localizador=passo.get('tipo_localizador', ''),
                 )

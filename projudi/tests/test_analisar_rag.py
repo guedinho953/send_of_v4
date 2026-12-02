@@ -488,3 +488,36 @@ class AnalisarRagTest(TestCase):
         resposta = self.client.get(reverse('projudi:rag_movimentacao_nova'))
         self.assertEqual(resposta.status_code, 200)
         self.assertIn('Nova RAG simples a partir de outra', resposta.content.decode('utf-8'))
+
+    @patch('projudi.movimentacao_service.MovimentacaoService')
+    def test_sequencia_contadoria_usa_codigo_11343(self, service_cls):
+        from expedir_rapido import _executar_sequencia_rapido
+
+        class FakeService:
+            def __init__(self, user):
+                self.kwargs = None
+
+            def importar(self, **kwargs):
+                self.kwargs = kwargs
+                return SimpleNamespace(id=123)
+
+            def executar(self, record):
+                return True
+
+        fake = FakeService(self.user)
+        service_cls.return_value = fake
+        _executar_sequencia_rapido(
+            [{
+                'tipo': 'contadoria',
+                'codigo_mov': '11343',
+                'descricao_mov': 'Remessa à Contadoria',
+                'observacao': 'Remetam-se os autos à contadoria.',
+            }],
+            {'link_processo': 'https://projudi/processo'},
+            '0000414-84.2026.8.05.0191',
+            'Despacho de remessa à contadoria.',
+            object(), {}, self.user,
+        )
+        self.assertEqual(fake.kwargs['codigo_movimentacao'], '11343')
+        self.assertEqual(
+            fake.kwargs['descricao_movimentacao'], 'Remessa à Contadoria')

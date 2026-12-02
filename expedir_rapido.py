@@ -740,7 +740,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                 print('   ▶️ Prazo decorrido — seguindo para a intimação.')
                 continue
 
-            if tipo == 'movimentacao':
+            if tipo in ('movimentacao', 'contadoria'):
                 # ── CERTIDÃO DE PRAZO (RAG #2538 etc.): passo 'movimentacao'
                 # com flags de prazo roteia para a MESMA maquinaria do
                 # dashboard (CumprimentoService), gerando a certidão de
@@ -761,7 +761,13 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
 
                 # ── Mov581 GENÉRICA (passo 'movimentacao' normal, sem flags) ──
                 service = MovimentacaoService(user)
-                desc_mov = passo.get('descricao_mov', 'Cumprimento de Decisão')
+                desc_mov = passo.get(
+                    'descricao_mov',
+                    'Remessa à Contadoria'
+                    if tipo == 'contadoria'
+                    else 'Cumprimento de Decisão',
+                )
+                codigo_mov_padrao = '11343' if tipo == 'contadoria' else '581'
                 record = service.importar(
                     processo_numero=proc_num,
                     act_verb='movimentacao',
@@ -769,7 +775,8 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     categoria=_mapear_categoria_por_obs(obs or texto),
                     processo_cnj=proc_num,
                     url_processo=mov.get('link_processo', ''),
-                    codigo_movimentacao=str(passo.get('codigo_mov', '581')),
+                    codigo_movimentacao=str(
+                        passo.get('codigo_mov', codigo_mov_padrao)),
                     descricao_movimentacao=desc_mov,
                     localizador=passo.get('localizador', ''),
                     tipo_localizador=passo.get('tipo_localizador', ''),

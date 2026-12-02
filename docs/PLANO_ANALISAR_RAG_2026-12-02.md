@@ -549,7 +549,7 @@ Pendências de dados:
 Testes locais:
 
 ```text
-32 testes OK
+33 testes OK
 ```
 
 ## 14. RAG de intimação com evento do despacho
@@ -593,7 +593,7 @@ contém apenas tipo + data. Assim o placeholder não fica vazio.
 Testes locais:
 
 ```text
-32 testes OK
+33 testes OK
 ```
 
 ## 15. Intimação individual
@@ -654,7 +654,7 @@ pode ser usado quando for necessário intimar apenas um réu.
 Testes locais:
 
 ```text
-32 testes OK
+33 testes OK
 ```
 
 ## 16. Nova RAG simples a partir de outra
@@ -689,7 +689,7 @@ Links adicionados:
 Testes locais:
 
 ```text
-32 testes OK
+33 testes OK
 ```
 
 ## 17. Origem da RAG no banco
@@ -724,3 +724,34 @@ python manage.py migrate
 ```
 
 e reiniciar o servidor Django.
+
+## 18. RAG de remessa à contadoria
+
+Criada localmente:
+
+```text
+RAG #2650
+Processo: 0000414-84.2026.8.05.0191
+Tipo: contadoria
+Código: 11343
+Descrição: Remessa à Contadoria
+```
+
+Observação:
+
+```text
+Remetam-se os autos à contadoria, para conferência das contas,
+tendo prazo de 5 dias para resposta. Apresentada a memória
+discriminada do cálculo, conceda-se vista às partes para
+manifestação no prazo comum de 05 dias.
+```
+
+O executor agora aceita passos do tipo `contadoria`, usando 11343 como
+código padrão. O código 493 continua disponível quando a RAG informar
+explicitamente `codigo_mov: "493"`.
+
+Testes locais:
+
+```text
+33 testes OK
+```
