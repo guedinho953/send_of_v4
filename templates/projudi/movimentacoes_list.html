@@ -12,6 +12,16 @@
         table { width: 100%; border-collapse: collapse; font-size: 14px; }
         th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e5e7eb; }
         th { background: #f9fafb; font-weight: 600; }
+        /* Mantém o número do processo visível mesmo quando a tabela rola
+           para a direita por causa dos formulários da última coluna. */
+        th:first-child, td:first-child {
+            position: sticky; left: 0; z-index: 2;
+            background: #fff; min-width: 155px; white-space: nowrap;
+        }
+        th:first-child { background: #f9fafb; }
+        .mov-row td:first-child a { font-weight: 700; color: #1d4ed8; }
+        .form-criar-rag, .form-exec-rag { max-width: 320px; }
+        .form-criar-rag select, .form-exec-rag select { max-width: 100%; }
         .empty { text-align: center; color: #6b7280; padding: 40px; }
         .back { display: inline-block; margin-top: 20px; color: #2563eb; text-decoration: none; }
         .topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
@@ -127,6 +137,7 @@
             <tbody>
                 {% for m in movimentacoes %}
                 <tr class="mov-row"
+                    data-form-id="form-mov-{{ forloop.counter }}"
                     data-tem-rag="{% if m.sugestao_cache.rag_encontrada %}1{% else %}0{% endif %}"
                     data-data="{{ m.data|default:'' }}"
                     data-processo="{{ m.processo }}"
@@ -257,7 +268,8 @@
                         </form>
                     </td>
                 </tr>
-                <tr class="form-row">
+                <tr class="form-row"
+                    data-form-id="form-mov-{{ forloop.counter }}">
                     <td colspan="8">
                         <details class="parametros-certidao">
                             <summary>⚙️ Gerar certidão daqui (parâmetros)</summary>
@@ -1002,6 +1014,12 @@ function ordenarMovimentacoes(criterio) {
     const corpo = document.querySelector('table tbody');
     if (!corpo) return;
     const linhas = Array.from(corpo.querySelectorAll('tr.mov-row'));
+    const formRows = new Map();
+    corpo.querySelectorAll('tr.form-row').forEach(function (formRow) {
+        if (formRow.dataset.formId) {
+            formRows.set(formRow.dataset.formId, formRow);
+        }
+    });
 
     function compararSimilaridade(a, b, crescente) {
         const va = parseFloat(a.dataset.similaridade || '');
@@ -1045,6 +1063,13 @@ function ordenarMovimentacoes(criterio) {
     linhas.sort(comparadores[criterio] || _compararDataDesc);
     linhas.forEach(function (linha) {
         corpo.appendChild(linha);
+        // O formulário "Gerar certidão daqui" pertence à linha. Sem mover
+        // os dois juntos, todos os formulários ficam no topo e os processos
+        // vão para o fim da tabela.
+        const formRow = formRows.get(linha.dataset.formId);
+        if (formRow) {
+            corpo.appendChild(formRow);
+        }
     });
 }
 
