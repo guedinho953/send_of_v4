@@ -112,7 +112,7 @@ def _executar_sequencia(sequencia, mov, proc_num, texto,
                     url_processo=mov.get('link_processo', ''),
                     codigo_movimentacao=str(passo.get(
                         'codigo_mov',
-                        '11343' if tipo == 'contadoria' else '581')),
+                        '11383' if tipo == 'contadoria' else '581')),
                     descricao_movimentacao=passo.get(
                         'descricao_mov', desc_mov_padrao),
                     localizador=passo.get('localizador', ''),

@@ -767,7 +767,7 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     if tipo == 'contadoria'
                     else 'Cumprimento de Decisão',
                 )
-                codigo_mov_padrao = '11343' if tipo == 'contadoria' else '581'
+                codigo_mov_padrao = '11383' if tipo == 'contadoria' else '581'
                 record = service.importar(
                     processo_numero=proc_num,
                     act_verb='movimentacao',

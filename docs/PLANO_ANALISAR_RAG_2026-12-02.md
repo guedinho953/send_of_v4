@@ -733,7 +733,7 @@ Criada localmente:
 RAG #2650
 Processo: 0000414-84.2026.8.05.0191
 Tipo: contadoria
-Código: 11343
+Código: 11383
 Descrição: Remessa à Contadoria
 ```
 
@@ -756,9 +756,9 @@ Placeholders:
 - `{{evento_condicional}}` → “Evento do despacho: N.”; continua
   disponível para outros tipos de despacho, mas não é usado nesta RAG.
 
-O executor aceita passos do tipo `contadoria`, usando 11343 como código
-padrão. O código 493 continua disponível quando a RAG informar
-explicitamente `codigo_mov: "493"`.
+O executor aceita passos do tipo `contadoria`, usando 11383 como código
+padrão (fluxo confirmado no win). Os códigos 11343 ou 493 continuam disponíveis quando a RAG informar
+explicitamente `codigo_mov`.
 
 A sequência também aceita:
 
