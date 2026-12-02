@@ -50,6 +50,25 @@ class AnalisarRagTest(TestCase):
             {'rag_id': 10, 'bloqueado': False},
         )
 
+    @patch('projudi.services.ProjudiService.list_movimentacoes')
+    def test_lista_de_movimentacoes_usa_cache(self, listar):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        user = get_user_model().objects.create_user(
+            email='cache-movs@local', password='x', first_name='Cache')
+        self.client.force_login(user)
+        listar.return_value = [{
+            'processo': '0000001-11.2026.8.05.0191',
+            'tipo': 'Mero expediente',
+            'data': '02/12/2026',
+            'link_processo': 'https://projudi/processo',
+            'link_documento': 'https://projudi/documento',
+        }]
+        self.client.get(reverse('projudi:movimentacoes'))
+        self.client.get(reverse('projudi:movimentacoes'))
+        self.assertEqual(listar.call_count, 1)
+
     @patch('projudi.services.ProjudiService._get_session_from_cookies',
            return_value=(object(), {}))
     @patch('projudi.certidao_sugestao._texto_documento',

@@ -9,6 +9,9 @@ from django.contrib import messages
 from .models import ProjudiSession
 from .services import ProjudiService
 
+MOVS_CACHE_TTL = 300
+MOVS_CACHE_EMPTY_TTL = 30
+
 
 class SyncSessionView(LoginRequiredMixin, View):
     """
@@ -97,21 +100,52 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
     context_object_name = 'movimentacoes'
 
     def get_queryset(self):
-        service = ProjudiService(self.request.user)
-        try:
-            movimentacoes = service.list_movimentacoes()
-        except Exception as e:
-            messages.error(self.request, f"Erro ao buscar movimentacoes: {e}")
-            return []
+        import time
+        from django.core.cache import cache
 
-        busca = (self.request.GET.get('q') or '').strip().lower()
-        if busca:
-            movimentacoes = [
-                m for m in movimentacoes
-                if busca in str(m.get('processo', '')).lower()
-                or busca in str(m.get('tipo', '')).lower()
-            ]
-        return movimentacoes
+        busca = (self.request.GET.get('q') or '').strip()
+        chave = f'projudi:movs_list:{self.request.user.pk}:{busca.lower()}'
+        if self.request.GET.get('refresh') == '1':
+            cache.delete(chave)
+        inicio = time.perf_counter()
+        dados = cache.get(chave)
+        cache_hit = dados is not None
+        if dados is None:
+            service = ProjudiService(self.request.user)
+            try:
+                movimentacoes = service.list_movimentacoes()
+            except Exception as e:
+                messages.error(
+                    self.request, f"Erro ao buscar movimentacoes: {e}")
+                self._cache_info = {
+                    'hit': False,
+                    'tempo': time.perf_counter() - inicio,
+                    'ttl': 0,
+                    'erro': True,
+                }
+                return []
+            if busca:
+                alvo = busca.lower()
+                movimentacoes = [
+                    m for m in movimentacoes
+                    if alvo in str(m.get('processo', '')).lower()
+                    or alvo in str(m.get('tipo', '')).lower()
+                ]
+            ttl = MOVS_CACHE_TTL if movimentacoes else MOVS_CACHE_EMPTY_TTL
+            dados = {
+                'movs': movimentacoes,
+                'carregado_em': time.time(),
+                'ttl': ttl,
+            }
+            cache.set(chave, dados, ttl)
+        self._cache_info = {
+            'hit': cache_hit,
+            'tempo': time.perf_counter() - inicio,
+            'ttl': dados.get('ttl') or MOVS_CACHE_TTL,
+            'erro': False,
+        }
+        self._movs_carregado_em = dados.get('carregado_em')
+        return dados['movs']
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -159,6 +193,26 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             movs.append(item)
         if movs:
             context['movimentacoes'] = movs
+
+        cache_info = getattr(self, '_cache_info', {}) or {}
+        context['movs_cache'] = bool(cache_info.get('hit'))
+        context['movs_cache_ttl'] = cache_info.get('ttl') or 0
+        context['movs_cache_erro'] = bool(cache_info.get('erro'))
+        try:
+            context['movs_tempo'] = f"{cache_info.get('tempo', 0):.1f}"
+        except (TypeError, ValueError):
+            context['movs_tempo'] = '0.0'
+        carregado_em = getattr(self, '_movs_carregado_em', None)
+        if carregado_em:
+            from datetime import datetime as _datetime
+            try:
+                context['movs_carregado_em'] = _datetime.fromtimestamp(
+                    carregado_em
+                ).strftime('%d/%m/%Y %H:%M')
+            except (TypeError, ValueError, OSError):
+                context['movs_carregado_em'] = ''
+        else:
+            context['movs_carregado_em'] = ''
         return context
 
 
