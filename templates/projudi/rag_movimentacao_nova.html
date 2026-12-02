@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Nova RAG simples — Send of v4{% endblock %}
+
+{% block extra_css %}
+<style>
+    .rag-form-wrap { max-width:900px; margin:0 auto; }
+    .rag-form-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+    .rag-form-head h1 { margin:0; font-size:22px; }
+    .rag-form-head p { margin:5px 0 0; color:#6b7280; font-size:13px; max-width:680px; }
+    .rag-form-card { background:#fff; border-radius:10px; padding:18px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+    .rag-form-card label { display:block; font-size:12px; font-weight:700; color:#374151; margin:12px 0 5px; }
+    .rag-form-card select, .rag-form-card input, .rag-form-card textarea { width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid #cbd5e1; border-radius:7px; font-size:13px; }
+    .rag-form-card textarea { min-height:140px; resize:vertical; }
+    .rag-form-card .help { color:#6b7280; font-size:11px; margin:4px 0 0; }
+    .rag-form-card .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    @media (max-width:700px) { .rag-form-card .grid { grid-template-columns:1fr; } }
+    .rag-form-card .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:18px; }
+    .base-preview { margin-top:12px; padding:10px 12px; border:1px solid #99f6e4; background:#f0fdfa; border-radius:8px; font-size:12px; color:#115e59; white-space:pre-wrap; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rag-form-wrap">
+    <div class="rag-form-head">
+        <div>
+            <h1>🧠 Nova RAG simples a partir de outra</h1>
+            <p>
+                Copia a sequência de execução, localizadores, prazos, flags e
+                modelos sugeridos. Depois você informa o processo e o texto do
+                novo despacho. A RAG original não é alterada.
+            </p>
+        </div>
+        <a href="{% url 'projudi:rag_certidoes' %}" class="btn btn-outline">← Voltar para RAGs</a>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <form method="post" class="rag-form-card">
+        {% csrf_token %}
+
+        <label for="base_id">RAG simples de base</label>
+        <select name="base_id" id="base_id" required>
+            <option value="">Selecione uma RAG existente...</option>
+            {% for r in bases %}
+            <option value="{{ r.id }}"{% if base_selecionada and base_selecionada.id == r.id %} selected{% endif %}>
+                #{{ r.id }} — {{ r.process.number|default:"sem processo" }} — {{ r.despacho_ato|default:"sem ato"|truncatechars:80 }}
+            </option>
+            {% endfor %}
+        </select>
+        <p class="help">
+            Apenas RAGs ativas de movimentação simples aparecem aqui.
+            A sequência e os parâmetros serão copiados.
+        </p>
+
+        <div class="grid">
+            <div>
+                <label for="processo">Processo da nova RAG</label>
+                <input id="processo" name="processo" value="{{ processo_padrao }}" placeholder="0000000-00.0000.8.05.0191">
+                <p class="help">Se deixar em branco, usa o mesmo processo da RAG base.</p>
+            </div>
+            <div>
+                <label for="evento_despacho">Evento do despacho</label>
+                <input id="evento_despacho" name="evento_despacho" placeholder="ex.: 46">
+                <p class="help">Opcional; use quando quiser fixar o evento.</p>
+            </div>
+        </div>
+
+        <label for="despacho_ato">Ato / resumo do despacho</label>
+        <input id="despacho_ato" name="despacho_ato" placeholder="ex.: Mero expediente">
+        <p class="help">Se ficar vazio, copia o ato da RAG base.</p>
+
+        <label for="despacho_observacao">Texto do despacho</label>
+        <textarea id="despacho_observacao" name="despacho_observacao" placeholder="Cole aqui o texto do novo despacho..."></textarea>
+        <p class="help">
+            Se ficar vazio, copia o texto da RAG base. O texto é usado para
+            os placeholders de evento, como <code>&#123;&#123;evento&#125;&#125;</code>.
+        </p>
+
+        <div class="actions">
+            <button type="submit" class="btn" style="background:#0f766e; color:#fff;">✅ Criar nova RAG simples</button>
+            <a href="{% url 'projudi:rag_certidoes' %}" class="btn btn-outline">Cancelar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

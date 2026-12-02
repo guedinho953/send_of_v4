@@ -406,3 +406,84 @@ class AnalisarRagTest(TestCase):
         self.assertIn('intimacao_individual', texto)
         self.assertIn('parte_nome', texto)
         self.assertIn('BANCO BRADESCO', texto)
+
+    def test_cria_nova_rag_simples_a_partir_de_outra(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        user = get_user_model().objects.create_user(
+            email='clonar-rag@local', password='x', first_name='Clonar')
+        self.client.force_login(user)
+        base = RAGExample.objects.create(
+            process=self.processo,
+            tenant=self.tenant,
+            despacho_ato='Mero expediente',
+            despacho_observacao='Despacho com evento 46 e prazo de 5 dias.',
+            tipo_certidao='',
+            sequencia_cumprimento=[{
+                'tipo': 'intimacao_eletronica',
+                'codigo_mov': '581',
+                'observacao': (
+                    'Intime-se a parte autora, no evento {{evento}}, '
+                    'no prazo de 05 dias.'
+                ),
+                'polo': 'autores',
+                'prazo_intimacao': '2',
+                'motivo_intimacao': '3',
+            }],
+            similaridade_minima=55,
+            active=True,
+        )
+        resposta = self.client.post(
+            reverse('projudi:rag_movimentacao_nova'),
+            {
+                'base_id': base.id,
+                'processo': self.processo.number,
+                'despacho_ato': 'Novo ato',
+                'despacho_observacao': 'Novo texto do despacho.',
+            },
+        )
+        self.assertEqual(resposta.status_code, 302)
+        nova = RAGExample.objects.exclude(id=base.id).latest('id')
+        self.assertEqual(nova.despacho_ato, 'Novo ato')
+        self.assertEqual(nova.despacho_observacao, 'Novo texto do despacho.')
+        self.assertEqual(
+            nova.sequencia_cumprimento, base.sequencia_cumprimento)
+        self.assertIsNot(
+            nova.sequencia_cumprimento, base.sequencia_cumprimento)
+        self.assertEqual(nova.similaridade_minima, 55)
+        self.assertEqual(nova.tipo_certidao, '')
+
+    def test_nao_cria_rag_simples_de_rag_de_certidao(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        user = get_user_model().objects.create_user(
+            email='clonar-invalida@local', password='x', first_name='Inv')
+        self.client.force_login(user)
+        base = RAGExample.objects.create(
+            process=self.processo,
+            tenant=self.tenant,
+            despacho_ato='Despacho',
+            tipo_certidao='inominado',
+            sequencia_cumprimento=[],
+            active=True,
+        )
+        antes = RAGExample.objects.count()
+        resposta = self.client.post(
+            reverse('projudi:rag_movimentacao_nova'),
+            {'base_id': base.id, 'processo': self.processo.number},
+        )
+        self.assertEqual(resposta.status_code, 302)
+        self.assertEqual(RAGExample.objects.count(), antes)
+
+    def test_pagina_nova_rag_simples_renderiza(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        user = get_user_model().objects.create_user(
+            email='pagina-rag-simples@local', password='x', first_name='Pág')
+        self.client.force_login(user)
+        resposta = self.client.get(reverse('projudi:rag_movimentacao_nova'))
+        self.assertEqual(resposta.status_code, 200)
+        self.assertIn('Nova RAG simples a partir de outra', resposta.content.decode('utf-8'))

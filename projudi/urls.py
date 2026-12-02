@@ -89,6 +89,7 @@ urlpatterns = [
     path('certidoes/credito/nova/', certidao_credito_views.CertidaoCreditoView.as_view(), name='certidao_credito_nova'),
     path('certidoes/rags/', certidao_views.RagCertidaoListView.as_view(), name='rag_certidoes'),
     path('certidoes/rags/nova/', rag_certidao_views.RagCertidaoCreateView.as_view(), name='rag_certidao_nova'),
+    path('certidoes/rags/simples/nova/', rag_certidao_views.NovaRagMovimentacaoView.as_view(), name='rag_movimentacao_nova'),
     path('certidoes/tabela/', certidao_views.CertidaoTabelaView.as_view(), name='certidao_tabela'),
     path('certidoes/registros/<int:pk>/', certidao_views.CertidaoRegistroDetailView.as_view(), name='certidao_registro_detail'),
     path('certidoes/transito-julgado/', transito_julgado_views.TransitoJulgadoView.as_view(), name='transito_julgado'),

@@ -549,7 +549,7 @@ Pendências de dados:
 Testes locais:
 
 ```text
-29 testes OK
+32 testes OK
 ```
 
 ## 14. RAG de intimação com evento do despacho
@@ -593,7 +593,7 @@ contém apenas tipo + data. Assim o placeholder não fica vazio.
 Testes locais:
 
 ```text
-29 testes OK
+32 testes OK
 ```
 
 ## 15. Intimação individual
@@ -654,5 +654,40 @@ pode ser usado quando for necessário intimar apenas um réu.
 Testes locais:
 
 ```text
-29 testes OK
+32 testes OK
+```
+
+## 16. Nova RAG simples a partir de outra
+
+Nova tela:
+
+```text
+/projudi/certidoes/rags/simples/nova/
+```
+
+Ela permite escolher uma RAG de movimentação simples já existente e criar
+outra, copiando:
+
+- sequência de execução;
+- localizadores;
+- prazos;
+- conclusão;
+- similaridade mínima;
+- frases de bloqueio;
+- modo de saída;
+- modelos sugeridos;
+- demais parâmetros da RAG base.
+
+Na tela podem ser informados o novo processo, o evento, o ato e o texto do
+novo despacho. A RAG original não é alterada.
+
+Links adicionados:
+
+- página **RAGs de Certidão**;
+- topo da página **Movimentações Projudi**.
+
+Testes locais:
+
+```text
+32 testes OK
 ```

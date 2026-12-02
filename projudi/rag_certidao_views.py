@@ -541,6 +541,136 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
         return voltar
 
 
+class NovaRagMovimentacaoView(LoginRequiredMixin, View):
+    """Cria uma nova RAG de movimentação simples a partir de outra.
+
+    Copia a sequência, localizadores, prazos, flags e modelos sugeridos,
+    mas permite informar outro processo e outro texto de despacho.
+    """
+
+    template_name = 'projudi/rag_movimentacao_nova.html'
+
+    def _bases(self):
+        from processes.models import RAGExample
+        from processes.rag_movimentacao import rag_movimentacao_simples
+
+        return [
+            rag for rag in (
+                RAGExample.objects.filter(active=True)
+                .select_related('process')
+                .order_by('-created_at')
+            )
+            if rag_movimentacao_simples(rag, incluir_intimacao=True)
+        ]
+
+    def get(self, request):
+        from processes.models import RAGExample
+
+        bases = self._bases()
+        base_id = (request.GET.get('base') or '').strip()
+        base = None
+        if base_id.isdigit():
+            base = next(
+                (r for r in bases if str(r.id) == base_id), None)
+        return render(request, self.template_name, {
+            'bases': bases,
+            'base_selecionada': base,
+            'processo_padrao': (
+                base.process.number if base and base.process else ''),
+            'is_staff': request.user.is_staff,
+        })
+
+    def post(self, request):
+        from base.utils import normalize_process_number
+        from processes.models import Process, RAGExample
+        from processes.rag_movimentacao import rag_movimentacao_simples
+
+        voltar = HttpResponseRedirect(reverse(
+            'projudi:rag_movimentacao_nova'))
+        base_id = (request.POST.get('base_id') or '').strip()
+        base = None
+        if base_id.isdigit():
+            base = RAGExample.objects.filter(
+                id=int(base_id), active=True).select_related('process').first()
+        if not base or not rag_movimentacao_simples(
+                base, incluir_intimacao=True):
+            messages.error(
+                request,
+                'Escolha uma RAG de movimentação simples ativa como base.',
+            )
+            return voltar
+
+        numero = (request.POST.get('processo') or '').strip()
+        if not numero:
+            numero = base.process.number
+        numero_norm = normalize_process_number(numero)
+        if not numero_norm:
+            messages.error(request, 'Informe um número de processo válido.')
+            return voltar
+
+        tenant = getattr(request.user, 'tenant', None)
+        if tenant is None:
+            tenant = base.tenant or getattr(base.process, 'tenant', None)
+        if tenant is None:
+            from accounts.models import Tenant
+            tenant = Tenant.objects.first()
+        if tenant is None:
+            messages.error(
+                request, 'Nenhum tenant cadastrado para criar a RAG.')
+            return voltar
+
+        proc = Process.objects.filter(
+            number_normalized=numero_norm).first()
+        if proc is None:
+            proc = Process.objects.create(
+                number=numero,
+                number_normalized=numero_norm,
+                tenant=tenant,
+                status='analyzing',
+            )
+
+        ato = (request.POST.get('despacho_ato') or '').strip()
+        observacao = (request.POST.get('despacho_observacao') or '').strip()
+        evento = (request.POST.get('evento_despacho') or '').strip()
+
+        campos = [
+            'despacho_data', 'despacho_autor', 'evento_peticao',
+            'evento_intimacao', 'cumprimentos', 'documentos',
+            'tipo_localizador', 'localizador', 'tipo_conclusao',
+            'juiz_conclusao', 'seguranca_juizo', 'similaridade_minima',
+            'acoes_fluxo', 'prazo_dias', 'data_protocolo', 'modo_saida',
+            'observacao_tempestiva', 'observacao_intempestiva',
+            'frases_bloqueio', 'exigir_todas_frases', 'intimacoes',
+        ]
+        valores = {
+            campo: copy.deepcopy(getattr(base, campo))
+            for campo in campos
+        }
+        rag = RAGExample.objects.create(
+            process=proc,
+            tenant=tenant,
+            despacho_ato=(ato or base.despacho_ato or 'Movimentação')[:200],
+            despacho_observacao=(
+                observacao or base.despacho_observacao or ''),
+            evento_despacho=(evento or base.evento_despacho or ''),
+            tipo_certidao='',
+            sequencia_cumprimento=copy.deepcopy(
+                base.sequencia_cumprimento or []),
+            active=True,
+            **valores,
+        )
+        rag.suggested_templates.set(base.suggested_templates.all())
+        messages.success(
+            request,
+            f'✅ RAG simples #{rag.id} criada a partir da RAG #{base.id}. '
+            'Revise a observação e os passos antes de executar.',
+        )
+        if request.user.is_staff:
+            return HttpResponseRedirect(reverse(
+                'admin:processes_ragexample_change', args=[rag.id]))
+        return HttpResponseRedirect(reverse('projudi:movimentacoes'))
+
+
 class RagCertidaoCreateView(LoginRequiredMixin, View):
     """Cadastro rápido de RAG + modelo de certidão em uma única tela."""
 
