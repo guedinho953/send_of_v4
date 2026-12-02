@@ -104,6 +104,23 @@ class PeticaoFilaViewsTest(TestCase):
         self.assertIn('DownloadArquivo', itens[0]['link_documento'])
 
     @patch('projudi.views.ProjudiService.list_movimentacoes')
+    def test_pagina_unica_do_projudi_mostra_a_quantidade_recebida(
+            self, listar):
+        listar.return_value = [
+            {
+                'processo': f'000{i:04d}-11.2026.8.05.0191',
+                'tipo': 'Mero expediente',
+                'data': '02/12/2026',
+                'link_processo': 'https://projudi/processo',
+                'link_documento': 'https://projudi/despacho.pdf',
+            }
+            for i in range(3)
+        ]
+        resposta = self.client.get(reverse('projudi:movimentacoes'))
+        self.assertEqual(len(resposta.context['movimentacoes']), 3)
+        self.assertEqual(resposta.context['page_obj'].paginator.per_page, 3)
+
+    @patch('projudi.views.ProjudiService.list_movimentacoes')
     def test_todas_pagina_28_por_pagina(self, listar):
         listar.return_value = [
             {

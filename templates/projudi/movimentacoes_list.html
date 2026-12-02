@@ -436,13 +436,14 @@
         </div>
     {% endif %}
 
-    {% if todas_paginas and page_obj and page_obj.paginator.num_pages > 1 %}
+    {% if page_obj and page_obj.paginator.num_pages > 1 %}
     <div class="pagination"
          style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:14px 0;">
-        <a class="btn btn-sm" href="?todas=1&page=1">« Primeira</a>
+        <a class="btn btn-sm"
+           href="?{% if todas_paginas %}todas=1{% else %}pagina={{ pagina_atual }}{% endif %}&page=1">« Primeira</a>
         {% if page_obj.has_previous %}
         <a class="btn btn-sm"
-           href="?todas=1&page={{ page_obj.previous_page_number }}">← Anterior</a>
+           href="?{% if todas_paginas %}todas=1{% else %}pagina={{ pagina_atual }}{% endif %}&page={{ page_obj.previous_page_number }}">← Anterior</a>
         {% endif %}
         <span style="font-size:12px; color:#374151;">
             Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}
@@ -450,10 +451,10 @@
         </span>
         {% if page_obj.has_next %}
         <a class="btn btn-sm"
-           href="?todas=1&page={{ page_obj.next_page_number }}">Próxima →</a>
+           href="?{% if todas_paginas %}todas=1{% else %}pagina={{ pagina_atual }}{% endif %}&page={{ page_obj.next_page_number }}">Próxima →</a>
         {% endif %}
         <a class="btn btn-sm"
-           href="?todas=1&page={{ page_obj.paginator.num_pages }}">Última »</a>
+           href="?{% if todas_paginas %}todas=1{% else %}pagina={{ pagina_atual }}{% endif %}&page={{ page_obj.paginator.num_pages }}">Última »</a>
     </div>
     {% endif %}
 

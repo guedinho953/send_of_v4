@@ -104,11 +104,12 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
     context_object_name = 'movimentacoes'
 
     def get_paginate_by(self, queryset):
-        # Página única do Projudi já vem com 28 linhas. No modo "todas",
-        # pagina localmente de 28 em 28 para não montar 700 formulários.
+        # Numa página normal do Projudi, mostra exatamente a quantidade que
+        # veio (28 ou menos). No modo "todas", pagina de 28 em 28.
+        total = len(queryset)
         if self.request.GET.get('todas') == '1':
             return PROJUDI_PAGE_SIZE
-        return None
+        return min(PROJUDI_PAGE_SIZE, max(1, total))
 
     def get_queryset(self):
         import time
