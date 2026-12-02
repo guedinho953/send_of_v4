@@ -147,7 +147,7 @@
                               data-analisado="{% if m.sugestao_cache %}1{% else %}0{% endif %}"
                               data-processo="{{ m.processo }}"
                               data-documento="{{ m.link_documento|default:'' }}"
-                              data-url="{{ m.link_processo|default:'' }}">{% if m.sugestao_cache.rag_id %}RAG #{{ m.sugestao_cache.rag_id }}{% if m.sugestao_cache.rag_ato %} — {{ m.sugestao_cache.rag_ato|truncatechars:80 }}{% endif %}{% elif m.sugestao_cache.mensagem %}⚠️ {{ m.sugestao_cache.mensagem|truncatechars:90 }}{% else %}🔎 Analisar RAG{% endif %}</span>
+                              data-url="{{ m.link_processo|default:'' }}">{% if m.sugestao_cache.rag_id %}RAG #{{ m.sugestao_cache.rag_id }}{% if m.sugestao_cache.template_nome %} — {{ m.sugestao_cache.template_nome|truncatechars:60 }}{% elif m.sugestao_cache.rag_ato %} — {{ m.sugestao_cache.rag_ato|truncatechars:80 }}{% endif %}{% elif m.sugestao_cache.mensagem %}⚠️ {{ m.sugestao_cache.mensagem|truncatechars:90 }}{% else %}🔎 Analisar RAG{% endif %}</span>
                     </td>
                     <td>
                         <span class="similaridade-rag"
@@ -671,7 +671,7 @@ async function carregarSugestao(el, ragId) {
                 } else if (dados.rag_encontrada) {
                     sugestao.textContent = (
                         '📄 RAG #' + dados.rag_id + ' — ' +
-                        (dados.tipo_label || 'certidão')
+                        (dados.template_nome || dados.tipo_label || 'certidão')
                     );
                 } else {
                     sugestao.textContent = (
@@ -845,7 +845,10 @@ async function carregarSugestao(el, ragId) {
             rag.style.color = '#6b7280';
             const descricaoRag = (dados.rag_ato || '').trim();
             rag.textContent = 'RAG #' + dados.rag_id
-                + (descricaoRag ? ' — ' + descricaoRag.slice(0, 90) : '');
+                + (descricaoRag ? ' — ' + descricaoRag.slice(0, 90) : '')
+                + (dados.template_nome
+                    ? ' · Modelo: ' + dados.template_nome.slice(0, 80)
+                    : '');
             if (descricaoRag) rag.title = descricaoRag;
             el.appendChild(rag);
         }
@@ -867,6 +870,9 @@ async function carregarSugestao(el, ragId) {
                 const opcao = document.createElement('option');
                 opcao.value = alt.id;
                 opcao.textContent = alt.nome +
+                    (alt.template_nome
+                        ? ' — ' + alt.template_nome.slice(0, 60)
+                        : '') +
                     ' (' + alt.similaridade_pct + '%)';
                 if (String(alt.id) === String(dados.rag_id)) {
                     opcao.selected = true;

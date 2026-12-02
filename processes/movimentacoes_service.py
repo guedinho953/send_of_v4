@@ -389,7 +389,11 @@ def buscar_cumprimentos_similares(texto_movimentacao: str, top_k: int = 3) -> Li
     NÃO limita a 200 RAGs — considera TODAS as ativas.
     """
     from .models import RAGExample
-    exemplos = RAGExample.objects.filter(active=True)
+    exemplos = (
+        RAGExample.objects.filter(active=True)
+        .select_related('process')
+        .prefetch_related('suggested_templates')
+    )
     resultados = []
 
     palavras_atual = _palavras_para_match(texto_movimentacao)
@@ -413,7 +417,9 @@ def buscar_cumprimentos_similares(texto_movimentacao: str, top_k: int = 3) -> Li
                 'despacho_ato': ex.despacho_ato[:200],
                 'despacho_observacao': ex.despacho_observacao[:2000],
                 'cumprimentos': ex.cumprimentos,
-                'template_ids': list(ex.suggested_templates.values_list('id', flat=True)),
+                'template_ids': [
+                    t.id for t in ex.suggested_templates.all()
+                ],
                 'data': ex.despacho_data,
                 'sequencia_cumprimento': ex.sequencia_cumprimento or [],
             })

@@ -149,7 +149,12 @@ class ImpugnacaoEmbargosViewTest(TestCase):
             active=True,
         )
         rag.suggested_templates.add(template)
-        buscar.return_value = [{'id': rag.id}]
+        buscar.return_value = [{
+            'id': rag.id,
+            'jaccard': 1.0,
+            'excesso': 0,
+            'similaridade': 1,
+        }]
         dados = sugerir_certidao(
             self.user, proc.number, 'https://projudi/documento')
         self.assertEqual(

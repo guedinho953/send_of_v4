@@ -198,6 +198,16 @@ def _localizadores_da_rag(rag):
     return '', ''
 
 
+def _templates_certidao(rag):
+    """Modelos de certidão da RAG, usando o cache do prefetch quando houver."""
+    if not rag:
+        return []
+    return [
+        template for template in rag.suggested_templates.all()
+        if template.template_type == 'certidao' and template.active
+    ]
+
+
 def sugerir_certidao(user, processo, documento_url, processo_url='',
                      rag_id=None):
     """Retorna o tipo de certidão e os localizadores sugeridos pela RAG."""
@@ -277,8 +287,20 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
     candidatas = []
     alternativas = []
     todas = []
+    ids_similares = [
+        similar.get('id') for similar in similares
+        if similar.get('id')
+    ]
+    por_id = {
+        candidata.id: candidata
+        for candidata in (
+            RAGExample.objects.filter(id__in=ids_similares)
+            .select_related('process')
+            .prefetch_related('suggested_templates')
+        )
+    }
     for similar in similares:
-        candidata = RAGExample.objects.filter(id=similar['id']).first()
+        candidata = por_id.get(similar.get('id'))
         if not candidata:
             continue
         # RAG de certidão OU RAG de movimentação simples (sem certidão).
@@ -301,8 +323,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
                 item[0].get('similaridade', 0),
                 bool(item[1].evento_despacho),
                 bool(item[1].evento_intimacao),
-                bool(item[1].suggested_templates.filter(
-                    template_type='certidao', active=True).exists()),
+                bool(_templates_certidao(item[1])),
                 bool(
                     item[1].process
                     and item[1].process.number == processo),
@@ -316,8 +337,12 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
         origem = 'rag'
 
     if rag_id:
-        forcada = RAGExample.objects.filter(
-            pk=rag_id, active=True).first()
+        forcada = (
+            RAGExample.objects.filter(pk=rag_id, active=True)
+            .select_related('process')
+            .prefetch_related('suggested_templates')
+            .first()
+        )
         if forcada and (
                 forcada.tipo_certidao
                 or rag_movimentacao_simples(forcada, incluir_intimacao=True)):
@@ -352,6 +377,10 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
             'id': candidata.id,
             'nome': f'RAG #{candidata.id} — {label_alt}',
             'tipo_certidao': candidata.tipo_certidao,
+            'template_nome': (
+                _templates_certidao(candidata)[0].name
+                if _templates_certidao(candidata) else ''
+            ),
             'similaridade_pct': round(
                 similar.get('jaccard', 0) * 100),
         })
@@ -389,8 +418,8 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
         _localizadores_da_rag(rag) if rag else ('', ''))
     template = None
     if rag and not rag_mov:
-        template = rag.suggested_templates.filter(
-            template_type='certidao', active=True).first()
+        templates = _templates_certidao(rag)
+        template = templates[0] if templates else None
 
     resultado.update({
         'tipo_certidao': tipo,
