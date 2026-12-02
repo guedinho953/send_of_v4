@@ -134,12 +134,19 @@
                     data-similaridade="{% if m.sugestao_cache %}{{ m.sugestao_cache.similaridade_pct|default:0 }}{% else %}0{% endif %}"
                     data-mov-simples="{% if m.sugestao_cache.movimentacao_simples %}1{% else %}0{% endif %}"
                     data-executavel="{% if m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}1{% else %}0{% endif %}">
-                    <td>{{ m.processo }}</td>
+                    <td>
+                        {% if m.link_processo %}
+                        <a href="{{ m.link_processo }}" target="_blank"
+                           rel="noopener noreferrer"
+                           title="Abrir o processo no Projudi">{{ m.processo }}</a>
+                        {% else %}{{ m.processo }}{% endif %}
+                    </td>
                     <td>{{ m.tipo }}</td>
                     <td>{{ m.data }}</td>
                     <td>
                         {% if m.link_processo %}
-                        <a href="{{ m.link_processo }}" target="_blank">Abrir</a>
+                        <a href="{{ m.link_processo }}" target="_blank"
+                           rel="noopener noreferrer">Abrir</a>
                         {% else %}—{% endif %}
                     </td>
                     <td>
@@ -251,7 +258,7 @@
                     </td>
                 </tr>
                 <tr class="form-row">
-                    <td colspan="6">
+                    <td colspan="8">
                         <details class="parametros-certidao">
                             <summary>⚙️ Gerar certidão daqui (parâmetros)</summary>
                             <form method="post"

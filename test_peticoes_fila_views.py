@@ -412,6 +412,14 @@ class PeticaoFilaViewsTest(TestCase):
         self.assertContains(resposta, 'Gerar RAG')
         self.assertContains(resposta, 'Impugnação/Embargos à Execução')
         self.assertContains(resposta, 'Decurso de Pagamento Voluntário')
+        self.assertContains(resposta, 'Processo')
+        self.assertContains(resposta, 'Tipo')
+        self.assertContains(resposta, 'Data')
+        self.assertContains(resposta, 'Link')
+        self.assertContains(resposta, 'Certidão sugerida (RAG)')
+        self.assertContains(resposta, 'Similaridade')
+        self.assertContains(resposta, 'Executável')
+        self.assertContains(resposta, 'Certidão')
         self.assertContains(
             resposta, '0000001-11.2026.8.05.0191')
 
