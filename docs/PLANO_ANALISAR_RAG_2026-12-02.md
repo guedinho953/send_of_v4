@@ -1109,3 +1109,51 @@ Testes locais:
 ```text
 46 testes OK
 ```
+
+## 26. Certidão de decurso da adjudicação
+
+O tipo `decurso_manifestacao_adjudicacao` deixou de usar a moldura
+genérica `CERTIDÃO DE PRAZO`.
+
+Modelo atualizado:
+
+```text
+Certidão de Decurso do Prazo sobre Pedido de Adjudicação
+```
+
+Migração:
+
+```text
+processes/migrations/0046_certidao_adjudicacao_layout.py
+```
+
+Agora mostra:
+
+- processo;
+- promovente/exequente;
+- promovido/executado;
+- evento da adjudicação;
+- intimação;
+- publicação;
+- início do prazo;
+- prazo;
+- último dia;
+- decurso.
+
+O corpo segue o padrão:
+
+```text
+Certifico para os devidos fins o DECURSO DO PRAZO (5 dias) para
+manifestação sobre o pedido de adjudicação (evento 80), cuja intimação
+ocorreu em 14/11/2025, com termo final em 24/11/2025 e decurso em
+25/11/2025.
+```
+
+Se o prazo ainda não tiver decorrido, não gera certidão: cria a
+observação de aguardamento na fila.
+
+Testes locais:
+
+```text
+47 testes OK
+```

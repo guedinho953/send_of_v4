@@ -69,3 +69,32 @@ class CertidaoDecursoPenhoraTest(TestCase):
             self.assertIn('EVENTO DA IMPUGNAÇÃO/EMBARGOS', html)
             self.assertIn('DATA DO PROTOCOLO', html)
             self.assertIn('TERMO FINAL', html)
+
+    def test_modelo_adjudicacao_tem_partes_e_evento(self):
+        template = DocumentTemplate.objects.get(
+            name='Certidão de Decurso do Prazo sobre Pedido de Adjudicação')
+        html = Template(template.html_template).render(Context({
+            'processo': '0002777-15.2024.8.05.0191',
+            'promovente': 'PROMOVENTE TESTE',
+            'executado': 'EXECUTADO TESTE',
+            'evento_adjudicacao': '80',
+            'data_intimacao': '14/11/2025',
+            'data_publicacao': '14/11/2025',
+            'data_inicio_contagem': '17/11/2025',
+            'prazo_dias': 5,
+            'ultimo_dia': '24/11/2025',
+            'data_decurso': '25/11/2025',
+            'observacao_prazo': 'Certifico o decurso do prazo.',
+            'data': '02/12/2026',
+            'servidor': 'Ivan Guedes da Silva',
+            'servidor_cargo': 'Secretário em Substituição',
+        }))
+        self.assertIn(
+            'CERTIDÃO DE DECURSO DE PRAZO SOBRE PEDIDO DE ADJUDICAÇÃO',
+            html,
+        )
+        self.assertIn('PROMOVENTE/EXEQUENTE', html)
+        self.assertIn('PROMOVIDO/EXECUTADO', html)
+        self.assertIn('evento 80', html)
+        self.assertNotIn('RECORRENTE', html)
+        self.assertNotIn('PROMOVIDO(A)(S)', html)
