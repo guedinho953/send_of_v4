@@ -1248,8 +1248,11 @@ O modelo continua sendo um só; o texto público muda conforme:
 
 O contrato também informa o alvo e o prazo da intimação:
 
-- tempestivo → recorrido, 10 dias úteis;
-- intempestivo → recorrente, 5 dias úteis para ciência;
+- tempestivo com preparo regular/gratuidade → recorrido, 10 dias úteis;
+- preparo incompleto ou não pago → recorrente, com a observação de
+  **REALIZAR/COMPLEMENTAR O PREPARO RECURSAL em até 48 horas**
+  (art. 42, § 1º, da Lei 9.099/95);
+- intempestivo → **não intima automaticamente**; somente juntar;
 - sem situação identificada → somente juntar.
 
 ## 8. Como implementar uma funcionalidade nova

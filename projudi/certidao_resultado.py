@@ -178,6 +178,7 @@ def classificar_recurso_inominado(
         data_protocolo: date | None = None,
         ultimo_dia: date | None = None,
         polo_recorrente: str = '',
+        recorrente: str = '',
 ) -> dict:
     """Contrato inicial para recurso inominado (Fase 1).
 
@@ -196,25 +197,43 @@ def classificar_recurso_inominado(
     if situacao == 'intempestivo':
         tempestividade = 'INTEMPESTIVIDADE'
         resultado = 'INTEMPESTIVO'
-        polo = polo_recorrente or 'autores'
-        prazo = '5'
-        acoes = ['juntar', 'intimar']
-        observacao_intimacao = (
-            'Intime-se o recorrente para ciência da INTEMPESTIVIDADE do '
-            'recurso interposto/apresentado, conforme certidão em anexo.'
-        )
+        # Intempestividade não gera intimação automática.
+        polo = ''
+        prazo = ''
+        acoes = ['juntar']
+        observacao_intimacao = ''
     elif situacao in ('preparo', 'gratuidade'):
         tempestividade = 'TEMPESTIVIDADE'
         resultado = 'TEMPESTIVO'
-        polo = {'autores': 'res', 'res': 'autores'}.get(
-            polo_recorrente, 'res')
-        prazo = '10'
+        preparo_irregular = preparo_status in ('incompleto', 'nao_pago')
+        if preparo_irregular:
+            # A parte que recorreu é quem precisa realizar/complementar o
+            # preparo, independentemente de intimação.
+            polo = polo_recorrente or 'autores'
+            prazo = '2'
+            nome = (recorrente or '').strip()
+            destinatario = (
+                f'o(a) recorrente {nome}' if nome
+                else 'o(a) recorrente'
+            )
+            observacao_intimacao = (
+                f'Intime-se {destinatario}, para que, querendo, '
+                'REALIZE/COMPLEMENTE O PREPARO RECURSAL em até 48 '
+                '(quarenta e oito) horas, conforme o art. 42, § 1º, da '
+                'Lei nº 9.099/95: o recorrente deve fazê-lo, '
+                'independentemente de intimação, nas 48 horas seguintes à '
+                'interposição, sob pena de deserção.'
+            )
+        else:
+            polo = {'autores': 'res', 'res': 'autores'}.get(
+                polo_recorrente, 'res')
+            prazo = '10'
+            observacao_intimacao = (
+                'Intime(m)-se o(s) recorrido(s) para que, querendo, '
+                'apresente(m) contrarrazões ao Recurso Inominado, no prazo '
+                'de 10 dias úteis.'
+            )
         acoes = ['juntar', 'intimar']
-        observacao_intimacao = (
-            'Intime(m)-se o(s) recorrido(s) para que, querendo, '
-            'apresente(m) contrarrazões ao Recurso Inominado, no prazo de '
-            '10 dias úteis.'
-        )
     else:
         tempestividade = ''
         resultado = ''

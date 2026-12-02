@@ -659,6 +659,11 @@ class Command(BaseCommand):
                 preparo_status=preparo_status,
                 data_protocolo=protocolo,
                 ultimo_dia=res.ultimo_dia,
+                recorrente=(
+                    options.get('recorrente')
+                    or options.get('parte')
+                    or ''
+                ),
             )
         if options.get('tipo') == 'impugnacao_embargos_execucao':
             from projudi.certidao_resultado import classificar_embargos

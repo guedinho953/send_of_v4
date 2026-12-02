@@ -76,7 +76,29 @@ class CertidaoResultadoTest(TestCase):
         )
         self.assertEqual(resultado['tempestividade'], 'INTEMPESTIVIDADE')
         self.assertEqual(resultado['resultado_tempestividade'], 'INTEMPESTIVO')
-        self.assertEqual(resultado['prazo_intimacao'], '5')
+        self.assertFalse(resultado['pode_intimar'])
+        self.assertEqual(resultado['prazo_intimacao'], '')
+        self.assertEqual(resultado['observacao_intimacao'], '')
+        self.assertEqual(resultado['acoes_fluxo'], ['juntar'])
+
+    def test_recurso_inominado_preparo_incompleto_exige_48h(self):
+        resultado = classificar_recurso_inominado(
+            situacao_recurso='preparo',
+            preparo_status='incompleto',
+            data_protocolo=date(2026, 12, 2),
+            ultimo_dia=date(2026, 12, 10),
+            recorrente='FULANO DE TAL',
+        )
+        self.assertTrue(resultado['pode_intimar'])
+        self.assertEqual(resultado['polo_intimacao'], 'autores')
+        self.assertEqual(resultado['prazo_intimacao'], '2')
+        self.assertIn('FULANO DE TAL', resultado['observacao_intimacao'])
+        self.assertIn('REALIZE/COMPLEMENTE O PREPARO RECURSAL',
+                      resultado['observacao_intimacao'])
+        self.assertIn('48 (quarenta e oito) horas',
+                      resultado['observacao_intimacao'])
+        self.assertIn('art. 42, § 1º', resultado['observacao_intimacao'])
+        self.assertIn('deserção', resultado['observacao_intimacao'])
 
     def test_texto_seguranca(self):
         self.assertIn('PARCIAL', texto_seguranca_juizo('parcial'))

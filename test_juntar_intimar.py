@@ -301,6 +301,66 @@ class JuntarIntimarPlanTest(TestCase):
         self.assertIn('DECURSO - 28/11/2026', texto)
         self.assertNotIn('Juntada da Certidão de Prazo', texto)
 
+    @patch('projudi.juntar_service._polo_recorrente', return_value='autores')
+    def test_plano_inominado_intempestivo_nao_intima(self, _polo):
+        from projudi.juntar_service import montar_plano
+
+        registro = PrazoDjenRecord.objects.create(
+            processo='0000007-77.2026.8.05.0191',
+            origem='peticao',
+            tipo_prazo='inominado',
+            prazo_dias=10,
+            tempestivo=False,
+            preparo_status='completo',
+            parte='Recorrente: FULANO DE TAL',
+            evento_recurso='55',
+            certidao_path=str(self.preview),
+        )
+        plano = montar_plano(
+            registro,
+            self.user,
+            processo_url=(
+                'https://projudi.tjba.jus.br/projudi/listagens/'
+                'DadosProcesso?numeroProcesso=12345678901234'),
+        )
+        self.assertFalse(plano['pode_intimar'])
+        self.assertEqual(plano['observacao_intimacao'], '')
+        self.assertEqual(plano['prazo'], '')
+
+    @patch('projudi.juntar_service._polo_recorrente', return_value='autores')
+    def test_plano_inominado_preparo_incompleto_usa_48h(self, _polo):
+        from projudi.juntar_service import montar_plano
+
+        registro = PrazoDjenRecord.objects.create(
+            processo='0000008-88.2026.8.05.0191',
+            origem='peticao',
+            tipo_prazo='inominado',
+            prazo_dias=10,
+            tempestivo=True,
+            preparo_status='incompleto',
+            parte='Recorrente: FULANO DE TAL',
+            evento_recurso='55',
+            certidao_path=str(self.preview),
+        )
+        plano = montar_plano(
+            registro,
+            self.user,
+            processo_url=(
+                'https://projudi.tjba.jus.br/projudi/listagens/'
+                'DadosProcesso?numeroProcesso=12345678901234'),
+        )
+        self.assertTrue(plano['pode_intimar'])
+        self.assertEqual(plano['polo'], 'autores')
+        self.assertEqual(plano['prazo'], '2')
+        self.assertEqual(plano['prazo_codigo'], '1')
+        self.assertIn('FULANO DE TAL', plano['observacao_intimacao'])
+        self.assertIn('REALIZE/COMPLEMENTE O PREPARO RECURSAL',
+                      plano['observacao_intimacao'])
+        self.assertIn('48 (quarenta e oito) horas',
+                      plano['observacao_intimacao'])
+        self.assertIn('art. 42, § 1º', plano['observacao_intimacao'])
+        self.assertIn('deserção', plano['observacao_intimacao'])
+
     def test_plano_embargos_tempestivos_intima_embargado(self):
         from projudi.juntar_service import montar_plano
 

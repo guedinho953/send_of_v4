@@ -120,8 +120,9 @@ def _situacao(registro) -> str:
         return 'intempestivo'
     if registro.preparo_status == 'gratuidade':
         return 'gratuidade'
-    if registro.preparo_status in (
-            'completo', 'incompleto', 'nao_pago'):
+    if registro.preparo_status in ('incompleto', 'nao_pago'):
+        return 'preparo_irregular'
+    if registro.preparo_status == 'completo':
         return 'preparo'
     return 'indefinida'
 
@@ -219,9 +220,11 @@ def _polo_intimacao(
         return 'autores'
     recorrente = _polo_recorrente(registro, user)
     if situacao == 'intempestivo':
-        # Intimação do próprio recorrente. Sem identificação, deixa o
-        # usuário escolher em vez de marcar um polo por suposição.
-        return recorrente
+        # Intempestividade não gera intimação automática.
+        return ''
+    if situacao == 'preparo_irregular':
+        # Quem precisa realizar/complementar o preparo é o recorrente.
+        return recorrente or 'autores'
     if situacao in ('preparo', 'gratuidade'):
         # Contrarrazões: intima o polo contrário ao do recorrente.
         return {'autores': 'res', 'res': 'autores'}.get(recorrente, '')
@@ -233,9 +236,13 @@ def _prazo_intimacao(registro, situacao, prazo_informado='') -> str:
         return '15'
     if registro.tipo_prazo == 'certidao_credito':
         return '5'
+    if situacao == 'preparo_irregular':
+        return '2'
+    if situacao == 'intempestivo':
+        return ''
     if prazo_informado in ('5', '10', '15'):
         return prazo_informado
-    return '5' if situacao == 'intempestivo' else '10'
+    return '10'
 
 
 def _observacao_decurso(registro) -> str:
@@ -449,10 +456,18 @@ def _observacao_intimacao(registro, situacao) -> str:
             'apresente(m) contrarrazões ao Recurso Inominado'
             f'{texto_evento}, no prazo de 10 dias úteis.'
         )
-    if situacao == 'intempestivo':
+    if situacao == 'preparo_irregular':
+        nome = _nome_recorrente(registro)
+        destinatario = (
+            f'o(a) recorrente {nome}' if nome else 'o(a) recorrente'
+        )
         return (
-            'Intime-se o recorrente para ciência da INTEMPESTIVIDADE do '
-            'recurso interposto/apresentado, conforme certidão em anexo.'
+            f'Intime-se {destinatario}, para que, querendo, '
+            'REALIZE/COMPLEMENTE O PREPARO RECURSAL em até 48 '
+            '(quarenta e oito) horas, conforme o art. 42, § 1º, da '
+            'Lei nº 9.099/95: o recorrente deve fazê-lo, '
+            'independentemente de intimação, nas 48 horas seguintes à '
+            'interposição, sob pena de deserção.'
         )
     return ''
 
@@ -503,12 +518,13 @@ def montar_plano(registro, user=None, processo_url='', polo='',
     else:
         pode_intimar = (
             registro.tipo_prazo == 'inominado'
-            and situacao in ('preparo', 'gratuidade', 'intempestivo')
+            and situacao in (
+                'preparo', 'gratuidade', 'preparo_irregular')
         )
     pode_juntar_intimar = pode_intimar and not ja_juntada
 
     prazo_codigo = {
-        '5': '2', '10': '3', '15': '4',
+        '2': '1', '5': '2', '10': '3', '15': '4',
     }.get(prazo_final, '3')
 
     parte_exibida = registro.parte
@@ -529,6 +545,7 @@ def montar_plano(registro, user=None, processo_url='', polo='',
 
     situacao_label = {
         'preparo': 'Preparo regular',
+        'preparo_irregular': 'Preparo incompleto/não pago',
         'gratuidade': 'Gratuidade',
         'intempestivo': 'INTEMPESTIVO',
         'embargos_tempestivos': 'EMBARGOS TEMPESTIVOS',
