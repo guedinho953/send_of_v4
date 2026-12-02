@@ -117,6 +117,9 @@ def _executar_sequencia(sequencia, mov, proc_num, texto,
                         'descricao_mov', desc_mov_padrao),
                     localizador=passo.get('localizador', ''),
                     tipo_localizador=passo.get('tipo_localizador', ''),
+                    enviar_contador=bool(
+                        passo.get('enviar_contador',
+                                  tipo == 'contadoria')),
                 )
                 print(f' → Movimentação #{record.id}')
                 resumo['movimentacoes'] += 1

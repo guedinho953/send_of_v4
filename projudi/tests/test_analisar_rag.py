@@ -521,6 +521,7 @@ class AnalisarRagTest(TestCase):
         self.assertEqual(fake.kwargs['codigo_movimentacao'], '11343')
         self.assertEqual(
             fake.kwargs['descricao_movimentacao'], 'Remessa à Contadoria')
+        self.assertTrue(fake.kwargs['enviar_contador'])
 
     def test_preenche_prazo_condicional_do_despacho(self):
         from expedir_rapido import _preencher_observacao_eventos

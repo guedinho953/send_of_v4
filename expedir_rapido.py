@@ -780,6 +780,9 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     descricao_movimentacao=desc_mov,
                     localizador=passo.get('localizador', ''),
                     tipo_localizador=passo.get('tipo_localizador', ''),
+                    enviar_contador=bool(
+                        passo.get('enviar_contador',
+                                  tipo == 'contadoria')),
                 )
                 print(f'Movimentação #{record.id}')
                 # Executa a Mov581 automaticamente

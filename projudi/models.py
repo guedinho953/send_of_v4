@@ -526,6 +526,10 @@ class MovimentacaoRecord(TimeStampedModel):
         help_text='Data mostrada na listagem de movimentações do Projudi')
     observacao = models.TextField('Observação', blank=True,
         help_text='Texto a ser registrado como observação da movimentação')
+    enviar_contador = models.BooleanField(
+        'Enviar autos ao contador', default=False,
+        help_text='Marca "Autos ao Contador" no painel Envio a Órgão Externo.',
+    )
 
     # Código e descrição da movimentação no Projudi (seqCategoriaMovimentacao)
     codigo_movimentacao = models.CharField(

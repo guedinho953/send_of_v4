@@ -760,6 +760,26 @@ O executor aceita passos do tipo `contadoria`, usando 11343 como código
 padrão. O código 493 continua disponível quando a RAG informar
 explicitamente `codigo_mov: "493"`.
 
+A sequência também aceita:
+
+```json
+"enviar_contador": true
+```
+
+Nesse caso, antes de concluir, o executor:
+
+1. clica em `#imgBotao_panelEnvioOrgaoExterno`;
+2. marca o checkbox `#contador` — **Autos ao Contador**.
+
+O registro da movimentação ganhou o campo `enviar_contador`, com migração:
+
+```text
+projudi/migrations/0030_movimentacaorecord_enviar_contador.py
+```
+
+Também já existe o fluxo equivalente na juntada de certidão
+(`juntar_contadoria`), que usa `executar_requests(..., enviar_contador=True)`.
+
 Testes locais:
 
 ```text

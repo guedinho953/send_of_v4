@@ -262,6 +262,7 @@ class MovimentacaoService:
         descricao_movimentacao: str = 'Cumprimento de Decisão',
         localizador: str = '',
         tipo_localizador: str = '',
+        enviar_contador: bool = False,
     ) -> MovimentacaoRecord:
         """Cria MovimentacaoRecord no banco."""
         record = MovimentacaoRecord.objects.create(
@@ -282,6 +283,7 @@ class MovimentacaoService:
             user=self.user,
             localizador=localizador,
             tipo_localizador=tipo_localizador,
+            enviar_contador=enviar_contador,
             status='pendente',
         )
         self._log(record, 'info',
@@ -609,6 +611,24 @@ class MovimentacaoService:
                             time.sleep(0.5)
                     except Exception:
                         pass
+
+                # PASSO 3.8: Enviar autos ao Contador (órgão externo)
+                if record.enviar_contador:
+                    try:
+                        painel = page.locator(
+                            '#imgBotao_panelEnvioOrgaoExterno').first
+                        if painel.count():
+                            painel.click()
+                            time.sleep(0.8)
+                        contador = page.locator('#contador').first
+                        if contador.count():
+                            if not contador.is_checked():
+                                contador.check()
+                            print('   ✅ Autos ao Contador marcado')
+                        else:
+                            print('   ⚠️ Checkbox #contador não encontrado')
+                    except Exception as e:
+                        print(f'   ⚠️ Envio ao Contador: {e}')
 
                 # PASSO 4: Clicar Concluir
                 time.sleep(1)
