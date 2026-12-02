@@ -453,6 +453,7 @@ class AnalisarRagTest(TestCase):
             nova.sequencia_cumprimento, base.sequencia_cumprimento)
         self.assertEqual(nova.similaridade_minima, 55)
         self.assertEqual(nova.tipo_certidao, '')
+        self.assertEqual(nova.rag_base_id, base.id)
 
     def test_nao_cria_rag_simples_de_rag_de_certidao(self):
         from django.contrib.auth import get_user_model

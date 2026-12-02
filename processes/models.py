@@ -462,6 +462,11 @@ class RAGExample(TimeStampedModel):
         Process, on_delete=models.CASCADE,
         related_name='rag_examples'
     )
+    rag_base = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rag_derivadas', verbose_name='RAG base',
+        help_text='RAG de origem quando esta foi criada por cópia.',
+    )
     oficio = models.CharField('Oficio', max_length=50, blank=True)
     despacho_ato = models.TextField('Decisao do Juiz')
     despacho_observacao = models.TextField('Observacao do Despacho', blank=True,

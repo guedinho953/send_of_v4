@@ -144,13 +144,14 @@ class EhFluxoMovimentarFilter(admin.SimpleListFilter):
 
 @admin.register(RAGExample)
 class RAGExampleAdmin(admin.ModelAdmin):
-    list_display = ['process', 'evento_despacho', 'despacho_ato', 'tipo_certidao',
-                    'active', 'resumo_bloqueio', 'resumo_fluxo', 'resumo_sequencia']
+    list_display = ['process', 'rag_base', 'evento_despacho', 'despacho_ato',
+                    'tipo_certidao', 'active', 'resumo_bloqueio',
+                    'resumo_fluxo', 'resumo_sequencia']
     list_filter = ['active', 'tipo_certidao', EhBloqueioFilter, EhFluxoMovimentarFilter]
     search_fields = ['process__number', 'despacho_ato']
     filter_horizontal = ['suggested_templates']
     fieldsets = [
-        ('Processo', {'fields': ['process', 'oficio', 'evento_despacho']}),
+        ('Processo', {'fields': ['process', 'rag_base', 'oficio', 'evento_despacho']}),
         ('Decisão do Juiz', {'fields': ['despacho_ato', 'despacho_observacao',
                                          'despacho_data', 'despacho_autor']}),
         ('Cumprimentos', {'fields': ['cumprimentos', 'documentos']}),
@@ -194,6 +195,7 @@ class RAGExampleAdmin(admin.ModelAdmin):
         for rag in queryset:
             nova = RAGExample(
                 process=rag.process,
+                rag_base=rag,
                 oficio=rag.oficio,
                 despacho_ato=rag.despacho_ato + (' (cópia)' if not rag.despacho_ato.endswith(' (cópia)') else ''),
                 despacho_observacao=rag.despacho_observacao,

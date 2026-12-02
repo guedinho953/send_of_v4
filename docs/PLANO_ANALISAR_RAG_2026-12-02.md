@@ -691,3 +691,36 @@ Testes locais:
 ```text
 32 testes OK
 ```
+
+## 17. Origem da RAG no banco
+
+Foi adicionado o campo autorreferente:
+
+```text
+RAGExample.rag_base
+coluna: processes_ragexample.rag_base_id
+```
+
+Ele guarda a RAG de origem quando uma RAG é criada por cópia.
+
+No admin:
+
+```text
+Admin → Exemplos RAG → abrir a RAG → Processo → RAG base
+```
+
+A lista do admin também mostra a coluna **RAG base**.
+
+A migração é:
+
+```text
+processes/migrations/0043_ragexample_rag_base.py
+```
+
+Depois de atualizar o código é necessário rodar:
+
+```bash
+python manage.py migrate
+```
+
+e reiniciar o servidor Django.

@@ -404,6 +404,7 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
             rag = RAGExample.objects.create(
                 process=proc,
                 tenant=tenant,
+                rag_base=rag_base,
                 despacho_ato=(
                     tipo
                     or (rag_base.despacho_ato if rag_base else '')
@@ -455,6 +456,7 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
         rag = RAGExample.objects.create(
             process=proc,
             tenant=tenant,
+            rag_base=base_cert,
             despacho_ato=(
                 tipo
                 or (base_cert.despacho_ato if base_cert else '')
@@ -649,6 +651,7 @@ class NovaRagMovimentacaoView(LoginRequiredMixin, View):
         rag = RAGExample.objects.create(
             process=proc,
             tenant=tenant,
+            rag_base=base,
             despacho_ato=(ato or base.despacho_ato or 'Movimentação')[:200],
             despacho_observacao=(
                 observacao or base.despacho_observacao or ''),
