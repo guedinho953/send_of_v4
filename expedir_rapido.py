@@ -1183,6 +1183,9 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     natureza_override=passo.get('natureza'),
                     assinar_ar=passo.get('assinar_ar', False),
                     polo_intimacao=passo.get('polo', 'todos'),
+                    intimacao_individual=bool(
+                        passo.get('intimacao_individual', False)),
+                    parte_nome=passo.get('parte_nome') or '',
                     fallback_template_id=passo.get('fallback_template_id'),
                     fallback_subtipo=passo.get('fallback_subtipo'),
                     fallback_prazo=passo.get('fallback_prazo'),
@@ -1273,6 +1276,9 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     natureza_override=passo.get('natureza'),
                     assinar_ar=passo.get('assinar_ar', False),
                     polo_intimacao=passo.get('polo', 'todos'),
+                    intimacao_individual=bool(
+                        passo.get('intimacao_individual', False)),
+                    parte_nome=passo.get('parte_nome') or '',
                     fallback_template_id=passo.get('fallback_template_id'),
                     fallback_subtipo=passo.get('fallback_subtipo'),
                     fallback_prazo=passo.get('fallback_prazo'),
@@ -1352,6 +1358,10 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                     codigo_tipo_ar=passo.get('codigo_tipo_ar'),
                     natureza_override=passo.get('natureza'),
                     assinar_ar=passo.get('assinar_ar', False),
+                    polo_intimacao=passo.get('polo', 'todos'),
+                    intimacao_individual=bool(
+                        passo.get('intimacao_individual', False)),
+                    parte_nome=passo.get('parte_nome') or '',
                 )
                 if ok:
                     print('   ✅ Intimação pelos correios (AR digital) concluída')

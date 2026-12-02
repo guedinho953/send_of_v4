@@ -63,6 +63,12 @@ class Command(BaseCommand):
         parser.add_argument(
             '--sem-individual', action='store_true',
             help='Não marcar intimacao_individual (marca o polo inteiro).')
+        parser.add_argument(
+            '--parte-nome', default='',
+            help=(
+                'Com intimação individual, seleciona somente a parte cujo '
+                'nome contém este texto (ex.: "BANCO BRADESCO").'
+            ))
         parser.add_argument('--dry-run', action='store_true')
 
     def handle(self, *args, **options):
@@ -112,6 +118,8 @@ class Command(BaseCommand):
             passo['intimacao_individual'] = True
         if options['fluxo_fallback']:
             passo['fluxo_fallback'] = True
+        if options['parte_nome']:
+            passo['parte_nome'] = options['parte_nome']
 
         if options['dry_run']:
             self.stdout.write(json.dumps(

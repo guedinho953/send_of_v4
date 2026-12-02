@@ -387,3 +387,22 @@ class AnalisarRagTest(TestCase):
             'Intime-se a parte autora para ciência e manifestação acerca '
             'o alegado pela promovida 46, no prazo de 05 dias',
         )
+
+    def test_configura_intimacao_individual_por_nome(self):
+        saida = StringIO()
+        call_command(
+            'configurar_rag_intimacao_simples',
+            rag_id=self.bloqueio.id,
+            polo='res',
+            parte_nome='BANCO BRADESCO',
+            prazo='4',
+            motivo='3',
+            descricao='Intimação',
+            observacao='Intimem-se os executados.',
+            dry_run=True,
+            stdout=saida,
+        )
+        texto = saida.getvalue()
+        self.assertIn('intimacao_individual', texto)
+        self.assertIn('parte_nome', texto)
+        self.assertIn('BANCO BRADESCO', texto)

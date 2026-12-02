@@ -1850,6 +1850,11 @@ class MovimentacaoService:
         # Polo no painel de intimação: 'todos' (default, Autoras+Rés) |
         # 'autores' (só aba Autoras, não clica Réus) | 'res' (só aba Rés).
         polo_intimacao: str = 'todos',
+        # Intimação individual: marca as partes uma a uma no painel, em vez
+        # de usar o checkbox “intimar todas”. Se parte_nome for informado,
+        # seleciona somente a parte cujo nome contém o texto.
+        intimacao_individual: bool = False,
+        parte_nome: str = '',
         # Quando True, o chamador já verificou que há canal eletrônico e
         # quer pular o pre-check de canal do histórico (AR/mandado).
         forcar_eletronica: bool = False,
@@ -2436,13 +2441,39 @@ class MovimentacaoService:
                     except Exception as e:
                         print(f'   ⚠️ Painel: {e}')
 
+                    parte_individual_encontrada = False
                     # Autoras (só se o polo incluir autoras)
                     if marcar_autoras:
                         try:
-                            page.evaluate('''() => {
-                                var aba = document.getElementById('Autoras');
-                                if (aba) aba.click();
-                            }''')
+                            if intimacao_individual:
+                                marcados = page.evaluate('''(config) => {
+                                    const alvo = (config.nome || '').trim().toUpperCase();
+                                    let marcados = 0;
+                                    document.querySelectorAll(config.seletor).forEach(box => {
+                                        const tr = box.closest('tr');
+                                        const texto = tr ? tr.innerText.toUpperCase() : '';
+                                        if ((!alvo || texto.includes(alvo)) && !box.checked) {
+                                            box.click();
+                                            marcados += 1;
+                                        }
+                                    });
+                                    return marcados;
+                                }''', {
+                                    'seletor': 'input[name="partesAutora"]',
+                                    'nome': parte_nome,
+                                })
+                                if marcados:
+                                    parte_individual_encontrada = True
+                                if parte_nome and not marcados:
+                                    print(f'   ⚠️ Parte autora "{parte_nome}" não encontrada no painel')
+                                else:
+                                    print(f'   ✅ Autoras individuais marcadas: {marcados}')
+                            else:
+                                page.evaluate('''() => {
+                                    var aba = document.getElementById('Autoras');
+                                    if (aba) aba.click();
+                                }''')
+                                print('   ✅ Autoras: polo inteiro marcado')
                             time.sleep(0.5)
                             page.evaluate(f'''() => {{
                                 var sel = document.getElementById('codMotivoAutor');
@@ -2460,10 +2491,35 @@ class MovimentacaoService:
                     # Rés (só se o polo incluir réus)
                     if marcar_res:
                         try:
-                            page.evaluate('''() => {
-                                var aba = document.getElementById('Res');
-                                if (aba) aba.click();
-                            }''')
+                            if intimacao_individual:
+                                marcados = page.evaluate('''(config) => {
+                                    const alvo = (config.nome || '').trim().toUpperCase();
+                                    let marcados = 0;
+                                    document.querySelectorAll(config.seletor).forEach(box => {
+                                        const tr = box.closest('tr');
+                                        const texto = tr ? tr.innerText.toUpperCase() : '';
+                                        if ((!alvo || texto.includes(alvo)) && !box.checked) {
+                                            box.click();
+                                            marcados += 1;
+                                        }
+                                    });
+                                    return marcados;
+                                }''', {
+                                    'seletor': 'input[name="partesRe"]',
+                                    'nome': parte_nome,
+                                })
+                                if marcados:
+                                    parte_individual_encontrada = True
+                                if parte_nome and not marcados:
+                                    print(f'   ⚠️ Parte ré "{parte_nome}" não encontrada no painel')
+                                else:
+                                    print(f'   ✅ Rés individuais marcadas: {marcados}')
+                            else:
+                                page.evaluate('''() => {
+                                    var aba = document.getElementById('Res');
+                                    if (aba) aba.click();
+                                }''')
+                                print('   ✅ Rés: polo inteiro marcado')
                             time.sleep(0.5)
                             page.evaluate(f'''() => {{
                                 var sel = document.getElementById('codMotivoReu');
@@ -2477,6 +2533,13 @@ class MovimentacaoService:
                             print(f'   ⚠️ Rés: {e}')
                     else:
                         print('   ⏭️ Polo sem réus — aba Rés NÃO acionada')
+
+                    if (intimacao_individual and parte_nome
+                            and not parte_individual_encontrada):
+                        print(f'   ❌ Parte "{parte_nome}" não encontrada no '
+                              'painel — intimação cancelada para evitar '
+                              'intimar a parte errada.')
+                        return False
 
                     # ── Vistas ao MP + solicitação de ofício (mêsma movimentação)
                     #    preenchidos ANTES do Concluir. ──
@@ -2537,8 +2600,31 @@ class MovimentacaoService:
                             pb.click()
                             time.sleep(0.8)
                             print('   ✅ Painel de intimação aberto (FLUXO B)')
+                        parte_individual_encontrada = False
                         if marcar_autoras:
-                            page.evaluate('''() => { const a = document.getElementById('Autoras'); if (a) a.click(); }''')
+                            if intimacao_individual:
+                                marcados = page.evaluate('''(config) => {
+                                    const alvo = (config.nome || '').trim().toUpperCase();
+                                    let marcados = 0;
+                                    document.querySelectorAll(config.seletor).forEach(box => {
+                                        const tr = box.closest('tr');
+                                        const texto = tr ? tr.innerText.toUpperCase() : '';
+                                        if ((!alvo || texto.includes(alvo)) && !box.checked) {
+                                            box.click();
+                                            marcados += 1;
+                                        }
+                                    });
+                                    return marcados;
+                                }''', {
+                                    'seletor': 'input[name="partesAutora"]',
+                                    'nome': parte_nome,
+                                })
+                                if marcados:
+                                    parte_individual_encontrada = True
+                                print(f'   ✅ Autoras individuais (FLUXO B): {marcados}')
+                            else:
+                                page.evaluate('''() => { const a = document.getElementById('Autoras'); if (a) a.click(); }''')
+                                print('   ✅ Autoras: polo inteiro (FLUXO B)')
                             time.sleep(0.4)
                             page.evaluate(f'''() => {{
                                 const m = document.getElementById('codMotivoAutor');
@@ -2549,7 +2635,29 @@ class MovimentacaoService:
                         else:
                             print('   ⏭️ Polo sem autoras — aba Autoras NÃO acionada (FLUXO B)')
                         if marcar_res:
-                            page.evaluate('''() => { const r = document.getElementById('Res'); if (r) r.click(); }''')
+                            if intimacao_individual:
+                                marcados = page.evaluate('''(config) => {
+                                    const alvo = (config.nome || '').trim().toUpperCase();
+                                    let marcados = 0;
+                                    document.querySelectorAll(config.seletor).forEach(box => {
+                                        const tr = box.closest('tr');
+                                        const texto = tr ? tr.innerText.toUpperCase() : '';
+                                        if ((!alvo || texto.includes(alvo)) && !box.checked) {
+                                            box.click();
+                                            marcados += 1;
+                                        }
+                                    });
+                                    return marcados;
+                                }''', {
+                                    'seletor': 'input[name="partesRe"]',
+                                    'nome': parte_nome,
+                                })
+                                if marcados:
+                                    parte_individual_encontrada = True
+                                print(f'   ✅ Rés individuais (FLUXO B): {marcados}')
+                            else:
+                                page.evaluate('''() => { const r = document.getElementById('Res'); if (r) r.click(); }''')
+                                print('   ✅ Rés: polo inteiro (FLUXO B)')
                             time.sleep(0.4)
                             page.evaluate(f'''() => {{
                                 const m = document.getElementById('codMotivoReu');
@@ -2559,6 +2667,11 @@ class MovimentacaoService:
                             }}''')
                         else:
                             print('   ⏭️ Polo sem réus — aba Rés NÃO acionada (FLUXO B)')
+                        if (intimacao_individual and parte_nome
+                                and not parte_individual_encontrada):
+                            print(f'   ❌ Parte "{parte_nome}" não encontrada no '
+                                  'painel (FLUXO B) — intimação cancelada.')
+                            return False
                         time.sleep(0.3)
                         print(f'   ✅ Motivo={motivo_intimacao}, prazo={prazo_intimacao} definidos ANTES do Concluir (FLUXO B)')
                     except Exception as e:
@@ -3100,6 +3213,9 @@ class MovimentacaoService:
         codigo_tipo_ar: str = None,
         natureza_override: str = None,
         assinar_ar: bool = True,
+        polo_intimacao: str = 'todos',
+        intimacao_individual: bool = False,
+        parte_nome: str = '',
     ) -> bool:
         """Executa a intimação PELOS CORREIOS (AR digital) no Projudi.
 
@@ -3136,6 +3252,9 @@ class MovimentacaoService:
             codigo_tipo_ar=codigo_tipo_ar,
             natureza_override=natureza_override,
             assinar_ar=assinar_ar,
+            polo_intimacao=polo_intimacao,
+            intimacao_individual=intimacao_individual,
+            parte_nome=parte_nome,
         )
 
     def _expedir_intimacao_ar(self, page, proc_projudi, natureza,

@@ -227,6 +227,10 @@ def _executar_sequencia(sequencia, mov, proc_num, texto,
                         fallback_ar=bool(passo.get('fallback_ar', False)),
                         assinar_ar=passo.get('assinar_ar', False),
                         prazo_intimacao=passo.get('prazo_intimacao', ''),
+                        polo_intimacao=passo.get('polo', 'todos'),
+                        intimacao_individual=bool(
+                            passo.get('intimacao_individual', False)),
+                        parte_nome=passo.get('parte_nome') or '',
                         fallback_mandado=(
                             passo.get('fallback') in ('mandado', 'solicitar_mandado',
                                                       'solicitar_expedicao')

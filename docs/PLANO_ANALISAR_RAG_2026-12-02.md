@@ -549,7 +549,7 @@ Pendências de dados:
 Testes locais:
 
 ```text
-28 testes OK
+29 testes OK
 ```
 
 ## 14. RAG de intimação com evento do despacho
@@ -593,5 +593,59 @@ contém apenas tipo + data. Assim o placeholder não fica vazio.
 Testes locais:
 
 ```text
-28 testes OK
+29 testes OK
+```
+
+## 15. Intimação individual
+
+As RAGs antigas/desativadas já traziam o campo:
+
+```json
+"intimacao_individual": true
+```
+
+Mas o executor local não lia esse campo; ele apenas intimava o polo
+inteiro. Agora a seleção individual está implementada no painel do
+Projudi:
+
+```text
+input[name="partesAutora"]  → autores
+input[name="partesRe"]      → réus
+```
+
+Campos aceitos no passo:
+
+```json
+{
+  "intimacao_individual": true,
+  "parte_nome": "BANCO BRADESCO"
+}
+```
+
+Regras:
+
+- com `parte_nome`, marca somente a parte cujo nome contém o texto;
+- sem `parte_nome`, marca cada parte do polo individualmente;
+- se o nome não for encontrado, a execução é cancelada para não intimar
+  a parte errada;
+- `--sem-individual` no comando configura o polo inteiro.
+
+Exemplo para uma parte ré específica:
+
+```bash
+python manage.py configurar_rag_intimacao_simples \
+  --rag-id 2648 --polo res \
+  --parte-nome "BANCO BRADESCO" \
+  --prazo 4 --motivo 3 --descricao "Intimação" \
+  --fluxo analisar --fluxo-fallback \
+  --observacao "..."
+```
+
+A RAG #2648 está configurada para o polo réu inteiro; o comando acima
+pode ser usado quando for necessário intimar apenas um réu.
+
+Testes locais:
+
+```text
+29 testes OK
 ```
