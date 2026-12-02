@@ -563,3 +563,18 @@ class AnalisarRagTest(TestCase):
             'Fim. Evento do despacho: 46. '
             'Evento da divergência de valores: 237.',
         )
+
+    def test_evento_divergencia_usa_retro_sem_numero(self):
+        from expedir_rapido import _preencher_observacao_eventos
+
+        obs = 'Ante a divergência no evento {{evento_divergencia_ou_retro}}.'
+        self.assertEqual(
+            _preencher_observacao_eventos(
+                obs, 'Ante a divergência no evento 237.'),
+            'Ante a divergência no evento 237.',
+        )
+        self.assertEqual(
+            _preencher_observacao_eventos(
+                obs, 'Ante a divergência de valores.'),
+            'Ante a divergência no evento retro.',
+        )

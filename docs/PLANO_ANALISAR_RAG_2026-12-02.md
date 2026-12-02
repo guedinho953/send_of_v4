@@ -740,53 +740,49 @@ Descrição: Remessa à Contadoria
 Observação:
 
 ```text
-Remetam-se os autos à contadoria, para conferência das contas,
-tendo prazo de {{prazo}} dias para resposta. Apresentada a memória
-discriminada do cálculo, conceda-se vista às partes para
-manifestação no prazo comum de {{prazo}} dias.
-{{evento_condicional}} {{evento_divergencia_condicional}}
+Ante a divergência de valores apontada no evento
+{{evento_divergencia_ou_retro}}, remetam-se os autos à contadoria, para
+conferência das contas, tendo prazo de {{prazo}} dias para resposta.
+Apresentada a memória discriminada do cálculo, conceda-se vista às partes
+para manifestação no prazo comum de {{prazo}} dias.
 ```
 
 Placeholders:
 
 - `{{prazo}}` → primeiro prazo citado no despacho; sem prazo, usa 5;
-- `{{evento_condicional}}` → “Evento do despacho: N.” somente se houver evento.
+- `{{evento_divergencia_ou_retro}}` → evento ligado à divergência de
+  valores; sem número, usa `retro`;
+- `{{evento_condicional}}` → “Evento do despacho: N.”; continua
+  disponível para outros tipos de despacho, mas não é usado nesta RAG.
 
-O executor agora aceita passos do tipo `contadoria`, usando 11343 como
-código padrão. O código 493 continua disponível quando a RAG informar
+O executor aceita passos do tipo `contadoria`, usando 11343 como código
+padrão. O código 493 continua disponível quando a RAG informar
 explicitamente `codigo_mov: "493"`.
 
 Testes locais:
 
 ```text
-35 testes OK
+36 testes OK
 ```
 
 ### Evento da divergência de valores
 
-O placeholder `{{evento_divergencia_condicional}}` procura o evento
-ligado a termos como “divergência de valores”, “inconsistência”,
-“diferença” e “valores”.
+O extrator procura o evento ligado a termos como “divergência de valores”,
+“inconsistência”, “diferença” e “valores”. Não usa o primeiro evento do
+despacho nem grava um número fixo.
 
-Ele não usa o primeiro evento do despacho nem grava um número fixo. Se o
-despacho disser:
+Exemplo:
 
 ```text
 evento 46 ... divergência de valores apontada no evento 237
 ```
 
-a observação recebe:
+Resultado:
 
 ```text
-Evento da divergência de valores: 237.
+Ante a divergência de valores apontada no evento 237, remetam-se os autos
+à contadoria, ... no prazo comum de 05 dias.
 ```
 
-Se o número do evento mudar no futuro, o texto acompanha automaticamente.
-Quando o evento da divergência é o mesmo do evento geral, a frase não é
-duplicada.
-
-Testes locais:
-
-```text
-35 testes OK
-```
+Se o número mudar para 250, a observação acompanha. Se não houver número,
+usa `evento retro`.

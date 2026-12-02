@@ -1935,6 +1935,7 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
       {{eventos_reus}} → todos exceto o 1º (ex '25 e 26')
       {{evento_condicional}} → 'Evento do despacho: 19.' somente se houver
       {{evento_divergencia}} → evento citado junto de divergência de valores
+      {{evento_divergencia_ou_retro}} → idem, mas usa 'retro' se não achar
       {{evento_divergencia_condicional}} → frase com esse evento, se houver
 
     Placeholders de prazo:
@@ -1951,6 +1952,7 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
                   .replace('{{eventos_reus}}', '')
                   .replace('{{evento_condicional}}', '')
                   .replace('{{evento_divergencia_condicional}}', '')
+                  .replace('{{evento_divergencia_ou_retro}}', 'retro')
                   .replace('{{evento_divergencia}}', '')
                   .replace('{{evento}}', '')
                   .replace('{{eventos}}', ''))
@@ -1968,6 +1970,8 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
                             f'{evento_divergencia}.')
                            if evento_divergencia and evento_divergencia != primeiro
                            else '')
+                  .replace('{{evento_divergencia_ou_retro}}',
+                           evento_divergencia or 'retro')
                   .replace('{{evento_divergencia}}',
                            evento_divergencia or '')
                   .replace('{{evento}}', primeiro)
