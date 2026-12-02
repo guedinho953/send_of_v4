@@ -79,6 +79,14 @@
         </div>
     </div>
 
+    <div style="font-size:11px; color:#6b7280; margin:2px 0 12px;">
+        {% if movs_cache %}⚡ Lista carregada do cache{% else %}🌐 Lista consultada no Projudi{% endif %}
+        {% if movs_tempo %}· {{ movs_tempo }}s{% endif %}
+        {% if movs_carregado_em %}· carregada em {{ movs_carregado_em }}{% endif %}
+        {% if movs_cache %}· cache de até {{ movs_cache_ttl }}s{% endif %}
+        {% if movs_cache_erro %}· falha na consulta anterior{% endif %}
+    </div>
+
     {% if messages %}
         {% for message in messages %}
             <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>

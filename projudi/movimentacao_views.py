@@ -29,18 +29,34 @@ class MovimentacaoDashboardView(LoginRequiredMixin, TemplateView):
             categoria='certidao'
         )
 
-        context['total'] = qs.count()
-        context['pendentes'] = qs.filter(status='pendente').count()
-        context['processando'] = qs.filter(status='processando').count()
-        context['cumpridos'] = qs.filter(status='cumprido').count()
-        context['falhas'] = qs.filter(status='falha').count()
-        context['dispensados'] = qs.filter(status='dispensado').count()
+        from django.db.models import Count, Q
+
+        # Uma consulta para os contadores do topo, em vez de um count()
+        # por status. A lista continua sendo paginada/limitada abaixo.
+        stats = qs.aggregate(
+            total=Count('id'),
+            pendentes=Count('id', filter=Q(status='pendente')),
+            processando=Count('id', filter=Q(status='processando')),
+            cumpridos=Count('id', filter=Q(status='cumprido')),
+            falhas=Count('id', filter=Q(status='falha')),
+            dispensados=Count('id', filter=Q(status='dispensado')),
+        )
+        context.update(stats)
 
         context['categorias'] = {}
-        for cat, label in MovimentacaoRecord.CATEGORIA_CHOICES:
-            count = qs.filter(categoria=cat).count()
-            if count:
-                context['categorias'][cat] = {'label': label, 'count': count}
+        rotulos = dict(MovimentacaoRecord.CATEGORIA_CHOICES)
+        categorias = (
+            qs.values('categoria')
+            .annotate(count=Count('id'))
+            .order_by('categoria')
+        )
+        for item in categorias:
+            cat = item['categoria']
+            if item['count']:
+                context['categorias'][cat] = {
+                    'label': rotulos.get(cat, cat),
+                    'count': item['count'],
+                }
 
         filtro_status = self.request.GET.get('status', '')
         if filtro_status and filtro_status in dict(MovimentacaoRecord.STATUS_CHOICES):
@@ -171,7 +187,9 @@ class MovimentacaoSyncView(LoginRequiredMixin, View):
 
         service = MovimentacaoService(request.user)
         from django.core.cache import cache
-        cache.delete(f'projudi:movs:{request.user.pk}')
+        chave_versao = f'projudi:movs:ver:{request.user.pk}'
+        cache.set(
+            chave_versao, int(cache.get(chave_versao, 0) or 0) + 1, None)
         somente_hoje = request.POST.get('hoje') == '1'
         try:
             result = service.projudi_service._get_session_from_cookies()

@@ -7,6 +7,7 @@ trocar a certidão, informar o preparo e escolher a ação.
 from __future__ import annotations
 
 import json
+import time
 from datetime import datetime, timedelta
 
 from django.contrib import messages
@@ -44,6 +45,10 @@ ACOES = [
 
 TIPOS_VALIDOS = {t['valor'] for t in TIPOS_CERTIDAO}
 
+# A fila de petições vem do Projudi; recarregar a cada F5 é caro. O cache
+# curto mantém a navegação rápida e o botão "Atualizar" força a consulta.
+FILA_PETICOES_CACHE_TTL = 300
+
 
 def _primeiro_evento(valor):
     """Extrai o primeiro número de eventos como '423 e 424'."""
@@ -56,23 +61,60 @@ class CertidaoPeticaoFilaView(LoginRequiredMixin, TemplateView):
     template_name = 'projudi/certidao_peticoes_fila.html'
 
     def get_context_data(self, **kwargs):
+        from django.core.cache import cache
+        from django.utils import timezone
+
         context = super().get_context_data(**kwargs)
         erro = ''
         peticoes = []
-        try:
-            peticoes = carregar_fila(self.request.user)
-        except Exception as exc:
-            erro = str(exc)
+        chave_cache = (
+            f'projudi:peticoes_fila:{self.request.user.pk}')
+        atualizar = self.request.GET.get('refresh') == '1'
+        if atualizar:
+            cache.delete(chave_cache)
+
+        dados = cache.get(chave_cache)
+        cache_hit = dados is not None
+        inicio = time.perf_counter()
+        if dados is None:
+            try:
+                peticoes = carregar_fila(self.request.user)
+            except Exception as exc:
+                erro = str(exc)
+            else:
+                dados = {
+                    'peticoes': peticoes,
+                    'carregado_em': timezone.now().isoformat(),
+                }
+                # Também guarda fila vazia por pouco tempo: evita repetir
+                # a consulta ao Projudi a cada recarregamento.
+                cache.set(
+                    chave_cache, dados, FILA_PETICOES_CACHE_TTL)
+        if dados:
+            peticoes = dados.get('peticoes') or []
+        tempo_busca = time.perf_counter() - inicio
+
+        carregado_em = ''
+        if dados and dados.get('carregado_em'):
+            try:
+                carregado_em = datetime.fromisoformat(
+                    dados['carregado_em']).strftime('%d/%m/%Y %H:%M')
+            except (TypeError, ValueError):
+                carregado_em = ''
 
         context.update({
             'peticoes': peticoes,
             'erro': erro,
+            'fila_cache': cache_hit,
+            'fila_cache_ttl': FILA_PETICOES_CACHE_TTL,
+            'fila_tempo': f'{tempo_busca:.1f}',
+            'fila_carregada_em': carregado_em,
             'tipos_certidao': TIPOS_CERTIDAO,
             'preparos': PREPAROS,
             'acoes': ACOES,
             'assinantes': [
-                {'chave': chave, 'nome': dados[0], 'cargo': dados[1]}
-                for chave, dados in ASSINANTES.items()
+                {'chave': chave, 'nome': info[0], 'cargo': info[1]}
+                for chave, info in ASSINANTES.items()
             ],
             'assinante_padrao': ASSINANTE_PADRAO,
             'cargos': CARGOS,
@@ -486,6 +528,9 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                 f'Certidão gerada e registrada em '
                 f'{self.origem_label} (#{registro.id}).',
             )
+            from django.core.cache import cache
+
+            cache.delete(f'projudi:peticoes_fila:{request.user.pk}')
             if request.POST.get('proximo') == 'juntar':
                 return redirect(
                     'projudi:certidao_juntar_intimar', pk=registro.id)

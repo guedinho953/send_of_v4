@@ -12,10 +12,20 @@
         </div>
     </div>
     <div style="display:flex; gap:8px;">
+        <a href="?refresh=1" class="btn btn-outline">🔄 Atualizar</a>
         <a href="{% url 'projudi:certidao_peticoes' %}" class="btn btn-outline">← Petições</a>
         <a href="{% url 'projudi:certidao_dashboard' %}" class="btn btn-outline">Certidões</a>
     </div>
 </div>
+
+{% if peticoes or fila_carregada_em %}
+<div style="font-size:11px; color:#6b7280; margin:-8px 0 12px;">
+    {% if fila_cache %}⚡ Fila carregada do cache{% else %}🌐 Fila consultada no Projudi{% endif %}
+    {% if fila_tempo %}· {{ fila_tempo }}s{% endif %}
+    {% if fila_carregada_em %}· atualizada em {{ fila_carregada_em }}{% endif %}
+    {% if fila_cache %}· o cache expira em até {{ fila_cache_ttl }}s{% endif %}
+</div>
+{% endif %}
 
 {% if erro %}
 <div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:12px 14px; border-radius:8px; margin-bottom:16px; font-size:13px;">

@@ -1281,6 +1281,21 @@ de intimação, mas **não clica em Concluir**, não assina e não expede AR. O
 registro local fica como `pendente`, com a justificativa de modo teste, e
 nada é concluído no Projudi.
 
+### Carregamento e cache das filas
+
+- **Movimentações Projudi** (`projudi/views.py`): a página padrão busca
+  apenas uma página do Projudi (a última). O resultado fica em cache por
+  **300s**; fila vazia fica **30s**. O botão **Atualizar** usa
+  `?refresh=1`. Após uma sincronização, a chave de versão é incrementada e
+  todas as páginas antigas são invalidadas de uma vez.
+- **Fila de Petições** (`projudi/peticoes_views.py`): o HTML do Projudi
+  também fica em cache por **300s**. O botão **Atualizar** usa
+  `?refresh=1`; ao gerar uma certidão, o cache da fila é invalidado.
+- A tela mostra se o conteúdo veio do cache ou do Projudi e o tempo gasto.
+- **Não usar** pré-carregamento de 28 páginas nem `todas=1` como padrão:
+  isso aumenta latência e risco de bloqueio. Prefira navegar por página e
+  usar o cache.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual

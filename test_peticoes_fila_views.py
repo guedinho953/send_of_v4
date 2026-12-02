@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
@@ -57,6 +58,7 @@ class PeticaoFilaViewsTest(TestCase):
             first_name='Teste',
         )
         self.client.force_login(self.user)
+        cache.clear()
 
     @patch('projudi.peticoes_views.carregar_fila', return_value=FALSA)
     def test_fila_lista_peticoes(self, _carregar):
@@ -66,6 +68,37 @@ class PeticaoFilaViewsTest(TestCase):
         self.assertContains(resposta, 'Recurso Inominado')
         self.assertContains(resposta, 'Impugnação/Embargos à Execução')
         self.assertContains(resposta, 'Segurança do juízo')
+
+    @patch('projudi.peticoes_views.carregar_fila', return_value=FALSA)
+    def test_fila_peticoes_usa_cache_e_refresh_forca(self, carregar):
+        primeira = self.client.get(reverse('projudi:certidao_peticoes_fila'))
+        segunda = self.client.get(reverse('projudi:certidao_peticoes_fila'))
+        self.assertEqual(carregar.call_count, 1)
+        self.assertContains(segunda, 'Fila carregada do cache')
+        self.assertContains(primeira, 'Fila consultada no Projudi')
+
+        self.client.get(
+            reverse('projudi:certidao_peticoes_fila') + '?refresh=1')
+        self.assertEqual(carregar.call_count, 2)
+
+    @patch('projudi.views.ProjudiService.list_movimentacoes')
+    def test_fila_movimentacoes_usa_cache_e_refresh_forca(self, listar):
+        listar.return_value = [{
+            'processo': '0000001-11.2026.8.05.0191',
+            'tipo': 'Juntada de Petição',
+            'data': '27/11/2026',
+            'link_processo': 'https://projudi/processo',
+            'link_documento': 'https://projudi/despacho.pdf',
+        }]
+        url = reverse('projudi:movimentacoes')
+        primeira = self.client.get(url)
+        segunda = self.client.get(url)
+        self.assertEqual(listar.call_count, 1)
+        self.assertContains(primeira, 'Lista consultada no Projudi')
+        self.assertContains(segunda, 'Lista carregada do cache')
+
+        self.client.get(url + '?refresh=1')
+        self.assertEqual(listar.call_count, 2)
 
     @patch('projudi.peticoes_views.call_command')
     def test_gerar_inominado_chama_comando(self, comando):

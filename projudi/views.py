@@ -9,6 +9,10 @@ from django.contrib import messages
 from .models import ProjudiSession
 from .services import ProjudiService
 
+# Cache curto da fila do Projudi. O botão "Atualizar" usa ?refresh=1.
+MOVS_CACHE_TTL = 300
+MOVS_CACHE_EMPTY_TTL = 30
+
 
 class SyncSessionView(LoginRequiredMixin, View):
     """
@@ -97,15 +101,24 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
     context_object_name = 'movimentacoes'
 
     def get_queryset(self):
+        import time
+
         from django.core.cache import cache
 
         todas = self.request.GET.get('todas') == '1'
         pagina = (self.request.GET.get('pagina') or 'ultima').strip()
+        # A versão invalida de uma vez todas as páginas após uma
+        # sincronização, sem precisar caçar chaves com prefixo.
+        versao = cache.get(
+            f'projudi:movs:ver:{self.request.user.pk}', 0)
         chave = (
-            f'projudi:movs:{self.request.user.pk}:{int(todas)}:{pagina}')
+            f'projudi:movs:{self.request.user.pk}:{versao}:'
+            f'{int(todas)}:{pagina}')
         if self.request.GET.get('refresh') == '1':
             cache.delete(chave)
         dados = cache.get(chave)
+        cache_hit = dados is not None
+        inicio = time.perf_counter()
         if dados is None:
             service = ProjudiService(self.request.user)
             try:
@@ -114,16 +127,32 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             except Exception as e:
                 messages.error(
                     self.request, f"Erro ao buscar movimentacoes: {e}")
+                self._cache_info = {
+                    'hit': False,
+                    'tempo': time.perf_counter() - inicio,
+                    'ttl': 0,
+                    'erro': True,
+                }
                 return []
             dados = {
                 'movs': movs,
                 'pagina_atual': getattr(service, 'pagina_atual', 1),
                 'ultima_pagina': getattr(service, 'ultima_pagina', 1),
+                'carregado_em': time.time(),
             }
-            # Cache curto: acelerar recarregamentos sem deixar a fila
-            # muito tempo desatualizada. O botão Atualizar força a busca.
-            if movs:
-                cache.set(chave, dados, 180)
+            # Cache curto: acelera recarregamentos sem deixar a fila
+            # muito desatualizada. Fila vazia também fica em cache por
+            # pouco tempo para não repetir a consulta a cada F5.
+            ttl = MOVS_CACHE_TTL if movs else MOVS_CACHE_EMPTY_TTL
+            cache.set(chave, dados, ttl)
+            dados['ttl'] = ttl
+        self._cache_info = {
+            'hit': cache_hit,
+            'tempo': time.perf_counter() - inicio,
+            'ttl': dados.get('ttl') or (MOVS_CACHE_TTL if dados.get('movs')
+                                          else MOVS_CACHE_EMPTY_TTL),
+            'erro': False,
+        }
         self._pagina_info = dados
         return dados['movs']
     
@@ -169,6 +198,26 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
         info = getattr(self, '_pagina_info', {}) or {}
         context['pagina_atual'] = info.get('pagina_atual', 1)
         context['ultima_pagina'] = info.get('ultima_pagina', 1)
+
+        cache_info = getattr(self, '_cache_info', {}) or {}
+        context['movs_cache'] = bool(cache_info.get('hit'))
+        context['movs_cache_ttl'] = cache_info.get('ttl') or 0
+        context['movs_cache_erro'] = bool(cache_info.get('erro'))
+        try:
+            context['movs_tempo'] = f"{cache_info.get('tempo', 0):.1f}"
+        except (TypeError, ValueError):
+            context['movs_tempo'] = '0.0'
+        carregado_em = info.get('carregado_em')
+        if carregado_em:
+            from datetime import datetime as _datetime
+
+            try:
+                context['movs_carregado_em'] = _datetime.fromtimestamp(
+                    carregado_em).strftime('%d/%m/%Y %H:%M')
+            except (TypeError, ValueError, OSError):
+                context['movs_carregado_em'] = ''
+        else:
+            context['movs_carregado_em'] = ''
 
         # Mostra imediatamente as sugestões que já estão em cache (de uma
         # análise anterior), sem consultar o Projudi de novo.
