@@ -209,3 +209,45 @@ class AnalisarRagTest(TestCase):
             despacho_ato='NÃO CUMPRIR - DILIGÊNCIAS PENDENTES',
         )
         self.assertTrue(rag_e_bloqueio(bloqueio))
+
+    @patch('projudi.services.ProjudiService.list_movimentacoes')
+    def test_ordena_pela_maior_similaridade_da_rag(self, listar):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        user = get_user_model().objects.create_user(
+            email='ordem-movs@local', password='x', first_name='Ordem')
+        self.client.force_login(user)
+        dados = [
+            ('0000001-11.2026.8.05.0191', 'alta', 90),
+            ('0000002-22.2026.8.05.0191', 'baixa', 20),
+            ('0000003-33.2026.8.05.0191', 'sem-rag', None),
+        ]
+        movs = []
+        for processo, nome, similaridade in dados:
+            documento = f'https://projudi/{nome}'
+            if similaridade is not None:
+                cache.set(
+                    _chave_cache_sugestao(user, processo, documento),
+                    {
+                        'rag_id': similaridade,
+                        'bloqueado': False,
+                        'similaridade_pct': similaridade,
+                        'tipo_certidao': 'inominado',
+                        'template_nome': 'Modelo',
+                    },
+                    300,
+                )
+            movs.append({
+                'processo': processo,
+                'tipo': nome,
+                'data': '02/12/2026',
+                'link_processo': 'https://projudi/processo',
+                'link_documento': documento,
+            })
+        listar.return_value = movs
+        resposta = self.client.get(
+            reverse('projudi:movimentacoes'), {'ordem': 'rag-desc'})
+        html = resposta.content.decode('utf-8')
+        self.assertLess(html.index('0000001-11'), html.index('0000002-22'))
+        self.assertLess(html.index('0000002-22'), html.index('0000003-33'))

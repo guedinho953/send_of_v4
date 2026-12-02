@@ -191,8 +191,28 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
                 item.get('link_documento', ''),
             )
             movs.append(item)
+        ordem = (self.request.GET.get('ordem') or 'rag-desc').strip().lower()
+        if ordem == 'rag-desc':
+            def _chave_rag(item):
+                sugestao = item.get('sugestao_cache') or {}
+                try:
+                    similaridade = int(
+                        sugestao.get('similaridade_pct') or 0)
+                except (TypeError, ValueError):
+                    similaridade = 0
+                return (
+                    1 if sugestao.get('rag_id') else 0,
+                    similaridade,
+                    1 if sugestao.get('bloqueado') else 0,
+                )
+            movs.sort(key=_chave_rag, reverse=True)
+        elif ordem == 'processo-asc':
+            movs.sort(key=lambda item: str(item.get('processo') or '').lower())
+        elif ordem == 'tipo-asc':
+            movs.sort(key=lambda item: str(item.get('tipo') or '').lower())
         if movs:
             context['movimentacoes'] = movs
+        context['ordem_atual'] = ordem
 
         cache_info = getattr(self, '_cache_info', {}) or {}
         context['movs_cache'] = bool(cache_info.get('hit'))

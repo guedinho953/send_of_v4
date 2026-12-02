@@ -29,6 +29,17 @@
     .badge-rag { display:none; margin-left:6px; padding:2px 7px; border-radius:9px; background:#ccfbf1; color:#0f766e; font-size:10px; font-weight:700; text-transform:uppercase; vertical-align:middle; }
     .sugestao-wrap { text-align:right; font-size:12px; min-width:220px; }
     .sugestao { color:#374151; line-height:1.45; }
+    .sugestao-certidao {
+        display:inline-block; cursor:pointer; padding:3px 7px;
+        border:1px dashed #9ca3af; border-radius:6px;
+        transition:background .12s, border-color .12s, color .12s;
+    }
+    .sugestao-certidao:hover {
+        background:#ecfdf5; border-color:#0f766e; color:#0f766e;
+    }
+    .sugestao-certidao:focus-visible {
+        outline:2px solid #0f766e; outline-offset:1px;
+    }
     .sugestao strong { color:#0f766e; }
     .sugestao .rag { display:block; color:#6b7280; font-size:11px; margin-top:2px; }
     .sugestao .aviso, .sugestao .sem-rag { display:block; color:#a16207; font-size:11px; margin-top:2px; }
@@ -105,6 +116,15 @@
         <button type="button" id="btn-analisar-5" class="filtro-btn">🔎 Analisar 5 (devagar)</button>
         <button type="button" id="btn-so-rag" class="filtro-btn">🔎 Só com RAG</button>
         <button type="button" id="btn-so-bloqueio" class="filtro-btn">🚫 Só bloqueios</button>
+        <label style="font-size:11px; color:#374151; display:flex; gap:4px; align-items:center;">
+            Ordenar:
+            <select id="ordem-mov" style="padding:5px 7px; border:1px solid #d1d5db; border-radius:6px; font-size:11px;">
+                <option value="rag-desc"{% if ordem_atual == 'rag-desc' %} selected{% endif %}>RAG semelhante primeiro</option>
+                <option value="original"{% if ordem_atual == 'original' %} selected{% endif %}>Ordem original</option>
+                <option value="processo-asc"{% if ordem_atual == 'processo-asc' %} selected{% endif %}>Processo (A–Z)</option>
+                <option value="tipo-asc"{% if ordem_atual == 'tipo-asc' %} selected{% endif %}>Tipo (A–Z)</option>
+            </select>
+        </label>
         <a href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}view=tabela" class="filtro-btn">📊 Ver tabela</a>
         {% if view_tabela %}
         <a href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}" class="filtro-btn">🧾 Ver cartões</a>
@@ -215,11 +235,16 @@
     indica movimentação com RAG relacionada ao despacho.
 </div>
 
+<div id="mov-lista">
 {% for m in movimentacoes %}
 <div id="mov-{{ forloop.counter }}" class="mov-card mov-row{% if m.sugestao_cache.bloqueado %} mov-bloqueado{% endif %}"
      data-tem-rag="{% if m.sugestao_cache.rag_id %}1{% else %}0{% endif %}"
      data-tem-certidao="{% if m.sugestao_cache.tipo_certidao %}1{% else %}0{% endif %}"
-     data-bloqueado="{% if m.sugestao_cache.bloqueado %}1{% else %}0{% endif %}">
+     data-bloqueado="{% if m.sugestao_cache.bloqueado %}1{% else %}0{% endif %}"
+     data-similaridade="{% if m.sugestao_cache.similaridade_pct %}{{ m.sugestao_cache.similaridade_pct }}{% else %}0{% endif %}"
+     data-processo="{{ m.processo }}"
+     data-tipo="{{ m.tipo|default:'' }}"
+     data-ordem-original="{{ forloop.counter }}">
     <div class="mov-header">
         <div>
             <div class="processo">
@@ -249,6 +274,8 @@
         </div>
         <div class="sugestao-wrap">
             <span class="sugestao sugestao-certidao"
+                  role="button" tabindex="0"
+                  title="Clique para analisar esta movimentação pela RAG"
                   data-processo="{{ m.processo }}"
                   data-documento="{{ m.link_documento|default:'' }}"
                   data-url="{{ m.link_processo|default:'' }}"
@@ -567,6 +594,7 @@
     </details>
 </div>
 {% endfor %}
+</div>
 
 <div id="sem-certidao" class="empty-state" style="display:none; margin-top:14px;">
     Nenhuma movimentação encontrada com os filtros selecionados.
@@ -598,6 +626,59 @@ function atualizarAssinatura() {
         if (hc) hc.value = outro && cargo ? cargo.value : '';
     });
 }
+
+(function () {
+    const lista = document.getElementById('mov-lista');
+    const seletor = document.getElementById('ordem-mov');
+    if (!lista || !seletor) return;
+
+    function numero(card, campo) {
+        return parseFloat(card.dataset[campo] || '0') || 0;
+    }
+
+    function ordenar() {
+        const cards = Array.from(lista.children).filter(function (el) {
+            return el.classList.contains('mov-row');
+        });
+        const modo = seletor.value;
+        cards.sort(function (a, b) {
+            if (modo === 'original') {
+                return numero(a, 'ordemOriginal') - numero(b, 'ordemOriginal');
+            }
+            if (modo === 'processo-asc') {
+                return (a.dataset.processo || '').localeCompare(
+                    b.dataset.processo || '', 'pt-BR');
+            }
+            if (modo === 'tipo-asc') {
+                return (a.dataset.tipo || '').localeCompare(
+                    b.dataset.tipo || '', 'pt-BR');
+            }
+            const ragA = a.dataset.temRag === '1' ? 1 : 0;
+            const ragB = b.dataset.temRag === '1' ? 1 : 0;
+            if (ragA !== ragB) return ragB - ragA;
+            const simA = numero(a, 'similaridade');
+            const simB = numero(b, 'similaridade');
+            if (simA !== simB) return simB - simA;
+            const bloqA = a.dataset.bloqueado === '1' ? 1 : 0;
+            const bloqB = b.dataset.bloqueado === '1' ? 1 : 0;
+            if (bloqA !== bloqB) return bloqB - bloqA;
+            return numero(a, 'ordemOriginal') - numero(b, 'ordemOriginal');
+        });
+        cards.forEach(function (card) {
+            lista.appendChild(card);
+        });
+    }
+
+    seletor.addEventListener('change', function () {
+        ordenar();
+        const url = new URL(window.location.href);
+        url.searchParams.set('ordem', seletor.value);
+        url.searchParams.delete('refresh');
+        window.history.replaceState({}, '', url);
+    });
+    window.ordenarMovimentacoes = ordenar;
+    ordenar();
+})();
 
 (function () {
     const botaoCertidao = document.getElementById('btn-so-certidao');
@@ -762,6 +843,7 @@ function atualizarAssinatura() {
                     card.dataset.temRag = '1';
                     card.dataset.temCertidao = '0';
                     card.dataset.bloqueado = '1';
+                    card.dataset.similaridade = dados.similaridade_pct || 0;
                     card.classList.add('mov-bloqueado');
                     const badge = card.querySelector('.badge-rag');
                     if (badge) {
@@ -781,6 +863,9 @@ function atualizarAssinatura() {
                     const altBox = card.querySelector('.rag-alt');
                     if (altBox) altBox.style.display = 'none';
                 }
+                if (window.ordenarMovimentacoes) {
+                    window.ordenarMovimentacoes();
+                }
                 return;
             }
 
@@ -788,6 +873,7 @@ function atualizarAssinatura() {
                 card.dataset.temRag = dados.rag_encontrada ? '1' : '0';
                 card.dataset.temCertidao = dados.tipo_certidao ? '1' : '0';
                 card.dataset.bloqueado = '0';
+                card.dataset.similaridade = dados.similaridade_pct || 0;
                 card.classList.remove('mov-bloqueado');
                 const badge = card.querySelector('.badge-rag');
                 if (badge) {
@@ -1078,6 +1164,9 @@ function atualizarAssinatura() {
                     }
                 }
             }
+            if (window.ordenarMovimentacoes) {
+                window.ordenarMovimentacoes();
+            }
             if (window.aplicarFiltroCertidao) {
                 window.aplicarFiltroCertidao();
             }
@@ -1090,6 +1179,12 @@ function atualizarAssinatura() {
     document.querySelectorAll('.sugestao-certidao').forEach(function (el) {
         el.addEventListener('click', function () {
             analisar(el);
+        });
+        el.addEventListener('keydown', function (evento) {
+            if (evento.key === 'Enter' || evento.key === ' ') {
+                evento.preventDefault();
+                analisar(el);
+            }
         });
     });
 

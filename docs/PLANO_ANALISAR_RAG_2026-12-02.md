@@ -480,7 +480,7 @@ Implementado no branch `feature/certidoes-win`:
 - [x] similaridade mínima por RAG, com piso de 40%;
 - [x] Fase 3 — `rag_e_bloqueio` e status “🚫 Não executar”;
 - [x] exceção para atos que pedem certidão (`CERTIFIQUE-SE`, `CERTIDÃO DE`);
-- [x] Fase 4 — tabela-resumo opcional, mantendo os cartões e formulários locais;
+- [x] Fase 4 — tabela-resumo opcional, ordenação por RAG semelhante e cartões clicáveis;
 - [x] filtro **🚫 Só bloqueios** e destaque visual de bloqueio;
 - [x] Fase 5 — prefetch do match e cache da lista de movimentações
       (300 s; 30 s para lista vazia; `?refresh=1` força atualização);
@@ -548,5 +548,5 @@ Pendências de dados:
 Testes locais:
 
 ```text
-23 testes OK
+24 testes OK
 ```
