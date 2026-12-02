@@ -934,3 +934,23 @@ Testes locais:
 ```text
 39 testes OK
 ```
+
+## 21. Localizador já existente ainda registra observação
+
+Antes, quando a RAG de localizador detectava que o localizador desejado já
+estava no processo, ela encerrava a execução como cumprida e não registrava
+a movimentação. Por isso a observação da RAG #2542 não aparecia.
+
+Agora o fluxo:
+
+- não reaplica o localizador já existente;
+- continua a movimentação;
+- registra a observação no Projudi.
+
+Isso vale tanto para `executar()` quanto para `executar_requests()`.
+
+Testes locais:
+
+```text
+39 testes OK
+```
