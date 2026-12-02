@@ -966,6 +966,10 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 or (intimacao_evento or {}).get('evento', '')
             ),
             'data_intimacao': data_inicio.strftime('%d/%m/%Y'),
+            'data_publicacao': (
+                getattr(resultado, 'data_publicacao', None)
+                or data_inicio
+            ).strftime('%d/%m/%Y'),
             'data_inicio': data_inicio.strftime('%d/%m/%Y'),
             'data_inicio_contagem': (
                 resultado.dias_contados[0].strftime('%d/%m/%Y')

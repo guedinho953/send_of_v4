@@ -1053,3 +1053,36 @@ Testes locais:
 ```text
 44 testes OK
 ```
+
+## 24. Modelos de tempestividade/intempestividade dos embargos
+
+Os modelos locais:
+
+- `Certidão de Tempestividade dos Embargos à Execução`;
+- `Certidão de Intempestividade dos Embargos à Execução`;
+
+receberam o layout mais completo do win, com:
+
+- processo;
+- parte;
+- evento da impugnação/embargos;
+- evento da intimação;
+- data do protocolo;
+- publicação;
+- início do prazo;
+- termo final;
+- decurso.
+
+Migração:
+
+```text
+processes/migrations/0045_certidoes_embargos_layout_win.py
+```
+
+O contexto agora inclui `data_publicacao` para esses modelos.
+
+Testes locais:
+
+```text
+45 testes OK
+```

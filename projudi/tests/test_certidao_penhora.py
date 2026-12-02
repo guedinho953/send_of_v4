@@ -37,3 +37,35 @@ class CertidaoDecursoPenhoraTest(TestCase):
         self.assertNotIn('RECORRENTE', html)
         self.assertNotIn('PROMOVIDO(A)(S)', html)
         self.assertNotIn('parte</td>', html)
+
+    def test_modelos_embargos_tem_campos_do_win(self):
+        for nome, titulo in (
+            (
+                'Certidão de Tempestividade dos Embargos à Execução',
+                'CERTIDÃO DE TEMPESTIVIDADE DOS EMBARGOS À EXECUÇÃO',
+            ),
+            (
+                'Certidão de Intempestividade dos Embargos à Execução',
+                'CERTIDÃO DE INTEMPESTIVIDADE DOS EMBARGOS À EXECUÇÃO',
+            ),
+        ):
+            template = DocumentTemplate.objects.get(name=nome)
+            html = Template(template.html_template).render(Context({
+                'processo': '0000001-11.2026.8.05.0191',
+                'parte': 'PARTE TESTE',
+                'evento_impugnacao': '35',
+                'evento_intimacao': '42',
+                'data_protocolo': '10/01/2026',
+                'data_publicacao': '12/01/2026',
+                'data_inicio_contagem': '13/01/2026',
+                'ultimo_dia': '02/02/2026',
+                'data_decurso': '03/02/2026',
+                'observacao_prazo': 'Texto da certidão.',
+                'data': '02/12/2026',
+                'servidor': 'Ivan Guedes da Silva',
+                'servidor_cargo': 'Secretário em Substituição',
+            }))
+            self.assertIn(titulo, html)
+            self.assertIn('EVENTO DA IMPUGNAÇÃO/EMBARGOS', html)
+            self.assertIn('DATA DO PROTOCOLO', html)
+            self.assertIn('TERMO FINAL', html)
