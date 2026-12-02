@@ -322,3 +322,68 @@ class AnalisarRagTest(TestCase):
             movs = service.list_movimentacoes(pagina='ultima')
         self.assertEqual(cliente.paginas, [2, 3])
         self.assertEqual(movs, [{'pagina': 'pagina-3'}])
+
+    @patch('projudi.services.ProjudiService._get_session_from_cookies',
+           return_value=(object(), {}))
+    @patch('expedir_rapido._executar_sequencia_rapido')
+    def test_execucao_usa_texto_completo_do_despacho(
+            self, executar, _sessao):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        user = get_user_model().objects.create_user(
+            email='executar-rag@local', password='x', first_name='Executar')
+        self.client.force_login(user)
+        rag = RAGExample.objects.create(
+            process=self.processo,
+            tenant=self.tenant,
+            despacho_ato='Mero expediente',
+            despacho_observacao=(
+                'DESPACHO. Intime-se a parte autora para ciência e '
+                'manifestação acerca do ventilado pela promovida no '
+                'evento 46, no prazo de 05 dias.'
+            ),
+            tipo_certidao='',
+            sequencia_cumprimento=[{
+                'tipo': 'intimacao_eletronica',
+                'codigo_mov': '581',
+                'observacao': (
+                    'Intime-se a parte autora para ciência e manifestação '
+                    'acerca o alegado pela promovida {{evento}}, no prazo '
+                    'de 05 dias'
+                ),
+            }],
+            active=True,
+        )
+        executar.return_value = {'movimentacoes': 1}
+        resposta = self.client.post(
+            reverse('projudi:executar_rag_movimentacao'),
+            {
+                'rag_id': rag.id,
+                'processo': self.processo.number,
+                'link_processo': 'https://projudi/processo',
+                'movimentar': 'https://projudi/analise?codAnalise=123',
+                'texto_movimentacao': 'Mero expediente 02/12/2026',
+            },
+        )
+        self.assertEqual(resposta.status_code, 302)
+        self.assertEqual(executar.call_count, 1)
+        texto_usado = executar.call_args.args[3]
+        self.assertIn('evento 46', texto_usado)
+
+    def test_preenche_evento_do_despacho(self):
+        from expedir_rapido import _preencher_observacao_eventos
+
+        texto = (
+            'DESPACHO. Intime-se a parte autora acerca do ventilado '
+            'pela promovida no evento 46, no prazo de 05 dias.'
+        )
+        observacao = (
+            'Intime-se a parte autora para ciência e manifestação acerca '
+            'o alegado pela promovida {{evento}}, no prazo de 05 dias'
+        )
+        self.assertEqual(
+            _preencher_observacao_eventos(observacao, texto),
+            'Intime-se a parte autora para ciência e manifestação acerca '
+            'o alegado pela promovida 46, no prazo de 05 dias',
+        )

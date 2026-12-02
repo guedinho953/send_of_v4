@@ -219,9 +219,19 @@ class ExecutarRagMovimentacaoView(LoginRequiredMixin, View):
                 'link_processo': link_processo or rag.process.projudi_url,
                 'movimentar': link_movimentar,
             }
+            # A fila envia apenas tipo + data no campo oculto. Para os
+            # placeholders de evento ({{evento}}) precisamos do texto
+            # completo do despacho, que fica na RAG.
+            texto_execucao = (texto or '').strip()
+            if len(texto_execucao) < 80:
+                texto_execucao = (
+                    rag.despacho_observacao
+                    or rag.despacho_ato
+                    or texto_execucao
+                )
             resultado = _executar_sequencia_rapido(
                 rag.sequencia_cumprimento, mov, processo,
-                texto or rag.despacho_observacao,
+                texto_execucao,
                 session, cookies, request.user, rag,
             )
             if resultado and resultado.get('intimacao_falhou'):

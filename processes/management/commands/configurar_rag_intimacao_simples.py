@@ -43,6 +43,12 @@ class Command(BaseCommand):
         parser.add_argument('--motivo', default='3')
         parser.add_argument(
             '--fluxo', default='movimentar', choices=['movimentar', 'analisar'])
+        parser.add_argument(
+            '--fluxo-fallback', action='store_true',
+            help=(
+                "Se o fluxo 'analisar' não tiver codAnalise, cai para o "
+                "fluxo genérico 'movimentar'."
+            ))
         parser.add_argument('--codigo-mov', default='581')
         parser.add_argument('--descricao', default='Intimação')
         parser.add_argument('--tipo-intimacao', default='geral')
@@ -104,6 +110,8 @@ class Command(BaseCommand):
         }
         if not options['sem_individual']:
             passo['intimacao_individual'] = True
+        if options['fluxo_fallback']:
+            passo['fluxo_fallback'] = True
 
         if options['dry_run']:
             self.stdout.write(json.dumps(

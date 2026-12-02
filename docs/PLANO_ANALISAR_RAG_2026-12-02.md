@@ -549,5 +549,49 @@ Pendências de dados:
 Testes locais:
 
 ```text
-26 testes OK
+28 testes OK
+```
+
+## 14. RAG de intimação com evento do despacho
+
+Processo:
+
+```text
+0002377-30.2026.8.05.0191
+```
+
+RAG atualizada:
+
+```text
+RAG #2647
+tipo: intimacao_eletronica
+codigo_mov: 581
+polo: autores
+prazo_intimacao: 2 (5 dias)
+motivo_intimacao: 3
+fluxo: analisar (com fluxo_fallback)
+```
+
+Observação gravada:
+
+```text
+Intime-se a parte autora, através de sua defesa, para ciência e
+manifestação acerca o alegado pela promovida {{evento}}, no prazo de 05 dias
+```
+
+O `{{evento}}` é preenchido com o primeiro evento citado no texto do
+despacho. No caso deste processo:
+
+```text
+evento 46
+```
+
+A execução pela fila agora usa o texto completo de
+`RAGExample.despacho_observacao` quando o campo enviado pelo formulário
+contém apenas tipo + data. Assim o placeholder não fica vazio.
+
+Testes locais:
+
+```text
+28 testes OK
 ```

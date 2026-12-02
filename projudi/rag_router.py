@@ -212,10 +212,13 @@ def _executar_sequencia(sequencia, mov, proc_num, texto,
                 """Mov581 + intimation click automático."""
                 print(' → Iniciando Mov581 + Intimação eletrônica...')
                 try:
+                    from expedir_rapido import _preencher_observacao_eventos
+                    observacao = _preencher_observacao_eventos(
+                        obs or '', texto) or texto[:500]
                     service = MovimentacaoService(user)
                     ok = service.executar_com_intimacao(
                         processo_numero=proc_num,
-                        observacao=obs or texto[:500],
+                        observacao=observacao,
                         codigo_mov=str(passo.get('codigo_mov', '581')),
                         descricao_mov=passo.get('descricao_mov', 'Intimação'),
                         fallback_mov=passo.get('fallback_mov'),
