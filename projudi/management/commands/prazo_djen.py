@@ -638,6 +638,18 @@ class Command(BaseCommand):
         }.get(seguranca_opt, 'segurança do juízo não informada')
         tempestivo = (
             protocolo <= res.ultimo_dia if protocolo is not None else None)
+        resultado_embargos = {}
+        if options.get('tipo') == 'impugnacao_embargos_execucao':
+            from projudi.certidao_resultado import classificar_embargos
+
+            resultado_embargos = classificar_embargos(
+                data_protocolo=protocolo,
+                ultimo_dia=res.ultimo_dia,
+                seguranca_juizo=options.get('seguranca_juizo') or '',
+                evento_impugnacao=options.get('evento_recurso') or '',
+                evento_intimacao=options.get('evento_intimacao') or '',
+                evento_despacho=options.get('evento_origem') or '',
+            )
         ctx = {
             'processo': options['processo'] or '—',
             'parte': options['parte'] or '',
@@ -654,12 +666,15 @@ class Command(BaseCommand):
             'servidor_cargo': (
                 options.get('servidor_cargo') or 'Servidor Secretaria 2'),
             'evento_despacho': options.get('evento_origem') or '',
+            'evento_impugnacao': options.get('evento_recurso') or '',
             'evento_peticao': options.get('evento_peticao') or '',
             'peticao': (
                 options.get('evento_peticao')
                 if str(options.get('evento_peticao') or '').isdigit()
                 else ''),
             'evento_intimacao': options.get('evento_intimacao') or '',
+            'data_protocolo': (
+                _fmt_curta(protocolo) if protocolo else ''),
             'data_intimacao': _fmt_curta(res.data_disponibilizacao),
             'data_publicacao': _fmt_curta(res.data_publicacao),
             'data_inicio_contagem': _fmt_curta(res.data_inicio_contagem),
@@ -670,6 +685,8 @@ class Command(BaseCommand):
             'prazo_dias': res.prazo_dias,
             'tipo_certidao': info['label'],
         }
+        for chave, valor in resultado_embargos.items():
+            ctx.setdefault(chave, valor)
         # Recursos comuns de qualquer certidão: partes, CPF/CNPJ,
         # endereços, advogado/OAB, distribuição e valores do processo.
         try:

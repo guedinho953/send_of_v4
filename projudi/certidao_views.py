@@ -535,7 +535,7 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
             ),
             'cumprimento_sentenca': 'Certidão de Prazo — Modelo Base',
             'pagamento_impugnacao_penhora': 'Certidão de Prazo — Modelo Base',
-            'impugnacao_embargos_execucao': 'Certidão de Prazo — Modelo Base',
+            'impugnacao_embargos_execucao': 'Certidão de Embargos à Execução',
             'contrarrazoes_inominado': 'Certidão de Prazo — Modelo Base',
         }
         template = DocumentTemplate.objects.filter(
@@ -543,6 +543,15 @@ class CriarRagMovimentacaoView(LoginRequiredMixin, View):
             template_type='certidao',
             active=True,
         ).first()
+        if template is None and tipo_certidao == (
+                'impugnacao_embargos_execucao'):
+            # Compatibilidade com bases que ainda não rodaram o comando
+            # instalar_modelo_embargos.
+            template = DocumentTemplate.objects.filter(
+                name='Certidão de Prazo — Modelo Base',
+                template_type='certidao',
+                active=True,
+            ).first()
         templates_base = (
             list(base_cert.suggested_templates.filter(
                 template_type='certidao', active=True))

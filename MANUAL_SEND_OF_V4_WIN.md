@@ -1205,6 +1205,37 @@ Campos disponíveis incluem `processo`, `vara_nome`, `comarca`, `uf`,
 eventos/observações do fluxo. Modelos antigos continuam funcionando; os
 campos extras são ignorados.
 
+### Resultado único da certidão (fases 1 e 2)
+
+O contrato de resultado fica em `projudi/certidao_resultado.py`. Ele
+calcula a situação antes de renderizar e entrega ao modelo:
+
+- `situacao`, `tempestivo`;
+- `tempestividade` / `resultado_tempestividade`;
+- `seguranca_juizo_texto`;
+- `pode_intimar`, `polo_intimacao`, `prazo_intimacao`;
+- `observacao_intimacao` e `acoes_fluxo`.
+
+Para os embargos, o mesmo contrato cobre tempestivo e intempestivo. A
+segurança do juízo só é exibida/considerada quando tempestivo; o
+intempestivo não intima o embargado.
+
+Instale o modelo único:
+
+```powershell
+python manage.py instalar_modelo_embargos
+```
+
+Ele cria/atualiza **“Certidão de Embargos à Execução”**. O modelo usa:
+
+```django
+{% if tempestivo %}CERTIDÃO DE TEMPESTIVIDADE...{% else %}CERTIDÃO DE INTEMPESTIVIDADE...{% endif %}
+```
+
+O título e o corpo mudam pelo resultado, sem precisar de um modelo para
+cada desfecho. RAGs antigas continuam usando o modelo que já estava
+vinculado; as novas usam esse modelo por padrão.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual
