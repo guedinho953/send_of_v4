@@ -2231,12 +2231,12 @@ class MovimentacaoService:
             '85': '21', '90': '22', '95': '23', '100': '24', '105': '25',
             '110': '26', '115': '27', '120': '9', '180': '29',  # 6 meses
         }
-        # Códigos VÁLIDOS do painel (docs/05-CONFIGURAR-RAGS.md): 2=5d,
-        # 3=10d (default), 4=15d, 7=30d, 29=6m. As RAGs gravam o CÓDIGO no
+        # Códigos VÁLIDOS do painel (docs/05-CONFIGURAR-RAGS.md): 1=2d,
+        # 2=5d, 3=10d (default), 4=15d, 7=30d, 29=6m. As RAGs gravam o CÓDIGO no
         # JSON (ex '4' = 15 dias). Estes são TAMBÉM chaves-de-dias no mapa
         # acima (2,3,4,7,...), então SEMPRE passar direto — senão '4' (15d)
         # era reinterpretado como 4 dias (→ '47'), errando o prazo.
-        prazos_codigos_validos = {'2', '3', '4', '7', '29'}
+        prazos_codigos_validos = {'1', '2', '3', '4', '7', '29'}
         if not prazo_intimacao:
             # Extração do prazo do texto (ex "prazo de 15 dias")
             try:
@@ -3117,7 +3117,12 @@ class MovimentacaoService:
             from projudi.models import CumprimentoRecord
             # AR expedido mas NÃO assinado (assinar_ar=False ou falha na
             # assinatura) → fica 'pendente' (não conta como expedido de verdade)
-            if getattr(self, '_ar_assinado', True):
+            if nao_concluir:
+                status = 'pendente'
+                fluxo_just = (
+                    'MODO TESTE (nao_concluir): movimentação/painel '
+                    'preenchidos, mas NADA foi concluído no Projudi.')
+            elif getattr(self, '_ar_assinado', True):
                 status = 'cumprido' if sucesso else 'falha'
                 fluxo_just = ('Intimação eletrônica via DJEN (painel Autoras/Rés, '
                               'motivo+prazo, Concluir)')

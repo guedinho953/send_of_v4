@@ -94,6 +94,8 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
         tipo_prazo = (request.POST.get('tipo_prazo') or '').strip()
         acao = (request.POST.get('acao') or 'gerar').strip()
         preparo = (request.POST.get('preparo') or '').strip()
+        preparo_por_recorrente = (
+            request.POST.get('preparo_por_recorrente') or '').strip()
         data_envio = (request.POST.get('data_envio') or '').strip()
         data_intimacao = (request.POST.get('data_intimacao') or '').strip()
         evento_intimacao = (
@@ -320,6 +322,7 @@ class CertidaoPeticaoFilaGerarView(LoginRequiredMixin, View):
                     'certidao_inominado',
                     processo=processo,
                     preparo=preparo,
+                    preparo_por_recorrente=preparo_por_recorrente,
                     url=processo_url or None,
                     peticao_url=peticao_url or None,
                     peticao_documento=peticao_documento or None,

@@ -45,6 +45,68 @@ def _extrair_recorrente(parte):
     return match.group(1).strip() if match else ''
 
 
+def _parse_preparo_por_recorrente(texto):
+    """Converte o preparo individual em lista de dicts.
+
+    Formatos aceitos:
+      - JSON: [{"nome": "FULANO", "preparo": "incompleto"}, ...]
+      - texto: "FULANO=incompleto; BELTRANO=completo" (uma linha por
+        recorrente também funciona).
+    """
+    if not texto:
+        return []
+    if isinstance(texto, (list, tuple)):
+        itens = texto
+    else:
+        bruto = str(texto).strip()
+        if bruto.startswith('['):
+            try:
+                itens = json.loads(bruto)
+            except (TypeError, ValueError) as exc:
+                raise CommandError(
+                    '--preparo-por-recorrente: JSON inválido.') from exc
+        else:
+            itens = []
+            for linha in re.split(r'[;\n]+', bruto):
+                linha = linha.strip()
+                if not linha:
+                    continue
+                if '=' in linha:
+                    nome, preparo = linha.split('=', 1)
+                elif ':' in linha:
+                    nome, preparo = linha.split(':', 1)
+                else:
+                    raise CommandError(
+                        '--preparo-por-recorrente: use NOME=preparo; '
+                        'NOME=preparo.')
+                itens.append({'nome': nome, 'preparo': preparo})
+    saida = []
+    for item in itens:
+        if isinstance(item, dict):
+            nome = (
+                item.get('nome') or item.get('parte')
+                or item.get('recorrente') or ''
+            )
+            preparo = item.get('preparo') or item.get('preparo_status') or ''
+        elif isinstance(item, (list, tuple)) and len(item) >= 2:
+            nome, preparo = item[0], item[1]
+        else:
+            continue
+        nome = str(nome or '').strip()
+        preparo = str(preparo or '').strip().lower()
+        if preparo == 'insuficiente':
+            preparo = 'incompleto'
+        if not nome:
+            continue
+        if preparo not in (
+                'gratuidade', 'completo', 'incompleto', 'nao_pago'):
+            raise CommandError(
+                f'Preparo inválido para {nome}: {preparo}. Use gratuidade, '
+                'completo, incompleto ou nao_pago.')
+        saida.append({'nome': nome, 'preparo': preparo})
+    return saida
+
+
 def _fmt(data):
     if not data:
         return ''
@@ -215,6 +277,13 @@ class Command(BaseCommand):
             '--recorrente',
             help='Nome do recorrente (usado na linha RECORRENTE)')
         parser.add_argument(
+            '--preparo-por-recorrente', default='',
+            help=(
+                'Preparo individual (opção C): '
+                '"NOME=incompleto; NOME2=completo" ou JSON '
+                '[{"nome": "NOME", "preparo": "incompleto"}]. '
+                'Quando informado, só os irregulares são intimados.'))
+        parser.add_argument(
             '--evento-peticao', default='',
             help=(
                 'Evento da petição/recurso usado no texto da certidão '
@@ -247,6 +316,19 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if options.get('preparo') == 'insuficiente':
             options['preparo'] = 'incompleto'
+        preparo_por_recorrente = _parse_preparo_por_recorrente(
+            options.get('preparo_por_recorrente'))
+        options['preparo_por_recorrente'] = preparo_por_recorrente
+        if preparo_por_recorrente and not options.get('preparo'):
+            status = {item['preparo'] for item in preparo_por_recorrente}
+            if 'nao_pago' in status:
+                options['preparo'] = 'nao_pago'
+            elif 'incompleto' in status:
+                options['preparo'] = 'incompleto'
+            elif status == {'gratuidade'}:
+                options['preparo'] = 'gratuidade'
+            else:
+                options['preparo'] = 'completo'
         if not options.get('origem'):
             options['origem'] = (
                 'peticao'
@@ -298,17 +380,31 @@ class Command(BaseCommand):
         template_nome = None
 
         if options['tipo'] == 'inominado' and protocolo:
-            if tempestivo and not options['preparo']:
+            if (tempestivo and not options['preparo']
+                    and not preparo_por_recorrente):
                 raise CommandError(
                     'Recurso inominado TEMPESTIVO: informe --preparo '
-                    '(gratuidade, completo, incompleto ou nao_pago).')
+                    '(gratuidade, completo, incompleto ou nao_pago) ou '
+                    '--preparo-por-recorrente.')
             if not tempestivo:
-                if options['preparo']:
+                if options['preparo'] or preparo_por_recorrente:
                     self.stdout.write(self.style.WARNING(
                         'Recurso INTEMPESTIVO: o preparo não é verificado; '
-                        '--preparo ignorado.'))
+                        '--preparo/--preparo-por-recorrente ignorado.'))
             else:
                 preparo_status = options['preparo']
+                if preparo_por_recorrente:
+                    status = {
+                        item['preparo'] for item in preparo_por_recorrente
+                    }
+                    if 'nao_pago' in status:
+                        preparo_status = 'nao_pago'
+                    elif 'incompleto' in status:
+                        preparo_status = 'incompleto'
+                    elif status == {'gratuidade'}:
+                        preparo_status = 'gratuidade'
+                    else:
+                        preparo_status = 'completo'
 
             texto_certidao = texto_certidao_inominado(
                 evento_recurso=options['evento_recurso'],
@@ -524,6 +620,10 @@ class Command(BaseCommand):
             seguranca_juizo=options.get('seguranca_juizo') or '',
         )
         registro_id = None
+        prazo_info = res.to_dict()
+        if options.get('preparo_por_recorrente'):
+            prazo_info['preparo_por_recorrente'] = options[
+                'preparo_por_recorrente']
         try:
             rec = PrazoDjenRecord.objects.create(
                 processo=options['processo'] or '',
@@ -557,7 +657,7 @@ class Command(BaseCommand):
                 texto_certidao=texto_registro,
                 tempestivo=tempestivo,
                 motivo=motivo,
-                prazo_info=res.to_dict(),
+                prazo_info=prazo_info,
                 certidao_path=certidao_path,
                 servidor=options['servidor'],
             )
@@ -597,7 +697,7 @@ class Command(BaseCommand):
                 'habilitacao_regular': habilitacao_regular,
                 'texto_certidao': texto_registro,
                 'motivo': motivo,
-                'prazo_info': res.to_dict(),
+                'prazo_info': prazo_info,
                 'certidao_path': certidao_path,
                 'servidor': options['servidor'],
             }
@@ -664,6 +764,7 @@ class Command(BaseCommand):
                     or options.get('parte')
                     or ''
                 ),
+                recorrentes=options.get('preparo_por_recorrente') or None,
             )
         if options.get('tipo') == 'impugnacao_embargos_execucao':
             from projudi.certidao_resultado import classificar_embargos

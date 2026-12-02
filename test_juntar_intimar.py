@@ -353,6 +353,7 @@ class JuntarIntimarPlanTest(TestCase):
         self.assertEqual(plano['polo'], 'autores')
         self.assertEqual(plano['prazo'], '2')
         self.assertEqual(plano['prazo_codigo'], '1')
+        self.assertEqual(plano['partes_intimar'], ['FULANO DE TAL'])
         self.assertIn('FULANO DE TAL', plano['observacao_intimacao'])
         self.assertIn('REALIZE/COMPLEMENTE O PREPARO RECURSAL',
                       plano['observacao_intimacao'])
@@ -360,6 +361,81 @@ class JuntarIntimarPlanTest(TestCase):
                       plano['observacao_intimacao'])
         self.assertIn('art. 42, § 1º', plano['observacao_intimacao'])
         self.assertIn('deserção', plano['observacao_intimacao'])
+
+    @patch('projudi.juntar_service._polo_recorrente', return_value='autores')
+    def test_plano_inominado_preparo_individual_so_intima_irregular(
+            self, _polo):
+        from projudi.juntar_service import montar_plano
+
+        registro = PrazoDjenRecord.objects.create(
+            processo='0000009-99.2026.8.05.0191',
+            origem='peticao',
+            tipo_prazo='inominado',
+            prazo_dias=10,
+            tempestivo=True,
+            preparo_status='completo',
+            parte='Recorrente: FULANO DE TAL / BELTRANO DE TAL',
+            evento_recurso='55',
+            certidao_path=str(self.preview),
+            prazo_info={
+                'preparo_por_recorrente': [
+                    {'nome': 'FULANO DE TAL', 'preparo': 'completo'},
+                    {'nome': 'BELTRANO DE TAL', 'preparo': 'incompleto'},
+                ],
+            },
+        )
+        plano = montar_plano(
+            registro,
+            self.user,
+            processo_url=(
+                'https://projudi.tjba.jus.br/projudi/listagens/'
+                'DadosProcesso?numeroProcesso=12345678901234'),
+        )
+        self.assertTrue(plano['pode_intimar'])
+        self.assertEqual(plano['polo'], 'autores')
+        self.assertEqual(plano['prazo'], '2')
+        self.assertEqual(plano['prazo_codigo'], '1')
+        self.assertEqual(plano['partes_intimar'], ['BELTRANO DE TAL'])
+        self.assertIn('BELTRANO DE TAL', plano['observacao_intimacao'])
+        self.assertNotIn('FULANO DE TAL', plano['observacao_intimacao'])
+
+    @patch('projudi.juntar_service._polo_recorrente', return_value='autores')
+    def test_executar_intimacao_modo_teste_nao_conclui(self, _polo):
+        from projudi.juntar_service import (
+            executar_intimacao, montar_plano,
+        )
+
+        registro = PrazoDjenRecord.objects.create(
+            processo='0000010-10.2026.8.05.0191',
+            origem='peticao',
+            tipo_prazo='inominado',
+            prazo_dias=10,
+            tempestivo=True,
+            preparo_status='incompleto',
+            parte='Recorrente: FULANO DE TAL',
+            evento_recurso='55',
+            certidao_path=str(self.preview),
+        )
+        plano = montar_plano(
+            registro,
+            self.user,
+            processo_url=(
+                'https://projudi.tjba.jus.br/projudi/listagens/'
+                'DadosProcesso?numeroProcesso=12345678901234'),
+        )
+        with patch(
+                'projudi.movimentacao_service.MovimentacaoService') as svc:
+            svc.return_value.executar_com_intimacao.return_value = True
+            ok, erro = executar_intimacao(
+                registro, self.user, plano, nao_concluir=True)
+        self.assertTrue(ok)
+        self.assertEqual(erro, '')
+        kwargs = svc.return_value.executar_com_intimacao.call_args.kwargs
+        self.assertTrue(kwargs['nao_concluir'])
+        self.assertFalse(kwargs['fallback_ar'])
+        self.assertFalse(kwargs['expedir_ar'])
+        self.assertEqual(kwargs['polo_intimacao'], 'autores')
+        self.assertEqual(kwargs['prazo_intimacao'], '1')
 
     def test_plano_embargos_tempestivos_intima_embargado(self):
         from projudi.juntar_service import montar_plano

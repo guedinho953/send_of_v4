@@ -48,6 +48,8 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
         if registro.tipo_prazo == 'inominado':
             if plano.get('situacao') == 'intempestivo':
                 return 'o recorrente (ciência da intempestividade)'
+            if plano.get('situacao') == 'preparo_irregular':
+                return 'o(s) recorrente(s) irregular(es) (preparo em 48h)'
             return 'o recorrido (contrarrazões)'
         if registro.tipo_prazo == 'certidao_credito':
             return 'o(a) exequente/promovente (ciência da certidão de crédito)'
@@ -367,8 +369,10 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
                 messages.error(
                     request,
                     'A intimação só é feita quando a situação da '
-                    'certidão permite (embargos TEMPESTIVOS ou recurso '
-                    'inominado com preparo/gratuidade/intempestividade).',
+                    'certidão permite: embargos TEMPESTIVOS ou recurso '
+                    'inominado com preparo/gratuidade (recorrido para '
+                    'contrarrazões) ou preparo irregular (recorrente para '
+                    'complementar em 48h).',
                 )
             elif not plano.get('ja_juntada'):
                 messages.error(
@@ -411,7 +415,8 @@ class CertidaoJuntarIntimarView(LoginRequiredMixin, View):
                     'foi juntada e a situação permite: embargos '
                     'TEMPESTIVOS ou recurso inominado com preparo/'
                     'gratuidade (intimação do recorrido para '
-                    'contrarrazões) ou intempestividade.',
+                    'contrarrazões) ou preparo irregular (recorrente '
+                    'para complementar em 48h).',
                 )
                 return render(
                     request,

@@ -1255,6 +1255,32 @@ O contrato também informa o alvo e o prazo da intimação:
 - intempestivo → **não intima automaticamente**; somente juntar;
 - sem situação identificada → somente juntar.
 
+A intimação do preparo irregular é **exclusivamente eletrônica**: o fluxo
+força `fallback_ar=False` e `expedir_ar=False`, sem AR e sem mandado. Se a
+parte não tiver domicílio eletrônico, a intimação é pulada em vez de trocar
+de canal.
+
+O destinatário segue a cadeia de fallback abaixo:
+
+1. **Opção C — preparo por recorrente.** Informe
+   `--preparo-por-recorrente "FULANO=incompleto; BELTRANO=completo"` (ou o
+   campo equivalente na fila de petições). Só os recorrentes irregulares são
+   intimados; o `partes_intimar` leva apenas esses nomes.
+2. **Opção B — vários nomes sem preparo individual.** Usa
+   “o(s) recorrente(s)” quando há mais de um nome.
+3. **Opção A — um único nome.** Usa “o(a) recorrente NOME”.
+
+Em todas as opções, o prazo do preparo irregular é **2 dias** (código `1`
+no painel do Projudi), e a observação contém o texto do art. 42, § 1º.
+
+### Teste sem movimentação real
+
+O fluxo de intimação aceita `nao_concluir=True` (`executar_intimacao(...,
+nao_concluir=True)`). Ele abre o processo, preenche a movimentação e o painel
+de intimação, mas **não clica em Concluir**, não assina e não expede AR. O
+registro local fica como `pendente`, com a justificativa de modo teste, e
+nada é concluído no Projudi.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual

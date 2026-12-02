@@ -56,6 +56,12 @@ class Command(BaseCommand):
             '--recorrente',
             help='Nome do recorrente (se não for possível ler na petição)')
         parser.add_argument('--evento-recurso', help='Nº do evento do recurso')
+        parser.add_argument(
+            '--preparo-por-recorrente', default='',
+            help=(
+                'Preparo individual (opção C): '
+                '"NOME=incompleto; NOME2=completo" ou JSON. '
+                'Quando informado, só os irregulares são intimados.'))
         parser.add_argument('--evento-intimacao',
                             help='Nº do evento da intimação/DJEN')
         parser.add_argument('--data-disponibilizacao',
@@ -232,6 +238,8 @@ class Command(BaseCommand):
             disponibilizacao=data_dispo.strftime('%d/%m/%Y'),
             protocolo=data_protocolo.strftime('%d/%m/%Y'),
             preparo=options['preparo'],
+            preparo_por_recorrente=(
+                options.get('preparo_por_recorrente') or ''),
             evento_recurso=(str(evento_recurso) if evento_recurso else 'infra'),
             evento_intimacao=str(evento_intimacao),
             processo=processo,

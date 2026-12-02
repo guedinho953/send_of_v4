@@ -107,6 +107,19 @@ def _proc_projudi(url) -> str:
     return match.group(1) if match else ''
 
 
+def _recorrentes_do_registro(registro) -> list[dict]:
+    """Recupera o preparo individual por recorrente gravado no prazo_info."""
+    info = registro.prazo_info or {}
+    itens = (
+        info.get('preparo_por_recorrente')
+        or info.get('recorrentes')
+        or []
+    )
+    from .certidao_resultado import _normalizar_recorrentes
+
+    return _normalizar_recorrentes(itens)
+
+
 def _situacao(registro) -> str:
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':
         if registro.tempestivo is True:
@@ -118,6 +131,17 @@ def _situacao(registro) -> str:
         return 'outro'
     if registro.tempestivo is False:
         return 'intempestivo'
+    itens = _recorrentes_do_registro(registro)
+    if itens:
+        from .certidao_resultado import PREPARO_IRREGULAR
+
+        if any(item['preparo'] in PREPARO_IRREGULAR for item in itens):
+            return 'preparo_irregular'
+        if all(item['preparo'] == 'gratuidade' for item in itens):
+            return 'gratuidade'
+        if all(item['preparo'] in ('completo', 'gratuidade')
+               for item in itens):
+            return 'preparo'
     if registro.preparo_status == 'gratuidade':
         return 'gratuidade'
     if registro.preparo_status in ('incompleto', 'nao_pago'):
@@ -224,6 +248,15 @@ def _polo_intimacao(
         return ''
     if situacao == 'preparo_irregular':
         # Quem precisa realizar/complementar o preparo é o recorrente.
+        itens = _recorrentes_do_registro(registro)
+        from .certidao_resultado import PREPARO_IRREGULAR
+
+        polos = {
+            item['polo'] for item in itens
+            if item['preparo'] in PREPARO_IRREGULAR and item['polo']
+        }
+        if len(polos) == 1:
+            return next(iter(polos))
         return recorrente or 'autores'
     if situacao in ('preparo', 'gratuidade'):
         # Contrarrazões: intima o polo contrário ao do recorrente.
@@ -372,6 +405,31 @@ def _nome_recorrente(registro) -> str:
     return (match.group(1).strip() if match else texto)
 
 
+def _partes_intimar(registro, situacao):
+    """Nomes que devem ser marcados no painel de intimação.
+
+    Opção C: somente os recorrentes com preparo irregular.
+    Opção A: um único recorrente identificado.
+    Opção B: sem nomes individuais, deixa o painel usar as partes
+    eletrônicas do polo (None).
+    """
+    if situacao != 'preparo_irregular':
+        return None
+    from .certidao_resultado import PREPARO_IRREGULAR
+
+    itens = _recorrentes_do_registro(registro)
+    irregulares = [
+        item['nome'] for item in itens
+        if item['preparo'] in PREPARO_IRREGULAR
+    ]
+    if irregulares:
+        return irregulares
+    nome = _nome_recorrente(registro)
+    if nome and not re.search(r'[;/|\n]', nome):
+        return [nome]
+    return None
+
+
 def _observacao_juntada(registro, template_nome) -> str:
     """Texto da juntada; nos embargos usa a conclusão e a segurança."""
     if (registro.prazo_info or {}).get('intimacoes'):
@@ -457,9 +515,20 @@ def _observacao_intimacao(registro, situacao) -> str:
             f'{texto_evento}, no prazo de 10 dias úteis.'
         )
     if situacao == 'preparo_irregular':
-        nome = _nome_recorrente(registro)
+        from .certidao_resultado import (
+            PREPARO_IRREGULAR, destinatario_recorrente,
+            destinatario_recorrentes,
+        )
+
+        itens = _recorrentes_do_registro(registro)
+        irregulares = [
+            item['nome'] for item in itens
+            if item['preparo'] in PREPARO_IRREGULAR
+        ]
         destinatario = (
-            f'o(a) recorrente {nome}' if nome else 'o(a) recorrente'
+            destinatario_recorrentes(irregulares)
+            if irregulares
+            else destinatario_recorrente(_nome_recorrente(registro))
         )
         return (
             f'Intime-se {destinatario}, para que, querendo, '
@@ -483,6 +552,14 @@ def montar_plano(registro, user=None, processo_url='', polo='',
     polo_final = _polo_intimacao(registro, situacao, polo, user)
     prazo_final = _prazo_intimacao(registro, situacao, prazo)
     observacao_intimacao = _observacao_intimacao(registro, situacao)
+
+    from .certidao_resultado import PREPARO_IRREGULAR
+
+    recorrentes_irregulares = [
+        item['nome'] for item in _recorrentes_do_registro(registro)
+        if item['preparo'] in PREPARO_IRREGULAR
+    ]
+    partes_intimar = _partes_intimar(registro, situacao)
 
     erros = []
     if not html:
@@ -574,6 +651,8 @@ def montar_plano(registro, user=None, processo_url='', polo='',
         'juiz_conclusao': registro.juiz_conclusao or '41201',
         'pode_intimar': pode_intimar,
         'pode_juntar_intimar': pode_juntar_intimar,
+        'partes_intimar': partes_intimar,
+        'recorrentes_irregulares': recorrentes_irregulares,
         'observacao_juntada': _observacao_juntada(
             registro, template_nome),
         'observacao_intimacao': observacao_intimacao,
@@ -731,12 +810,16 @@ def executar_juntada_e_intimacao(registro, user, plano=None):
     return True, record, intimacao_ok, erro
 
 
-def executar_intimacao(registro, user, plano):
+def executar_intimacao(registro, user, plano, nao_concluir=False):
     """Intima a parte conforme o plano, sem juntar a certidão.
 
     Usado quando a certidão já foi juntada e o usuário escolhe
     "Apenas intimar" (ex.: juntada anterior sem intimação).
     Retorna ``(ok, erro)``.
+
+    ``nao_concluir=True`` é o modo de teste: preenche a movimentação e o
+    painel de intimação, mas não clica em Concluir, não assina e não expede
+    AR/mandado. Nada é registrado no Projudi.
     """
     from projudi.movimentacao_service import MovimentacaoService
 
@@ -746,7 +829,11 @@ def executar_intimacao(registro, user, plano):
             observacao=plano['observacao_intimacao'],
             descricao_mov='Intimação',
             proc_projudi=plano['proc_projudi'],
-            prazo_intimacao=plano.get('prazo_codigo') or '4',
+            prazo_intimacao=(
+                plano.get('prazo_codigo')
+                or plano.get('prazo')
+                or '4'
+            ),
             motivo_intimacao=plano.get('motivo_intimacao') or '3',
             polo_intimacao=plano.get('polo') or 'autores',
             partes_intimar=plano.get('partes_intimar'),
@@ -758,6 +845,10 @@ def executar_intimacao(registro, user, plano):
             tipo_parecer_mp=plano.get('tipo_parecer_mp') or '6',
             prazo_mp=plano.get('prazo_mp') or '5',
             promotor_mp=plano.get('promotor_mp') or None,
+            # Intimação exclusivamente eletrônica: sem AR e sem mandado.
+            fallback_ar=False,
+            expedir_ar=False,
+            nao_concluir=bool(nao_concluir),
         )
         return bool(intimacao_ok), ''
     except Exception as exc:

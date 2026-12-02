@@ -114,6 +114,14 @@
                                 <option value="{{ valor }}">{{ label }}</option>
                             {% endfor %}
                         </select>
+                        <input name="preparo_por_recorrente"
+                               placeholder="Opcional: FULANO=incompleto; BELTRANO=completo"
+                               title="Preparo individual por recorrente. Só os irregulares serão intimados."
+                               style="display:block; width:100%; margin-top:4px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;">
+                        <div style="font-size:10px; color:#6b7280; margin-top:2px;">
+                            Opcional: informe um recorrente por linha (NOME=preparo)
+                            para intimar somente quem está irregular.
+                        </div>
                     </div>
                     <div class="campo-intimacao">
                         <label style="display:block; font-size:11px; font-weight:600; color:#374151; margin-bottom:3px;">Evento da decisão/recurso</label>
