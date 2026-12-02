@@ -62,11 +62,11 @@
                 Ordenar:
                 <select id="ordem-mov"
                         style="font-size:12px; padding:3px 5px;">
+                    <option value="rag-desc" selected>RAGs similares primeiro</option>
                     <option value="data-desc">Data (mais recente)</option>
                     <option value="data-asc">Data (mais antiga)</option>
                     <option value="similaridade-desc">Maior similaridade RAG</option>
                     <option value="similaridade-asc">Menor similaridade RAG</option>
-                    <option value="rag-desc">Com RAG primeiro</option>
                     <option value="processo-asc">Processo (A–Z)</option>
                     <option value="tipo-asc">Tipo (A–Z)</option>
                 </select>
@@ -1087,11 +1087,11 @@ function ordenarMovimentacoes(criterio) {
 
 const selectOrdemMov = document.getElementById('ordem-mov');
 if (selectOrdemMov) {
-    const ordemSalva = localStorage.getItem('ordemMovProjudi');
+    const ordemSalva = localStorage.getItem('ordemMovProjudiV2');
     if (ordemSalva) selectOrdemMov.value = ordemSalva;
     selectOrdemMov.addEventListener('change', function () {
         ordenarMovimentacoes(this.value);
-        localStorage.setItem('ordemMovProjudi', this.value);
+        localStorage.setItem('ordemMovProjudiV2', this.value);
     });
     ordenarMovimentacoes(selectOrdemMov.value);
 }
