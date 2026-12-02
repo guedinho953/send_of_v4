@@ -218,6 +218,14 @@ class ExecutarRagMovimentacaoView(LoginRequiredMixin, View):
                 f'RAG #{rag.id} está inativa. Ative-a no admin antes de '
                 'executar.')
             return voltar
+        from processes.rag_movimentacao import rag_e_bloqueio
+
+        if rag_e_bloqueio(rag):
+            messages.error(
+                request,
+                f'RAG #{rag.id} é uma RAG de bloqueio (sequência vazia): '
+                'não executar. Nenhuma movimentação foi feita.')
+            return voltar
         if not rag_movimentacao_simples(
                 rag, incluir_intimacao=True):
             messages.error(

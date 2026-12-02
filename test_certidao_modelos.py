@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
@@ -22,6 +23,7 @@ class CertidaoModelosTest(TestCase):
             tenant=self.tenant,
         )
         self.client.force_login(self.user)
+        cache.clear()
         self.processo = Process.objects.create(
             number='0000001-11.2026.8.05.0191',
             number_normalized='00000011120268050191',
@@ -153,6 +155,52 @@ class CertidaoModelosTest(TestCase):
         self.assertEqual(
             rag.observacao_tempestiva, 'Certifico a tempestividade.')
         self.assertFalse(rag.suggested_templates.exists())
+
+    @patch('projudi.services.ProjudiService._get_session_from_cookies',
+           return_value=(object(), {}))
+    @patch('processes.movimentacoes_service.buscar_cumprimentos_similares')
+    @patch('projudi.certidao_sugestao._texto_documento',
+           return_value='DESPACHO. Verificar resultado da pesquisa CNP.')
+    def test_rag_vazia_bloqueia_execucao(
+            self, _texto, buscar, _sessao):
+        from projudi.certidao_sugestao import sugerir_certidao
+
+        bloqueio = RAGExample.objects.create(
+            process=self.processo,
+            tenant=self.tenant,
+            despacho_ato='SEM MOVIMENTAÇÃO - VERIFICAR RESULTADO CNP',
+            despacho_observacao='Não executar nada neste caso.',
+            tipo_certidao='',
+            sequencia_cumprimento=[],
+            active=True,
+        )
+        buscar.return_value = [{
+            'id': bloqueio.id,
+            'jaccard': 1.0,
+            'excesso': 0,
+            'similaridade': 10,
+        }]
+        dados = sugerir_certidao(
+            self.user, self.processo.number, 'https://projudi/doc.pdf')
+        self.assertTrue(dados['bloqueado'])
+        self.assertEqual(dados['rag_id'], bloqueio.id)
+        self.assertEqual(dados['tipo_certidao'], '')
+        self.assertIn('NÃO EXECUTAR', dados['mensagem'])
+        self.assertIsNone(dados['template_id'])
+
+    def test_rag_vazia_e_reconhecida_como_bloqueio(self):
+        from processes.rag_movimentacao import rag_e_bloqueio
+
+        vazia = RAGExample.objects.create(
+            process=self.processo,
+            tenant=self.tenant,
+            despacho_ato='SEM MOVIMENTAÇÃO',
+            tipo_certidao='',
+            sequencia_cumprimento=[],
+            active=True,
+        )
+        self.assertTrue(rag_e_bloqueio(vazia))
+        self.assertFalse(rag_e_bloqueio(self.rag))
 
     @patch('processes.movimentacoes_service.buscar_cumprimentos_similares')
     @patch('projudi.certidao_sugestao._texto_documento')

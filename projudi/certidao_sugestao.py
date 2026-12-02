@@ -213,7 +213,9 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
     """Retorna o tipo de certidão e os localizadores sugeridos pela RAG."""
     from processes.models import RAGExample
     from processes.movimentacoes_service import buscar_cumprimentos_similares
-    from processes.rag_movimentacao import rag_movimentacao_simples
+    from processes.rag_movimentacao import (
+        rag_e_bloqueio, rag_movimentacao_simples,
+    )
     from projudi.peticoes_inominado import TIPOS_CERTIDAO
     from projudi.services import ProjudiService
 
@@ -247,6 +249,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
         'template_nome': '',
         'mensagem': '',
         'url_form': '',
+        'bloqueado': False,
     }
 
     if not documento_url:
@@ -303,9 +306,11 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
         candidata = por_id.get(similar.get('id'))
         if not candidata:
             continue
-        # RAG de certidão OU RAG de movimentação simples (sem certidão).
+        # RAG de certidão, RAG de movimentação simples ou RAG de bloqueio.
         if (not candidata.tipo_certidao
-                and not rag_movimentacao_simples(candidata, incluir_intimacao=True)):
+                and not rag_movimentacao_simples(
+                    candidata, incluir_intimacao=True)
+                and not rag_e_bloqueio(candidata)):
             continue
         todas.append((similar, candidata))
         minima = candidata.similaridade_minima or 40
@@ -345,7 +350,9 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
         )
         if forcada and (
                 forcada.tipo_certidao
-                or rag_movimentacao_simples(forcada, incluir_intimacao=True)):
+                or rag_movimentacao_simples(
+                    forcada, incluir_intimacao=True)
+                or rag_e_bloqueio(forcada)):
             rag = forcada
             tipo = forcada.tipo_certidao
             origem = 'rag'
@@ -366,7 +373,9 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
     )
     alternativas = []
     for similar, candidata in todas[:3]:
-        if rag_movimentacao_simples(candidata, incluir_intimacao=True):
+        if rag_e_bloqueio(candidata):
+            label_alt = '🚫 Não executar'
+        elif rag_movimentacao_simples(candidata, incluir_intimacao=True):
             label_alt = 'Movimentação simples'
         else:
             label_alt = next(
@@ -384,6 +393,34 @@ def sugerir_certidao(user, processo, documento_url, processo_url='',
             'similaridade_pct': round(
                 similar.get('jaccard', 0) * 100),
         })
+
+    if rag_e_bloqueio(rag):
+        resultado.update({
+            'tipo_certidao': '',
+            'tipo_label': 'Não executar',
+            'rag_encontrada': True,
+            'origem_sugestao': 'bloqueio',
+            'rag_id': rag.id,
+            'rag_ato': (rag.despacho_ato or '')[:160],
+            'alternativas': alternativas,
+            'similaridade': (
+                round(match['jaccard'], 3) if match else 0),
+            'similaridade_pct': (
+                round(match['jaccard'] * 100) if match else 0),
+            'acoes_fluxo': [],
+            'template_id': None,
+            'template_nome': '',
+            'movimentacao_simples': False,
+            'passos_movimentacao': 0,
+            'sequencia_cumprimento': [],
+            'modo_saida': 'bloqueio',
+            'bloqueado': True,
+            'mensagem': (
+                f'RAG #{rag.id} marcada como NÃO EXECUTAR. '
+                'O sistema não deve executar movimentação para este caso.'),
+        })
+        cache.set(chave_cache, resultado, 300)
+        return resultado
 
     rag_mov = bool(rag and rag_movimentacao_simples(rag, incluir_intimacao=True))
     if not tipo and not rag_mov:

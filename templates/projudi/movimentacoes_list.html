@@ -168,7 +168,7 @@
                               data-analisado="{% if m.sugestao_cache %}1{% else %}0{% endif %}"
                               data-processo="{{ m.processo }}"
                               data-documento="{{ m.link_documento|default:'' }}"
-                              data-url="{{ m.link_processo|default:'' }}">{% if m.sugestao_cache.rag_id %}RAG #{{ m.sugestao_cache.rag_id }}{% if m.sugestao_cache.template_nome %} — {{ m.sugestao_cache.template_nome|truncatechars:60 }}{% elif m.sugestao_cache.rag_ato %} — {{ m.sugestao_cache.rag_ato|truncatechars:80 }}{% endif %}{% elif m.sugestao_cache.mensagem %}⚠️ {{ m.sugestao_cache.mensagem|truncatechars:90 }}{% else %}🔎 Analisar RAG{% endif %}</span>
+                              data-url="{{ m.link_processo|default:'' }}">{% if m.sugestao_cache.bloqueado %}🚫 Não executar — RAG #{{ m.sugestao_cache.rag_id }}{% elif m.sugestao_cache.rag_id %}RAG #{{ m.sugestao_cache.rag_id }}{% if m.sugestao_cache.template_nome %} — {{ m.sugestao_cache.template_nome|truncatechars:60 }}{% elif m.sugestao_cache.rag_ato %} — {{ m.sugestao_cache.rag_ato|truncatechars:80 }}{% endif %}{% elif m.sugestao_cache.mensagem %}⚠️ {{ m.sugestao_cache.mensagem|truncatechars:90 }}{% else %}🔎 Analisar RAG{% endif %}</span>
                     </td>
                     <td>
                         <span class="similaridade-rag"
@@ -176,7 +176,7 @@
                     </td>
                     <td>
                         <span class="executavel-rag"
-                              style="font-size:11px; color:{% if m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}#166534{% elif m.sugestao_cache.rag_encontrada %}#4f46e5{% elif m.sugestao_cache.alternativas %}#92400e{% else %}#6b7280{% endif %};">{% if m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}✅ Sim{% elif m.sugestao_cache.rag_encontrada %}📄 Certidão{% elif m.sugestao_cache.alternativas %}⚠️ Manual{% else %}—{% endif %}</span>
+                              style="font-size:11px; color:{% if m.sugestao_cache.bloqueado %}#b91c1c{% elif m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}#166534{% elif m.sugestao_cache.rag_encontrada %}#4f46e5{% elif m.sugestao_cache.alternativas %}#92400e{% else %}#6b7280{% endif %};">{% if m.sugestao_cache.bloqueado %}🚫 Não executar{% elif m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}✅ Sim{% elif m.sugestao_cache.rag_encontrada %}📄 Certidão{% elif m.sugestao_cache.alternativas %}⚠️ Manual{% else %}—{% endif %}</span>
                     </td>
                     <td>
                         <a class="btn btn-sm link-decurso"
@@ -670,6 +670,7 @@ async function carregarSugestao(el, ragId) {
         el.dataset.analisado = '1';
         const linha = el.closest('tr.mov-row');
         if (linha) {
+            linha.dataset.bloqueado = dados.bloqueado ? '1' : '0';
             linha.dataset.temRag = dados.rag_encontrada ? '1' : '0';
             linha.dataset.similaridade = dados.similaridade_pct || 0;
             linha.dataset.movSimples = dados.movimentacao_simples ? '1' : '0';
@@ -685,7 +686,11 @@ async function carregarSugestao(el, ragId) {
 
             const executavelEl = linha.querySelector('.executavel-rag');
             if (executavelEl) {
-                if (dados.movimentacao_simples && dados.rag_id) {
+                if (dados.bloqueado) {
+                    executavelEl.textContent = '🚫 Não executar';
+                    executavelEl.style.color = '#b91c1c';
+                    linha.dataset.executavel = '0';
+                } else if (dados.movimentacao_simples && dados.rag_id) {
                     executavelEl.textContent = '✅ Sim';
                     executavelEl.style.color = '#166534';
                     linha.dataset.executavel = '1';
@@ -707,7 +712,14 @@ async function carregarSugestao(el, ragId) {
 
             const sugestao = linha.querySelector('.sugestao-certidao');
             if (sugestao) {
-                if (dados.movimentacao_simples) {
+                if (dados.bloqueado) {
+                    sugestao.textContent = (
+                        '🚫 Não executar — RAG #' + dados.rag_id +
+                        (dados.rag_ato ? ' — ' + dados.rag_ato.slice(0, 80)
+                            : '')
+                    );
+                    sugestao.style.color = '#b91c1c';
+                } else if (dados.movimentacao_simples) {
                     sugestao.textContent = (
                         '⚙️ RAG de movimentação: ' +
                         (dados.rag_ato || ('#' + dados.rag_id))
@@ -728,9 +740,9 @@ async function carregarSugestao(el, ragId) {
             }
             const execRag = linha.querySelector('.form-exec-rag');
             if (execRag) {
-                // Fica sempre visível: o usuário pode abrir a URL, conferir
-                // a movimentação e informar o ID da RAG manualmente.
-                execRag.style.display = 'block';
+                // RAG de bloqueio não pode ser executada. Se o usuário
+                // trocar para outra alternativa, o bloco volta a aparecer.
+                execRag.style.display = dados.bloqueado ? 'none' : 'block';
                 const campoRag = execRag.querySelector('.rag-id-mov');
                 if (campoRag && !campoRag.dataset.manual
                         && dados.movimentacao_simples && dados.rag_id) {
