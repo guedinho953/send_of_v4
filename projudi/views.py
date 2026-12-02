@@ -134,6 +134,10 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
                     'erro': True,
                 }
                 return []
+            erro_listagem = getattr(service, 'erro_listagem', '')
+            self._erro_listagem = erro_listagem
+            if erro_listagem:
+                messages.warning(self.request, erro_listagem)
             dados = {
                 'movs': movs,
                 'pagina_atual': getattr(service, 'pagina_atual', 1),
@@ -143,8 +147,11 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             # Cache curto: acelera recarregamentos sem deixar a fila
             # muito desatualizada. Fila vazia também fica em cache por
             # pouco tempo para não repetir a consulta a cada F5.
+            # Erro de sessão/bloqueio NÃO entra no cache: o usuário
+            # precisa poder tentar de novo imediatamente.
             ttl = MOVS_CACHE_TTL if movs else MOVS_CACHE_EMPTY_TTL
-            cache.set(chave, dados, ttl)
+            if not erro_listagem:
+                cache.set(chave, dados, ttl)
             dados['ttl'] = ttl
         self._cache_info = {
             'hit': cache_hit,

@@ -113,6 +113,17 @@ class ProjudiService:
                     except Exception:
                         link_dispensar = None
 
+            # Alguns processos vêm com o link sem texto (ícone/imagem).
+            # Usa o CNJ que aparece na própria linha para não sumir da fila.
+            if not numero:
+                texto_linha = tr.get_text(' ', strip=True)
+                achado = re.search(
+                    r'\b\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}\b',
+                    texto_linha,
+                )
+                if achado:
+                    numero = achado.group(0)
+
             if numero:
                 itens.append({
                     'processo': numero,
@@ -174,9 +185,12 @@ class ProjudiService:
 
         from bs4 import BeautifulSoup
 
+        self.erro_listagem = ''
         sessao = self._get_session_from_cookies()
         if not sessao:
             print('[INFO] Sessão do Projudi indisponível para listar.')
+            self.erro_listagem = (
+                'Sessão do Projudi indisponível. Sincronize a sessão.')
             return []
         session, _cookies = sessao
 
@@ -184,14 +198,24 @@ class ProjudiService:
             resposta = session.get(self.URL_MOVIMENTACOES, timeout=20)
         except Exception as exc:
             print(f'[INFO] Falha ao buscar movimentações: {exc}')
+            self.erro_listagem = f'Falha ao buscar movimentações: {exc}'
             return []
         if resposta.status_code != 200:
             print(f'[INFO] Projudi retornou HTTP {resposta.status_code}.')
+            self.erro_listagem = (
+                f'Projudi retornou HTTP {resposta.status_code}.')
             return []
         texto_resposta = resposta.text or ''
         if ('access denied' in texto_resposta.lower()
                 or 'signature id' in texto_resposta.lower()):
             print('[INFO] Projudi bloqueou a listagem (Access Denied).')
+            self.erro_listagem = (
+                'O Projudi bloqueou a listagem (Access Denied). '
+                'Aguarde alguns minutos e tente novamente.')
+            return []
+        if 'expirou' in texto_resposta.lower():
+            self.erro_listagem = (
+                'A sessão do Projudi expirou. Sincronize novamente.')
             return []
 
         soup = BeautifulSoup(texto_resposta, 'html.parser')

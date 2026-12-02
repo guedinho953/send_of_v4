@@ -81,6 +81,28 @@ class PeticaoFilaViewsTest(TestCase):
             reverse('projudi:certidao_peticoes_fila') + '?refresh=1')
         self.assertEqual(carregar.call_count, 2)
 
+    def test_extrai_processo_quando_link_vem_sem_texto(self):
+        from bs4 import BeautifulSoup
+
+        from projudi.services import ProjudiService
+
+        html = (
+            '<table><tr>'
+            '<td>27/11/2026</td>'
+            '<td align="center">Despacho</td>'
+            '<td><a href="DadosProcesso?numeroProcesso=123">'
+            '<img src="processo.png"></a> '
+            '0000001-11.2026.8.05.0191</td>'
+            '<td><a href="DownloadArquivo?arquivo=1">documento</a></td>'
+            '</tr></table>'
+        )
+        itens = ProjudiService._extrair_links_movimentacoes(
+            BeautifulSoup(html, 'html.parser'))
+        self.assertEqual(len(itens), 1)
+        self.assertEqual(itens[0]['processo'], '0000001-11.2026.8.05.0191')
+        self.assertIn('numeroProcesso=123', itens[0]['link_processo'])
+        self.assertIn('DownloadArquivo', itens[0]['link_documento'])
+
     @patch('projudi.views.ProjudiService.list_movimentacoes')
     def test_fila_movimentacoes_usa_cache_e_refresh_forca(self, listar):
         listar.return_value = [{
