@@ -158,7 +158,14 @@ def _texto_documento(session, url):
         return ''
     if not url.startswith('http'):
         url = urljoin(BASE, url)
-    resposta = session.get(url, timeout=15)
+    url = url.replace('downloadarquivo', 'DownloadArquivo')
+
+    chave_texto = f'projudi:doc_texto:{url}'
+    em_cache = cache.get(chave_texto)
+    if em_cache:
+        return em_cache
+
+    resposta = session.get(url, timeout=30)
     if resposta.status_code != 200:
         return ''
     content_type = (resposta.headers.get('content-type') or '').lower()
@@ -168,16 +175,24 @@ def _texto_documento(session, url):
             import fitz
             pdf = fitz.open(stream=conteudo, filetype='pdf')
             try:
-                limite = min(10, pdf.page_count)
-                return '\n'.join(
+                limite = min(20, pdf.page_count)
+                texto = '\n'.join(
                     pdf[i].get_text() for i in range(limite)
                 )
             finally:
                 pdf.close()
         except Exception:
             return ''
-    return BeautifulSoup(
-        resposta.text, 'html.parser').get_text(' ', strip=True)
+    else:
+        texto = BeautifulSoup(
+            resposta.text, 'html.parser').get_text(' ', strip=True)
+    if texto and (
+            'access denied' in texto.lower()
+            or 'signature id' in texto.lower()):
+        return ''
+    if texto:
+        cache.set(chave_texto, texto, 43200)
+    return texto
 
 
 def _tipo_por_texto(texto):
@@ -235,23 +250,39 @@ def _label_tipo(valor):
     )
 
 
-LIMIAR_RAG = 0.75
+LIMIAR_RAG = 0.40
+SIMILARIDADE_MINIMA = 0.40
+
+
+def _chave_cache_sugestao(user, processo, documento_url, rag_id=None):
+    return (
+        f'certidao_sugestao_v3:{getattr(user, "pk", 0)}:'
+        f'{processo}:{documento_url}:{rag_id or ""}'
+    )
+
+
+def sugestao_em_cache(user, processo, documento_url, rag_id=None):
+    """Sugestão já analisada, sem consultar o Projudi."""
+    if not documento_url:
+        return None
+    return cache.get(
+        _chave_cache_sugestao(user, processo, documento_url, rag_id))
 
 
 def sugerir_certidao(user, processo, documento_url, processo_url='', rag_id=None):
     """Retorna o tipo de certidão e os parâmetros sugeridos pela RAG."""
     from processes.models import RAGExample
     from processes.movimentacoes_service import buscar_cumprimentos_similares
-    from processes.rag_movimentacao import rag_movimentacao_simples
+    from processes.rag_movimentacao import (
+        rag_e_bloqueio, rag_movimentacao_simples,
+    )
     from projudi.services import ProjudiService
 
-    chave_cache = (
-        f'certidao_sugestao_v2:{processo}:{documento_url}:{rag_id or ""}'
-        if documento_url else ''
-    )
+    chave_cache = _chave_cache_sugestao(
+        user, processo, documento_url, rag_id) if documento_url else ''
     if chave_cache:
         em_cache = cache.get(chave_cache)
-        if em_cache:
+        if em_cache is not None:
             return em_cache
 
     resultado = {
@@ -292,6 +323,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url='', rag_id=None
         'limiar_rag_pct': int(LIMIAR_RAG * 100),
         'rag_mais_proxima_id': None,
         'rag_mais_proxima_ato': '',
+        'bloqueado': False,
     }
 
     if not documento_url:
@@ -330,19 +362,34 @@ def sugerir_certidao(user, processo, documento_url, processo_url='', rag_id=None
     # A fila do win mostra as alternativas encontradas e deixa o usuário
     # escolher uma RAG específica quando o corte automático não ajuda.
     candidatas_todas = []
+    ids_similares = [
+        similar.get('id') for similar in similares_todos
+        if similar.get('id')
+    ]
+    por_id = {
+        candidata.id: candidata
+        for candidata in (
+            RAGExample.objects.filter(id__in=ids_similares)
+            .select_related('process')
+            .prefetch_related('suggested_templates')
+        )
+    }
     for similar in similares_todos:
-        candidata = RAGExample.objects.filter(id=similar['id']).first()
+        candidata = por_id.get(similar.get('id'))
         if not candidata:
             continue
         if not (
             candidata.tipo_certidao
             or rag_movimentacao_simples(
                 candidata, incluir_intimacao=True)
+            or rag_e_bloqueio(candidata)
         ):
             continue
         candidatas_todas.append((similar, candidata))
 
     def _label_candidata(candidata):
+        if rag_e_bloqueio(candidata):
+            return '🚫 Não executar'
         if rag_movimentacao_simples(
                 candidata, incluir_intimacao=True):
             return 'Movimentação simples'
@@ -350,6 +397,10 @@ def sugerir_certidao(user, processo, documento_url, processo_url='', rag_id=None
 
     alternativas = []
     for similar, candidata in candidatas_todas[:3]:
+        templates = [
+            t for t in candidata.suggested_templates.all()
+            if t.template_type == 'certidao' and t.active
+        ]
         alternativas.append({
             'id': candidata.id,
             'nome': (
@@ -357,19 +408,24 @@ def sugerir_certidao(user, processo, documento_url, processo_url='', rag_id=None
                 f'{_label_candidata(candidata)}'
             ),
             'tipo_certidao': candidata.tipo_certidao,
+            'template_nome': templates[0].name if templates else '',
             'similaridade_pct': round(
                 float(similar.get('jaccard') or 0) * 100),
         })
     resultado['alternativas'] = alternativas
 
-    # Mantém o corte local de 75% para pré-selecionar automaticamente.
-    similares = [
-        (s, c) for s, c in candidatas_todas
-        if float(s.get('jaccard') or 0) >= LIMIAR_RAG
-    ]
+    # A similaridade mínima pode ser configurada por RAG. O piso global
+    # evita que uma RAG com 1% seja pré-selecionada.
+    similares = []
+    for similar, candidata in candidatas_todas:
+        minima = candidata.similaridade_minima or 40
+        minima = max(SIMILARIDADE_MINIMA, minima / 100)
+        if float(similar.get('jaccard') or 0) >= minima:
+            similares.append((similar, candidata))
     similares.sort(
         key=lambda item: (
             float(item[0].get('jaccard') or 0),
+            -int(item[0].get('excesso') or 0),
             bool(item[1].tipo_certidao),
             bool(item[1].evento_despacho),
             bool(item[1].evento_intimacao),
@@ -402,6 +458,7 @@ def sugerir_certidao(user, processo, documento_url, processo_url='', rag_id=None
             forcada.tipo_certidao
             or rag_movimentacao_simples(
                 forcada, incluir_intimacao=True)
+            or rag_e_bloqueio(forcada)
         ):
             rag = forcada
             tipo = forcada.tipo_certidao or ''
@@ -414,6 +471,39 @@ def sugerir_certidao(user, processo, documento_url, processo_url='', rag_id=None
                 ),
                 0,
             )
+
+    if rag_e_bloqueio(rag):
+        resultado.update({
+            'tipo_certidao': '',
+            'tipo_label': 'Não executar',
+            'rag_encontrada': True,
+            'origem_sugestao': 'bloqueio',
+            'rag_id': rag.id if rag else None,
+            'rag_ato': (rag.despacho_ato[:160] if rag else ''),
+            'alternativas': alternativas,
+            'similaridade': (
+                round(float(similar_escolhida.get('jaccard') or 0), 3)
+                if similar_escolhida else 0
+            ),
+            'similaridade_pct': (
+                round(float(similar_escolhida.get('jaccard') or 0) * 100)
+                if similar_escolhida else 0
+            ),
+            'template_id': None,
+            'template_nome': '',
+            'movimentacao_simples': False,
+            'passos_movimentacao': 0,
+            'sequencia_cumprimento': [],
+            'modo_saida': 'bloqueio',
+            'bloqueado': True,
+            'mensagem': (
+                f'RAG #{rag.id} marcada como NÃO EXECUTAR. '
+                'O sistema não deve executar movimentação para este caso.'
+            ),
+        })
+        if chave_cache:
+            cache.set(chave_cache, resultado, 300)
+        return resultado
 
     if not tipo and not (
             rag and rag_movimentacao_simples(

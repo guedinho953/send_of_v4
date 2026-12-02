@@ -61,6 +61,22 @@ def sequencia_movimentacao_simples(sequencia, incluir_intimacao=False):
     )
 
 
+def rag_e_bloqueio(rag):
+    """RAG ativa sem tipo de certidão e sem sequência = NÃO executar.
+
+    É usada para interromper o match em despachos que não devem gerar
+    movimento algum.
+    """
+    if not rag:
+        return False
+    modo = str(getattr(rag, 'modo_saida', '') or '').strip().lower()
+    if modo == 'bloqueio':
+        return True
+    if (getattr(rag, 'tipo_certidao', '') or '').strip():
+        return False
+    return not bool(getattr(rag, 'sequencia_cumprimento', None) or [])
+
+
 def rag_movimentacao_simples(rag, incluir_intimacao=False):
     if not rag or (getattr(rag, 'tipo_certidao', '') or '').strip():
         return False

@@ -145,6 +145,20 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             ).exclude(tipo_certidao='').select_related('process')
             .order_by('-created_at')[:100]
         )
+
+        # Mostra imediatamente sugestões já analisadas, sem nova consulta.
+        from .certidao_sugestao import sugestao_em_cache
+        movs = []
+        for mov in context.get('movimentacoes', []):
+            item = dict(mov)
+            item['sugestao_cache'] = sugestao_em_cache(
+                self.request.user,
+                item.get('processo', ''),
+                item.get('link_documento', ''),
+            )
+            movs.append(item)
+        if movs:
+            context['movimentacoes'] = movs
         return context
 
 

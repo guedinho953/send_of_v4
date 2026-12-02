@@ -87,12 +87,13 @@
             Mesmo fluxo da fila de petições: escolha o modelo, confira data,
             meio e eventos e gere a certidão para revisão antes de juntar.
             A sugestão da RAG apenas pré-seleciona o modelo. A nota ao lado
-            mostra a semelhança: só RAG com <strong>75% ou mais</strong>
+            mostra a semelhança: só RAG com <strong>40% ou mais</strong>
             pré-seleciona; abaixo disso aparece a mais próxima, mas sem
             selecionar automaticamente.
         </p>
     </div>
     <div class="mov-actions-top">
+        <button type="button" id="btn-analisar-5" class="filtro-btn">🔎 Analisar 5 (devagar)</button>
         <button type="button" id="btn-so-rag" class="filtro-btn">🔎 Só com RAG</button>
         <button type="button" id="btn-so-certidao" class="filtro-btn">📄 Só com certidão</button>
         <span id="contador-certidao" class="contador-rag"></span>
@@ -138,12 +139,16 @@
 </div>
 
 {% for m in movimentacoes %}
-<div class="mov-card mov-row" data-tem-rag="0" data-tem-certidao="0">
+<div class="mov-card mov-row"
+     data-tem-rag="{% if m.sugestao_cache.rag_id %}1{% else %}0{% endif %}"
+     data-tem-certidao="{% if m.sugestao_cache.tipo_certidao %}1{% else %}0{% endif %}">
     <div class="mov-header">
         <div>
             <div class="processo">
                 {{ m.processo }}
-                <span class="badge-rag">RAG</span>
+                <span class="badge-rag"{% if m.sugestao_cache.rag_id %} style="display:inline-block;"{% endif %}>
+                    {% if m.sugestao_cache.bloqueado %}🚫{% else %}RAG{% endif %}
+                </span>
             </div>
             <div class="tipo">
                 {{ m.tipo|default:"—" }}
@@ -168,8 +173,22 @@
             <span class="sugestao sugestao-certidao"
                   data-processo="{{ m.processo }}"
                   data-documento="{{ m.link_documento|default:'' }}"
-                  data-url="{{ m.link_processo|default:'' }}">
-                analisando…
+                  data-url="{{ m.link_processo|default:'' }}"
+                  data-analisado="{% if m.sugestao_cache %}1{% else %}0{% endif %}">
+                {% if m.sugestao_cache %}
+                    {% if m.sugestao_cache.bloqueado %}
+                        🚫 Não executar — RAG #{{ m.sugestao_cache.rag_id }}
+                    {% elif m.sugestao_cache.rag_id %}
+                        RAG #{{ m.sugestao_cache.rag_id }}
+                        {% if m.sugestao_cache.template_nome %}
+                            — {{ m.sugestao_cache.template_nome|truncatechars:60 }}
+                        {% endif %}
+                    {% else %}
+                        ⚠️ {{ m.sugestao_cache.mensagem|default:"Sem RAG"|truncatechars:80 }}
+                    {% endif %}
+                {% else %}
+                    🔎 Analisar RAG
+                {% endif %}
             </span>
             <div class="rag-nota" style="display:none; margin-top:5px; font-size:11px; line-height:1.4;"></div>
             <div class="rag-alt" style="display:none;"></div>
@@ -633,6 +652,31 @@ function atualizarAssinatura() {
                 return;
             }
 
+            el.dataset.analisado = '1';
+
+            if (dados.bloqueado) {
+                el.textContent = (
+                    '🚫 Não executar — RAG #' + (dados.rag_id || '')
+                );
+                if (card) {
+                    card.dataset.temRag = '1';
+                    card.dataset.temCertidao = '0';
+                    const nota = card.querySelector('.rag-nota');
+                    if (nota) {
+                        nota.textContent = dados.mensagem || (
+                            'RAG marcada como NÃO EXECUTAR.'
+                        );
+                        nota.style.color = '#b91c1c';
+                        nota.style.display = 'block';
+                    }
+                    const painel = card.querySelector('.rag-panel');
+                    if (painel) painel.style.display = 'none';
+                    const altBox = card.querySelector('.rag-alt');
+                    if (altBox) altBox.style.display = 'none';
+                }
+                return;
+            }
+
             if (card) {
                 card.dataset.temRag = dados.rag_encontrada ? '1' : '0';
                 card.dataset.temCertidao = dados.tipo_certidao ? '1' : '0';
@@ -662,7 +706,7 @@ function atualizarAssinatura() {
                         notaRag.textContent = (
                             'RAG #' + dados.rag_id + ' · ' + pct +
                             '% de semelhança (limiar ' +
-                            (dados.limiar_rag_pct || 75) + '%)'
+                            (dados.limiar_rag_pct || 40) + '%)'
                             + (dados.template_nome
                                 ? ' · modelo: ' + dados.template_nome
                                 : '')
@@ -677,7 +721,7 @@ function atualizarAssinatura() {
                                 : '') +
                             dados.melhor_similaridade_pct +
                             '% — abaixo do limiar de ' +
-                            (dados.limiar_rag_pct || 75) + '%'
+                            (dados.limiar_rag_pct || 40) + '%'
                         );
                         notaRag.style.color = '#b45309';
                         notaRag.style.display = 'block';
@@ -933,15 +977,41 @@ function atualizarAssinatura() {
         }
     }
 
-    // Limita as requisições simultâneas para não sobrecarregar o Projudi.
-    const fila = Array.from(document.querySelectorAll('.sugestao-certidao'));
-    async function trabalhador() {
-        while (fila.length) {
-            const el = fila.shift();
-            await analisar(el);
-        }
+    // Análise sob demanda: não dispara uma requisição por linha ao abrir.
+    document.querySelectorAll('.sugestao-certidao').forEach(function (el) {
+        el.addEventListener('click', function () {
+            analisar(el);
+        });
+    });
+
+    const btnAnalisar5 = document.getElementById('btn-analisar-5');
+    function esperar(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
     }
-    Promise.all([trabalhador(), trabalhador(), trabalhador(), trabalhador()]);
+    if (btnAnalisar5) {
+        btnAnalisar5.addEventListener('click', async function () {
+            const pendentes = Array.from(
+                document.querySelectorAll('.sugestao-certidao')
+            ).filter(function (el) {
+                return el.dataset.analisado !== '1';
+            }).slice(0, 5);
+            if (!pendentes.length) {
+                btnAnalisar5.textContent = '✅ Nada pendente';
+                return;
+            }
+            btnAnalisar5.disabled = true;
+            for (let i = 0; i < pendentes.length; i += 1) {
+                btnAnalisar5.textContent =
+                    '🔎 Analisando ' + (i + 1) + '/' + pendentes.length + '...';
+                await analisar(pendentes[i]);
+                if (i < pendentes.length - 1) {
+                    await esperar(4000 + Math.random() * 5000);
+                }
+            }
+            btnAnalisar5.disabled = false;
+            btnAnalisar5.textContent = '🔎 Analisar 5 (devagar)';
+        });
+    }
 
     document.addEventListener('DOMContentLoaded', atualizarAssinatura);
     const selAssinante = document.getElementById('assinanteSelect');
