@@ -1842,6 +1842,27 @@ def _extrair_eventos_despacho(texto: str) -> list:
     return eventos
 
 
+def _extrair_prazo_comum(texto: str) -> str:
+    """Extrai especificamente o "prazo comum" citado no despacho."""
+    if not texto:
+        return ''
+    match = re.search(
+        r'prazo\s+comum[^.\n;]{0,120}?(\d+)\s*dias?',
+        texto,
+        re.IGNORECASE,
+    )
+    if match:
+        return str(max(1, int(match.group(1))))
+    match = re.search(
+        r'prazo\s+comum[^.\n;]{0,120}?(\d+)\s*horas?',
+        texto,
+        re.IGNORECASE,
+    )
+    if match:
+        return str(max(1, (int(match.group(1)) + 23) // 24))
+    return ''
+
+
 def _extrair_evento_divergencia(texto: str) -> str:
     """Evento citado junto de divergência/inconsistência de valores.
 
@@ -1939,7 +1960,8 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
       {{evento_divergencia_condicional}} → frase com esse evento, se houver
 
     Placeholders de prazo:
-      {{prazo}}       → prazo em dias; sem prazo no texto usa 5
+      {{prazo}}       → primeiro prazo em dias; sem prazo no texto usa 5
+      {{prazo_comum}} → prazo comum; sem ele, usa o primeiro prazo
       {{prazo_condicional}} → 'Prazo do despacho: 10 dias.' somente se houver
     """
     if not obs:
@@ -1982,14 +2004,16 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
         prazo = extrair_prazo_dias(texto)
     except Exception:
         prazo = ''
-    if prazo:
-        obs = (obs.replace('{{prazo}}', prazo)
-                  .replace('{{prazo_condicional}}',
-                           f'Prazo do despacho: {prazo} dias.'))
-    else:
+    prazo_comum = _extrair_prazo_comum(texto) or prazo or '5'
+    if not prazo:
         # Mantém o padrão de 5 dias para RAGs que já usam {{prazo}}.
-        obs = (obs.replace('{{prazo}}', '5')
-                  .replace('{{prazo_condicional}}', ''))
+        prazo = '5'
+    obs = (obs.replace('{{prazo_comum}}', prazo_comum)
+              .replace('{{prazo}}', prazo)
+              .replace('{{prazo_condicional}}',
+                       f'Prazo do despacho: {prazo} dias.'
+                       if _extrair_prazo_comum(texto) or prazo != '5'
+                       else ''))
 
     return re.sub(
         r'\s{2,}', ' ', obs).replace('  ', ' ').strip()

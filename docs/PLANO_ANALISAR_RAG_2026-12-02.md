@@ -744,12 +744,13 @@ Ante a divergência de valores apontada no evento
 {{evento_divergencia_ou_retro}}, remetam-se os autos à contadoria, para
 conferência das contas, tendo prazo de {{prazo}} dias para resposta.
 Apresentada a memória discriminada do cálculo, conceda-se vista às partes
-para manifestação no prazo comum de {{prazo}} dias.
+para manifestação no prazo comum de {{prazo_comum}} dias.
 ```
 
 Placeholders:
 
 - `{{prazo}}` → primeiro prazo citado no despacho; sem prazo, usa 5;
+- `{{prazo_comum}}` → prazo comum citado no despacho; sem ele, usa o primeiro prazo;
 - `{{evento_divergencia_ou_retro}}` → evento ligado à divergência de
   valores; sem número, usa `retro`;
 - `{{evento_condicional}}` → “Evento do despacho: N.”; continua
@@ -762,7 +763,7 @@ explicitamente `codigo_mov: "493"`.
 Testes locais:
 
 ```text
-36 testes OK
+37 testes OK
 ```
 
 ### Evento da divergência de valores
@@ -786,3 +787,26 @@ Ante a divergência de valores apontada no evento 237, remetam-se os autos
 
 Se o número mudar para 250, a observação acompanha. Se não houver número,
 usa `evento retro`.
+
+### Prazo comum
+
+A RAG #2650 usa dois prazos separados:
+
+```text
+{{prazo}}       → prazo da contadoria (primeiro citado)
+{{prazo_comum}} → prazo comum das partes
+```
+
+Exemplo de despacho:
+
+```text
+... contadoria, tendo prazo de 10 dias para resposta.
+... vista às partes no prazo comum de 05 dias.
+```
+
+Resultado:
+
+```text
+... contadoria, tendo prazo de 10 dias para resposta.
+... manifestação no prazo comum de 5 dias.
+```

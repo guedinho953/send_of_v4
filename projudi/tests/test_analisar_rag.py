@@ -578,3 +578,19 @@ class AnalisarRagTest(TestCase):
                 obs, 'Ante a divergência de valores.'),
             'Ante a divergência no evento retro.',
         )
+
+    def test_prazo_comum_separado_do_prazo_da_contadoria(self):
+        from expedir_rapido import _preencher_observacao_eventos
+
+        texto = (
+            'Remetam-se à contadoria, tendo prazo de 10 dias para resposta. '
+            'Apresentada a memória, vista às partes no prazo comum de '
+            '05 dias.'
+        )
+        self.assertEqual(
+            _preencher_observacao_eventos(
+                'Contadoria: {{prazo}} dias. Comum: {{prazo_comum}} dias.',
+                texto,
+            ),
+            'Contadoria: 10 dias. Comum: 5 dias.',
+        )
