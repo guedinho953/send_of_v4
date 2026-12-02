@@ -1912,6 +1912,7 @@ class CumprimentoService:
             return valor or ''
 
         rag = getattr(record, 'rag_example', None)
+        from .certidao_contexto import texto_seguranca_juizo
         try:
             def _data_cmp(valor):
                 if hasattr(valor, 'date'):
@@ -1962,11 +1963,17 @@ class CumprimentoService:
                 'evento_impugnacao': (
                     getattr(rag, 'evento_peticao', '') or ''
                 ),
+                'evento_despacho': (
+                    getattr(rag, 'evento_despacho', '') or ''
+                ),
                 'evento_intimacao': (
                     getattr(rag, 'evento_intimacao', '') or ''
                 ),
                 'seguranca_juizo': (
                     getattr(rag, 'seguranca_juizo', '') or ''
+                ),
+                'seguranca_juizo_texto': texto_seguranca_juizo(
+                    getattr(rag, 'seguranca_juizo', '')
                 ),
                 'data_protocolo': (
                     getattr(rag, 'data_protocolo', '') or ''
@@ -1982,6 +1989,11 @@ class CumprimentoService:
                 'data_intimacao': _fmt_ctx(
                     p.get('data_inicio')
                     or p.get('data_disponibilizacao')
+                ),
+                'data_inicio': _fmt_ctx(p.get('data_inicio')),
+                'data_inicio_contagem': _fmt_ctx(
+                    p.get('data_inicio_contagem')
+                    or p.get('data_inicio')
                 ),
                 'ultimo_dia': _fmt_ctx(p.get('ultimo_dia')),
                 'data_decurso': _fmt_ctx(p.get('data_decurso')),

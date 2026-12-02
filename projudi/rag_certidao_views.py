@@ -22,6 +22,7 @@ from django.urls import reverse
 from django.views import View
 
 from .certidao_layout import html_certidao_decurso, html_certidao_padrao
+from .certidao_contexto import texto_seguranca_juizo
 from .certidao_sugestao import (
     TIPOS_CERTIDAO, _texto_documento, _tipo_por_texto,
     limpar_texto_despacho,
@@ -1173,6 +1174,9 @@ class GerarObservacaoRagView(LoginRequiredMixin, View):
             'evento_impugnacao': rag.evento_peticao or '',
             'data_protocolo': rag.data_protocolo or '',
             'seguranca_juizo': rag.seguranca_juizo or '',
+            'seguranca_juizo_texto': texto_seguranca_juizo(
+                rag.seguranca_juizo
+            ),
             'data': datetime.now().strftime('%d/%m/%Y'),
             'servidor': (
                 getattr(request.user, 'full_name', '')

@@ -41,6 +41,21 @@ def aliases_maiusculos(contexto):
     return contexto
 
 
+def texto_seguranca_juizo(valor):
+    """Texto pronto para a segurança do juízo nos modelos de embargos."""
+    return {
+        'integral': 'SEGURANÇA INTEGRAL DO JUÍZO',
+        'parcial': (
+            'HOUVE DEPÓSITO PARCIAL, MAS NÃO HOUVE SEGURANÇA INTEGRAL '
+            'DO JUÍZO'
+        ),
+        'nenhuma': 'NÃO HOUVE A SEGURANÇA DO JUÍZO',
+    }.get(
+        str(valor or '').strip().lower(),
+        'SEGURANÇA DO JUÍZO NÃO INFORMADA',
+    )
+
+
 def contexto_certidao_por_numero(numero, **kwargs):
     """Atalho para montar o contexto a partir do número CNJ local."""
     from base.utils import normalize_process_number

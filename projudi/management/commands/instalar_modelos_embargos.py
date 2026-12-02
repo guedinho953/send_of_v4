@@ -16,6 +16,32 @@ INTEMPESTIVIDADE = 'Certidão de Intempestividade dos Embargos à Execução'
 TITULO_BASE = 'CERTIDÃO DE IMPUGNAÇÃO/EMBARGOS À EXECUÇÃO'
 
 
+def _processo_no_topo(html):
+    """Coloca o bloco do processo antes do título da certidão."""
+    import re
+
+    titulo = re.search(
+        r'(\s*<div style="font-size:14pt; font-weight:bold; '
+        r'text-align:center; margin:22px 0 30px;">\s*'
+        r'\{\{ titulo_certidao \}\}\s*</div>)',
+        html, re.S,
+    )
+    processo = re.search(
+        r'(\s*<div style="font-size:12pt; font-family:\'Courier New\','
+        r'monospace; margin:0 0 24px;">\s*<table.*?</table>\s*</div>)',
+        html, re.S,
+    )
+    if not titulo or not processo or processo.start() < titulo.start():
+        return html
+    return (
+        html[:titulo.start()]
+        + processo.group(1)
+        + html[titulo.end():processo.start()]
+        + titulo.group(1)
+        + html[processo.end():]
+    )
+
+
 class Command(BaseCommand):
     help = 'Instala os modelos de tempestividade e intempestividade dos embargos.'
 
@@ -34,6 +60,7 @@ class Command(BaseCommand):
             # para não duplicar quando o usuário escreve o título.
             html = (base.html_template or '').replace(
                 TITULO_BASE, '{{ titulo_certidao }}')
+            html = _processo_no_topo(html)
             template, criado = DocumentTemplate.objects.update_or_create(
                 name=nome,
                 defaults={
