@@ -802,6 +802,136 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 'peticao': evento_recurso_doc,
                 'recurso': evento_recurso_doc,
             }
+        elif tipo == 'impugnacao_penhora':
+            situacao_label = ''
+            evento_intimacao_doc = (
+                (request.POST.get('evento_intimacao') or '').strip()
+                or (intimacao_evento or {}).get('evento', '')
+            )
+            parte_documento = (
+                parte_intimada or executado or parte or ''
+            ).strip()
+            # Nomes do polo ativo e passivo, quando o processo local já tem
+            # as partes cadastradas.
+            promovente = ''
+            executado_doc = ''
+            try:
+                from processes.models import Process
+                from base.utils import normalize_process_number
+                proc_local = Process.objects.filter(
+                    number_normalized=normalize_process_number(processo)
+                ).first()
+                if proc_local:
+                    partes_proc = list(proc_local.parties.all())
+                    promovente = ' / '.join(
+                        p.name for p in partes_proc
+                        if p.role in ('autor', 'exequente') and p.name
+                    )
+                    executado_doc = ' / '.join(
+                        p.name for p in partes_proc
+                        if p.role in ('reu', 'executado') and p.name
+                    )
+            except Exception:
+                pass
+            promovente = (
+                (request.POST.get('promovente') or '').strip()
+                or promovente
+            )
+            executado_doc = (
+                executado_doc or executado or parte_intimada or parte or ''
+            )
+            inicio_prazo = (
+                resultado.dias_contados[0]
+                if getattr(resultado, 'dias_contados', None)
+                else data_inicio
+            )
+            evento_penhora = (
+                (request.POST.get('evento_penhora') or '').strip()
+                or evento_origem
+                or evento_intimacao_doc
+            )
+            evento_txt = (
+                f' realizada no evento {evento_penhora}'
+                if evento_penhora else ''
+            )
+            # Enquanto o prazo não decorrer, não se emite certidão de
+            # decurso: registra-se apenas a observação de aguardamento.
+            if resultado.data_decurso > date.today():
+                from .movimentacao_service import MovimentacaoService
+
+                evento_obs = (
+                    f' (evento {evento_penhora})'
+                    if evento_penhora else ''
+                )
+                observacao = (
+                    'Aguarde-se o decurso do prazo para impugnação da '
+                    f'penhora realizada{evento_obs}. Prazo de '
+                    f'{info["dias"]} dias úteis, intimação em '
+                    f'{data_inicio.strftime("%d/%m/%Y")}, termo final em '
+                    f'{resultado.ultimo_dia.strftime("%d/%m/%Y")} e '
+                    f'decurso em '
+                    f'{resultado.data_decurso.strftime("%d/%m/%Y")}.'
+                )
+                url_mov = processo_url
+                if not url_mov:
+                    try:
+                        from processes.models import Process
+                        proc_obs = Process.objects.filter(
+                            number=processo).first()
+                        if proc_obs:
+                            url_mov = proc_obs.projudi_url or ''
+                    except Exception:
+                        pass
+                record = MovimentacaoService(request.user).importar(
+                    processo_numero=processo,
+                    act_verb='aguarde-se',
+                    observacao=observacao,
+                    categoria='registro',
+                    origem='movimentacao',
+                    processo_cnj=processo,
+                    parte_nome=executado_doc,
+                    parte_papel='executado',
+                    url_processo=url_mov,
+                    codigo_movimentacao='11383',
+                    descricao_movimentacao='Cumprimento de Ofício',
+                )
+                messages.success(
+                    request,
+                    '⏳ Prazo ainda em curso: observação de aguardamento '
+                    f'criada na fila (movimentação #{record.id}). '
+                    'A certidão de decurso só será emitida após o decurso.',
+                )
+                return HttpResponseRedirect(reverse(
+                    'projudi:movimentacao_detail', args=[record.id]))
+
+            texto = (
+                'Certifico para os devidos fins o DECURSO DO PRAZO '
+                f'({info["dias"]} dias) para Impugnação/Embargos à penhora'
+                f'{evento_txt}, cuja intimação ocorreu em '
+                f'{data_inicio.strftime("%d/%m/%Y")}, com termo final em '
+                f'{resultado.ultimo_dia.strftime("%d/%m/%Y")} e decurso em '
+                f'{resultado.data_decurso.strftime("%d/%m/%Y")}.'
+            )
+            template_name = 'Certidão de Decurso de Prazo — Penhora'
+            ctx_extra = {
+                'observacao_prazo': texto,
+                'titulo_certidao': 'CERTIDÃO DE DECURSO DE PRAZO — PENHORA',
+                'parte': parte_documento,
+                'promovente': promovente,
+                'executado': executado_doc,
+                'evento_intimacao': evento_intimacao_doc,
+                'evento_penhora': evento_penhora,
+                'data_intimacao': data_inicio.strftime('%d/%m/%Y'),
+                'data_publicacao': (
+                    getattr(resultado, 'data_publicacao', None)
+                    or data_inicio
+                ).strftime('%d/%m/%Y'),
+                'data_inicio_contagem': inicio_prazo.strftime('%d/%m/%Y'),
+                'prazo_dias': info['dias'],
+                'ultimo_dia': resultado.ultimo_dia.strftime('%d/%m/%Y'),
+                'data_decurso': resultado.data_decurso.strftime('%d/%m/%Y'),
+                'rotulo_meio': rotulo_meio,
+            }
         else:
             situacao_label = ''
             if self.origem == 'movimentacao':
@@ -901,6 +1031,11 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
             if template is None:
                 template = DocumentTemplate.objects.filter(
                     name='Certidão de Impugnação/Embargos à Execução',
+                    template_type='certidao', active=True,
+                ).first()
+            if template is None:
+                template = DocumentTemplate.objects.filter(
+                    name='Certidão de Prazo',
                     template_type='certidao', active=True,
                 ).first()
             if template is None:

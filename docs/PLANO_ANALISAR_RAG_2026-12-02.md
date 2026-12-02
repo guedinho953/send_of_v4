@@ -998,3 +998,58 @@ Testes locais:
 ```text
 43 testes OK
 ```
+
+## 23. Certidão de decurso do prazo da penhora
+
+Foi criado um modelo específico:
+
+```text
+Certidão de Decurso de Prazo — Penhora
+```
+
+Migração:
+
+```text
+processes/migrations/0044_certidao_decurso_penhora.py
+```
+
+O modelo mostra:
+
+```text
+PROMOVENTE/EXEQUENTE
+PROMOVIDO/EXECUTADO
+PENHORA — evento
+INTIMAÇÃO
+PUBLICAÇÃO
+INÍCIO DO PRAZO
+PRAZO
+ÚLTIMO DIA
+DECURSO
+```
+
+O texto do corpo segue o padrão:
+
+```text
+Certifico para os devidos fins o DECURSO DO PRAZO (15 dias) para
+Impugnação/Embargos à penhora realizada no evento 103, cuja intimação
+ocorreu em 01/06/2026, com termo final em 01/07/2026 e decurso em
+02/07/2026.
+```
+
+### Se o prazo ainda não decorreu
+
+Não gera certidão. Em vez disso, cria uma observação na fila:
+
+```text
+Aguarde-se o decurso do prazo para impugnação da penhora realizada
+(evento 103). Prazo de 15 dias úteis, intimação em ..., termo final em
+... e decurso em ....
+```
+
+A certidão de decurso só é emitida depois da data de decurso.
+
+Testes locais:
+
+```text
+44 testes OK
+```
