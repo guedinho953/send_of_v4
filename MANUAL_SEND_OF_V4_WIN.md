@@ -1236,6 +1236,22 @@ O título e o corpo mudam pelo resultado, sem precisar de um modelo para
 cada desfecho. RAGs antigas continuam usando o modelo que já estava
 vinculado; as novas usam esse modelo por padrão.
 
+### Recurso inominado no mesmo contrato
+
+O recurso inominado usa o mesmo contrato `classificar_recurso_inominado()`.
+O modelo continua sendo um só; o texto público muda conforme:
+
+- **preparo integral** → TEMPESTIVIDADE e PREPARADO;
+- **gratuidade** → TEMPESTIVIDADE e gratuidade;
+- **preparo incompleto/não pago** → TEMPESTIVIDADE com a ressalva do preparo;
+- **intempestivo** → INTEMPESTIVIDADE, sem análise de preparo.
+
+O contrato também informa o alvo e o prazo da intimação:
+
+- tempestivo → recorrido, 10 dias úteis;
+- intempestivo → recorrente, 5 dias úteis para ciência;
+- sem situação identificada → somente juntar.
+
 ## 8. Como implementar uma funcionalidade nova
 
 ### Passo 1 — Entender o fluxo atual

@@ -639,6 +639,27 @@ class Command(BaseCommand):
         tempestivo = (
             protocolo <= res.ultimo_dia if protocolo is not None else None)
         resultado_embargos = {}
+        resultado_inominado = {}
+        if options.get('tipo') == 'inominado':
+            from projudi.certidao_resultado import (
+                classificar_recurso_inominado,
+            )
+
+            if tempestivo is False:
+                situacao_recurso = 'intempestivo'
+            elif preparo_status == 'gratuidade':
+                situacao_recurso = 'gratuidade'
+            elif preparo_status in (
+                    'completo', 'incompleto', 'nao_pago'):
+                situacao_recurso = 'preparo'
+            else:
+                situacao_recurso = ''
+            resultado_inominado = classificar_recurso_inominado(
+                situacao_recurso=situacao_recurso,
+                preparo_status=preparo_status,
+                data_protocolo=protocolo,
+                ultimo_dia=res.ultimo_dia,
+            )
         if options.get('tipo') == 'impugnacao_embargos_execucao':
             from projudi.certidao_resultado import classificar_embargos
 
@@ -684,8 +705,14 @@ class Command(BaseCommand):
                 else res.ultimo_dia + timedelta(days=1)),
             'prazo_dias': res.prazo_dias,
             'tipo_certidao': info['label'],
+            'preparo_status': preparo_status,
+            'situacao_recurso': (
+                resultado_inominado.get('situacao')
+                if resultado_inominado else ''),
         }
         for chave, valor in resultado_embargos.items():
+            ctx.setdefault(chave, valor)
+        for chave, valor in resultado_inominado.items():
             ctx.setdefault(chave, valor)
         # Recursos comuns de qualquer certidão: partes, CPF/CNPJ,
         # endereços, advogado/OAB, distribuição e valores do processo.

@@ -177,6 +177,7 @@ def classificar_recurso_inominado(
         preparo_status: str = '',
         data_protocolo: date | None = None,
         ultimo_dia: date | None = None,
+        polo_recorrente: str = '',
 ) -> dict:
     """Contrato inicial para recurso inominado (Fase 1).
 
@@ -195,21 +196,32 @@ def classificar_recurso_inominado(
     if situacao == 'intempestivo':
         tempestividade = 'INTEMPESTIVIDADE'
         resultado = 'INTEMPESTIVO'
-        polo = 'autores'
+        polo = polo_recorrente or 'autores'
         prazo = '5'
         acoes = ['juntar', 'intimar']
+        observacao_intimacao = (
+            'Intime-se o recorrente para ciência da INTEMPESTIVIDADE do '
+            'recurso interposto/apresentado, conforme certidão em anexo.'
+        )
     elif situacao in ('preparo', 'gratuidade'):
         tempestividade = 'TEMPESTIVIDADE'
         resultado = 'TEMPESTIVO'
-        polo = 'res'
+        polo = {'autores': 'res', 'res': 'autores'}.get(
+            polo_recorrente, 'res')
         prazo = '10'
         acoes = ['juntar', 'intimar']
+        observacao_intimacao = (
+            'Intime(m)-se o(s) recorrido(s) para que, querendo, '
+            'apresente(m) contrarrazões ao Recurso Inominado, no prazo de '
+            '10 dias úteis.'
+        )
     else:
         tempestividade = ''
         resultado = ''
         polo = ''
         prazo = ''
         acoes = ['juntar']
+        observacao_intimacao = ''
 
     return {
         'categoria': 'recurso',
@@ -218,8 +230,10 @@ def classificar_recurso_inominado(
         'tempestivo': tempestivo,
         'tempestividade': tempestividade,
         'resultado_tempestividade': resultado,
+        'pode_intimar': bool(polo),
         'polo_intimacao': polo,
         'prazo_intimacao': prazo,
+        'observacao_intimacao': observacao_intimacao,
         'acoes_fluxo': acoes,
         'preparo_status': preparo_status,
     }

@@ -8,8 +8,8 @@ from django.test import TestCase
 
 from processes.models import DocumentTemplate
 from projudi.certidao_resultado import (
-    classificar_embargos, texto_observacao_embargos,
-    texto_seguranca_juizo,
+    classificar_embargos, classificar_recurso_inominado,
+    texto_observacao_embargos, texto_seguranca_juizo,
 )
 from projudi.management.commands.prazo_djen import Command
 
@@ -54,6 +54,30 @@ class CertidaoResultadoTest(TestCase):
         self.assertFalse(resultado['pode_intimar'])
         self.assertEqual(resultado['acoes_fluxo'], ['juntar'])
 
+    def test_recurso_inominado_tempestivo(self):
+        resultado = classificar_recurso_inominado(
+            situacao_recurso='preparo',
+            preparo_status='completo',
+            data_protocolo=date(2026, 12, 2),
+            ultimo_dia=date(2026, 12, 10),
+        )
+        self.assertEqual(resultado['tempestividade'], 'TEMPESTIVIDADE')
+        self.assertEqual(resultado['resultado_tempestividade'], 'TEMPESTIVO')
+        self.assertEqual(resultado['situacao'], 'preparo')
+        self.assertEqual(resultado['polo_intimacao'], 'res')
+        self.assertEqual(resultado['prazo_intimacao'], '10')
+
+    def test_recurso_inominado_intempestivo(self):
+        resultado = classificar_recurso_inominado(
+            situacao_recurso='intempestivo',
+            preparo_status='completo',
+            data_protocolo=date(2026, 12, 11),
+            ultimo_dia=date(2026, 12, 10),
+        )
+        self.assertEqual(resultado['tempestividade'], 'INTEMPESTIVIDADE')
+        self.assertEqual(resultado['resultado_tempestividade'], 'INTEMPESTIVO')
+        self.assertEqual(resultado['prazo_intimacao'], '5')
+
     def test_texto_seguranca(self):
         self.assertIn('PARCIAL', texto_seguranca_juizo('parcial'))
         self.assertIn('NÃO HOUVE', texto_seguranca_juizo('nenhuma'))
@@ -90,6 +114,53 @@ class CertidaoResultadoTest(TestCase):
         self.assertNotIn('SEGURANÇA INTEGRAL', intempestivo)
         self.assertIn('sem intimação', intempestivo)
         self.assertNotIn('Intimação eletrônica (DJEN)', intempestivo)
+
+    @patch('projudi.arquivo_texto.escrever_certidao')
+    def test_prazo_djen_inominado_usa_resultado(self, escrever):
+        tpl = DocumentTemplate.objects.create(
+            name='Teste inominado único',
+            template_type='certidao',
+            html_template=(
+                '<p>{{ tempestividade }}|{{ resultado_tempestividade }}|'
+                '{{ situacao_recurso }}|{{ preparo_status }}</p>'
+            ),
+            active=True,
+        )
+        res = SimpleNamespace(
+            prazo_dias=10,
+            data_disponibilizacao=date(2026, 11, 28),
+            data_publicacao=date(2026, 11, 30),
+            data_inicio_contagem=date(2026, 12, 1),
+            ultimo_dia=date(2026, 12, 10),
+            data_decurso=date(2026, 12, 11),
+        )
+        Command()._gerar_html(
+            res,
+            protocolo=date(2026, 12, 2),
+            options={
+                'processo': '0000000-00.0000.8.05.0191',
+                'parte': 'RECORRENTE',
+                'servidor': 'SERVIDOR',
+                'servidor_cargo': 'Cargo',
+                'tipo': 'inominado',
+                'preparo': 'completo',
+                'template_id': tpl.pk,
+                'saida': '',
+            },
+            info={
+                'transito': True,
+                'label': 'Recurso inominado',
+                'ato': 'recurso inominado',
+                'protocolo_frase': 'O recurso inominado foi protocolado',
+            },
+            texto_certidao='Texto do recurso.',
+            preparo_status='completo',
+        )
+        pagina = escrever.call_args.args[1]
+        self.assertIn('TEMPESTIVIDADE', pagina)
+        self.assertIn('TEMPESTIVO', pagina)
+        self.assertIn('preparo', pagina)
+        self.assertIn('completo', pagina)
 
     @patch('projudi.arquivo_texto.escrever_certidao')
     def test_prazo_djen_usa_resultado_unico(self, escrever):
