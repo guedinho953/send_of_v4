@@ -181,6 +181,8 @@ class ExecutarRagMovimentacaoView(LoginRequiredMixin, View):
         link_movimentar = (
             request.POST.get('movimentar') or '').strip()
         texto = (request.POST.get('texto_movimentacao') or '').strip()
+        link_documento = (
+            request.POST.get('link_documento') or '').strip()
         voltar = HttpResponseRedirect(reverse('projudi:movimentacoes'))
         if not rag_id.isdigit() or not processo:
             messages.error(request, 'RAG ou processo não informado.')
@@ -220,9 +222,18 @@ class ExecutarRagMovimentacaoView(LoginRequiredMixin, View):
                 'movimentar': link_movimentar,
             }
             # A fila envia apenas tipo + data no campo oculto. Para os
-            # placeholders de evento ({{evento}}) precisamos do texto
-            # completo do despacho, que fica na RAG.
+            # placeholders de evento/prazo, usamos o documento ATUAL da
+            # movimentação; a observação da RAG é só fallback.
             texto_execucao = (texto or '').strip()
+            if link_documento:
+                try:
+                    from .certidao_sugestao import _texto_documento
+                    texto_documento = _texto_documento(
+                        session, link_documento)
+                    if len((texto_documento or '').strip()) >= 30:
+                        texto_execucao = texto_documento
+                except Exception:
+                    pass
             if len(texto_execucao) < 80:
                 texto_execucao = (
                     rag.despacho_observacao

@@ -830,3 +830,34 @@ Resultado:
 ... contadoria, tendo prazo de 10 dias para resposta.
 ... manifestação no prazo comum de 5 dias.
 ```
+
+## 19. Evento da divergência no documento atual
+
+A execução da RAG pela fila agora usa o documento da movimentação atual
+para preencher os placeholders, em vez de reaproveitar o texto antigo
+gravado em `RAGExample.despacho_observacao`.
+
+O formulário de execução envia `link_documento`; o backend baixa o
+documento, extrai o texto e usa esse conteúdo para:
+
+- `{{evento_divergencia_ou_retro}}`;
+- `{{prazo}}`;
+- `{{prazo_comum}}`.
+
+Se o documento não puder ser lido, usa a observação da RAG como fallback.
+
+Exemplo do processo `0000414-84.2026.8.05.0191`:
+
+```text
+evento da divergência: 286723
+prazo da contadoria: 10 dias
+prazo comum: 5 dias
+```
+
+Isso evita repetir o evento 103 de um despacho anterior.
+
+Testes locais:
+
+```text
+38 testes OK
+```

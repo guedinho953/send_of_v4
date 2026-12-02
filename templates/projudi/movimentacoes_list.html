@@ -141,6 +141,7 @@
         <a href="{% url 'projudi:certidao_peticoes' %}" class="btn btn-outline">📥 Fila de Petições</a>
         <a href="{% url 'projudi:rag_certidoes' %}" class="btn btn-outline">🧠 RAGs de Certidão</a>
         <a href="{% url 'projudi:rag_movimentacao_nova' %}" class="btn btn-outline">➕ Nova RAG simples</a>
+        <a href="{% url 'projudi:transito_julgado' %}" class="btn btn-outline">⚖️ Trânsito em Julgado</a>
         <a href="{% url 'projudi:certidao_dashboard' %}" class="btn btn-outline">📄 Certidões</a>
     </div>
 </div>
@@ -249,7 +250,10 @@
                         <span style="color:#92400e; font-weight:700;">⚠️ Manual</span>
                     {% else %}—{% endif %}
                 </td>
-                <td><a href="#mov-{{ forloop.counter }}" class="filtro-btn">Abrir cartão</a></td>
+                <td>
+                    <a href="#mov-{{ forloop.counter }}" class="filtro-btn">Abrir cartão</a>
+                    <a href="{% url 'projudi:transito_julgado' %}?processo={{ m.processo|urlencode }}" class="filtro-btn">⚖️ Trânsito</a>
+                </td>
             </tr>
             {% endfor %}
         </tbody>
@@ -297,6 +301,7 @@
                 {% if m.movimentar %}
                 &nbsp;|&nbsp; <a href="{{ m.movimentar }}" target="_blank" rel="noopener">⚙️ Movimentar</a>
                 {% endif %}
+                &nbsp;|&nbsp; <a href="{% url 'projudi:transito_julgado' %}?processo={{ m.processo|urlencode }}">⚖️ Trânsito</a>
             </div>
         </div>
         <div class="sugestao-wrap">
@@ -594,6 +599,7 @@
         <input type="hidden" name="processo" value="{{ m.processo }}">
         <input type="hidden" name="link_processo" value="{{ m.link_processo|default:'' }}">
         <input type="hidden" name="movimentar" value="{{ m.movimentar|default:'' }}">
+        <input type="hidden" name="link_documento" value="{{ m.link_documento|default:'' }}">
         <input type="hidden" name="texto_movimentacao" value="{{ m.tipo|default:'' }} {{ m.data|default:'' }}">
         <select name="rag_id" required
                 style="max-width:250px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;">

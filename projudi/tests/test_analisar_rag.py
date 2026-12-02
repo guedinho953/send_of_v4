@@ -595,3 +595,52 @@ class AnalisarRagTest(TestCase):
             ),
             'Contadoria: 10 dias. Comum: 5 dias.',
         )
+
+    @patch('projudi.services.ProjudiService._get_session_from_cookies',
+           return_value=(object(), {}))
+    @patch('expedir_rapido._executar_sequencia_rapido')
+    @patch('projudi.certidao_sugestao._texto_documento',
+           return_value=(
+               'DESPACHO ATUAL. Ante a divergência de valores apontada no '
+               'evento 286723, remetam-se os autos à contadoria, no prazo '
+               'de 10 dias.'
+           ))
+    def test_execucao_usa_documento_atual_da_movimentacao(
+            self, _texto_doc, executar, _sessao):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        user = get_user_model().objects.create_user(
+            email='documento-atual@local', password='x', first_name='Doc')
+        self.client.force_login(user)
+        rag = RAGExample.objects.create(
+            process=self.processo,
+            tenant=self.tenant,
+            despacho_ato='Remessa à Contadoria',
+            despacho_observacao='Texto antigo com evento 103.',
+            tipo_certidao='',
+            sequencia_cumprimento=[{
+                'tipo': 'contadoria',
+                'codigo_mov': '11383',
+                'observacao': (
+                    'Ante a divergência no evento '
+                    '{{evento_divergencia_ou_retro}}.'
+                ),
+            }],
+            active=True,
+        )
+        executar.return_value = {'movimentacoes': 1}
+        resposta = self.client.post(
+            reverse('projudi:executar_rag_movimentacao'),
+            {
+                'rag_id': rag.id,
+                'processo': self.processo.number,
+                'link_processo': 'https://projudi/processo',
+                'link_documento': 'https://projudi/documento-atual',
+                'texto_movimentacao': 'Mero expediente 02/12/2026',
+            },
+        )
+        self.assertEqual(resposta.status_code, 302)
+        texto_usado = executar.call_args.args[3]
+        self.assertIn('evento 286723', texto_usado)
+        self.assertNotIn('evento 103', texto_usado)
