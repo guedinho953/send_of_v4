@@ -1842,6 +1842,56 @@ def _extrair_eventos_despacho(texto: str) -> list:
     return eventos
 
 
+def _extrair_evento_divergencia(texto: str) -> str:
+    """Evento citado junto de divergência/inconsistência de valores.
+
+    Diferente de ``{{evento}}`` (primeiro evento do despacho), este
+    placeholder procura o evento mais próximo de termos como
+    "divergência", "inconsistência", "diferença" e "valores".
+    """
+    if not texto:
+        return ''
+    termos = re.compile(
+        r'diverg[êe]ncia|inconsist[êe]ncia|diferen[çc]a|valores',
+        re.IGNORECASE,
+    )
+    # Prioriza "divergência ... evento N" e "inconsistência ... evento N":
+    # é o vínculo direto que interessa, mesmo que outro evento apareça antes.
+    direto = re.search(
+        r'(?:diverg[êe]ncia|inconsist[êe]ncia|diferen[çc]a|valores)'
+        r'[^.\n;]{0,180}?evento\s*(\d+)',
+        texto,
+        re.IGNORECASE,
+    )
+    if direto:
+        return direto.group(1)
+    reverso = re.search(
+        r'evento\s*(\d+)[^.\n;]{0,180}?'
+        r'(?:diverg[êe]ncia|inconsist[êe]ncia|diferen[çc]a|valores)',
+        texto,
+        re.IGNORECASE,
+    )
+    if reverso:
+        return reverso.group(1)
+    eventos = []
+    for match in re.finditer(
+            r'evento\s*([^.\n;,]{0,40})', texto, re.IGNORECASE):
+        pos = match.start()
+        for numero in re.findall(r'\d+', match.group(1)):
+            eventos.append((numero, pos))
+            break
+    if not eventos:
+        return ''
+    marcas = [m.start() for m in termos.finditer(texto)]
+    if not marcas:
+        return ''
+    melhor = min(
+        eventos,
+        key=lambda item: min(abs(item[1] - marca) for marca in marcas),
+    )
+    return melhor[0]
+
+
 # TÍTULOS de documento que iniciam o conteúdo útil do despacho/decisão
 # (corta o cabeçalho do tribunal "PODER JUDICIÁRIO.../vara" que vem antes).
 _RE_TITULO_DESPACHO = re.compile(
@@ -1884,6 +1934,8 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
       {{evento_autora}}→ igual a {{evento}} (1º)
       {{eventos_reus}} → todos exceto o 1º (ex '25 e 26')
       {{evento_condicional}} → 'Evento do despacho: 19.' somente se houver
+      {{evento_divergencia}} → evento citado junto de divergência de valores
+      {{evento_divergencia_condicional}} → frase com esse evento, se houver
 
     Placeholders de prazo:
       {{prazo}}       → prazo em dias; sem prazo no texto usa 5
@@ -1892,11 +1944,14 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
     if not obs:
         return obs
 
+    evento_divergencia = _extrair_evento_divergencia(texto)
     eventos = _extrair_eventos_despacho(texto)
     if not eventos:
         obs = (obs.replace('{{evento_autora}}', '')
                   .replace('{{eventos_reus}}', '')
                   .replace('{{evento_condicional}}', '')
+                  .replace('{{evento_divergencia_condicional}}', '')
+                  .replace('{{evento_divergencia}}', '')
                   .replace('{{evento}}', '')
                   .replace('{{eventos}}', ''))
     else:
@@ -1908,6 +1963,13 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
                   .replace('{{eventos_reus}}', res)
                   .replace('{{evento_condicional}}',
                            f'Evento do despacho: {primeiro}.')
+                  .replace('{{evento_divergencia_condicional}}',
+                           (f'Evento da divergência de valores: '
+                            f'{evento_divergencia}.')
+                           if evento_divergencia and evento_divergencia != primeiro
+                           else '')
+                  .replace('{{evento_divergencia}}',
+                           evento_divergencia or '')
                   .replace('{{evento}}', primeiro)
                   .replace('{{eventos}}', todos))
 

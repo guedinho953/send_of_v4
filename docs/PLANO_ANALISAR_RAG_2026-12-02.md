@@ -549,7 +549,7 @@ Pendências de dados:
 Testes locais:
 
 ```text
-34 testes OK
+35 testes OK
 ```
 
 ## 14. RAG de intimação com evento do despacho
@@ -593,7 +593,7 @@ contém apenas tipo + data. Assim o placeholder não fica vazio.
 Testes locais:
 
 ```text
-34 testes OK
+35 testes OK
 ```
 
 ## 15. Intimação individual
@@ -654,7 +654,7 @@ pode ser usado quando for necessário intimar apenas um réu.
 Testes locais:
 
 ```text
-34 testes OK
+35 testes OK
 ```
 
 ## 16. Nova RAG simples a partir de outra
@@ -689,7 +689,7 @@ Links adicionados:
 Testes locais:
 
 ```text
-34 testes OK
+35 testes OK
 ```
 
 ## 17. Origem da RAG no banco
@@ -743,7 +743,8 @@ Observação:
 Remetam-se os autos à contadoria, para conferência das contas,
 tendo prazo de {{prazo}} dias para resposta. Apresentada a memória
 discriminada do cálculo, conceda-se vista às partes para
-manifestação no prazo comum de {{prazo}} dias. {{evento_condicional}}
+manifestação no prazo comum de {{prazo}} dias.
+{{evento_condicional}} {{evento_divergencia_condicional}}
 ```
 
 Placeholders:
@@ -758,5 +759,34 @@ explicitamente `codigo_mov: "493"`.
 Testes locais:
 
 ```text
-34 testes OK
+35 testes OK
+```
+
+### Evento da divergência de valores
+
+O placeholder `{{evento_divergencia_condicional}}` procura o evento
+ligado a termos como “divergência de valores”, “inconsistência”,
+“diferença” e “valores”.
+
+Ele não usa o primeiro evento do despacho nem grava um número fixo. Se o
+despacho disser:
+
+```text
+evento 46 ... divergência de valores apontada no evento 237
+```
+
+a observação recebe:
+
+```text
+Evento da divergência de valores: 237.
+```
+
+Se o número do evento mudar no futuro, o texto acompanha automaticamente.
+Quando o evento da divergência é o mesmo do evento geral, a frase não é
+duplicada.
+
+Testes locais:
+
+```text
+35 testes OK
 ```

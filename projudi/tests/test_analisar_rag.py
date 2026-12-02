@@ -543,3 +543,23 @@ class AnalisarRagTest(TestCase):
                 observacao, 'Despacho remete à contadoria.'),
             'Remetam-se os autos à contadoria, no prazo de 5 dias.',
         )
+
+    def test_evento_da_divergencia_nao_usa_o_primeiro_evento(self):
+        from expedir_rapido import (
+            _extrair_evento_divergencia, _preencher_observacao_eventos,
+        )
+
+        texto = (
+            'Despacho: evento 46. Ante a divergência de valores apontada '
+            'no evento 237, remetam-se os autos à contadoria.'
+        )
+        self.assertEqual(_extrair_evento_divergencia(texto), '237')
+        self.assertEqual(
+            _preencher_observacao_eventos(
+                'Fim. {{evento_condicional}} '
+                '{{evento_divergencia_condicional}}',
+                texto,
+            ),
+            'Fim. Evento do despacho: 46. '
+            'Evento da divergência de valores: 237.',
+        )
