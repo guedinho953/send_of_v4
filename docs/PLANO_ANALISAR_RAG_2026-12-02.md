@@ -1,0 +1,471 @@
+# Plano — melhorias do pacote “Analisar RAG” (2026-12-02)
+
+**Pacote analisado:** `E:\ENTREGA_ANALISAR_RAG_2026-12-02.zip`
+**Origem indicada no pacote:** `D:\send_of_v4_win`
+**Data da análise:** 02/12/2026
+**Branch local de referência:** `feature/certidoes-win`
+
+## 1. Resumo da verificação
+
+O pacote contém 30 arquivos:
+
+- `docs/FOCO_ANALISAR_RAG.md` (414 linhas) com contrato do endpoint e passo a passo;
+- arquivos de referência de `projudi/`, `processes/` e `templates/`;
+- `dados/rag_export.json` (18 modelos + 55 RAGs + 1 bem);
+- `dados/rag_export_sem_mov.json` (6 RAGs de bloqueio);
+- scripts de importação/verificação e criação da RAG CNP 21828;
+- três arquivos de testes.
+
+O foco do pacote é o botão **“🔎 Analisar RAG”** da fila de movimentações.
+Ele baixa o PDF do despacho, compara com as RAGs, devolve a RAG mais parecida,
+o modelo de certidão vinculado, a similaridade e até três alternativas.
+
+O pacote não contém cookies, senha ou sessão do Projudi. A análise é somente
+sugestão; nada é executado no Projudi.
+
+## 2. O que já existe no local
+
+Já temos:
+
+- endpoint `projudi:certidao_sugestao_movimentacao`;
+- `CertidaoSugestaoMovimentacaoView`;
+- motor `certidao_sugestao.sugerir_certidao`;
+- alternativas e `template_nome` no retorno;
+- cache de sugestão por processo/documento/RAG;
+- botão por linha em `movimentacoes_list.html`;
+- `import_key` em `RAGExample`;
+- `situacao_recurso` e `data_protocolo` na RAG;
+- tipos novos de contrarrazões/embargos.
+
+## 3. O que o pacote tem de melhor
+
+### 3.1 Análise sob demanda
+
+No local, ao abrir a fila de movimentações, o JavaScript dispara análise para
+**todas** as linhas, em quatro workers. O pacote mudou para:
+
+- mostrar primeiro o que já está em cache;
+- analisar somente quando o usuário clicar;
+- oferecer o botão **“🔎 Analisar 5 (devagar)”**;
+- esperar de 4 a 9 segundos entre análises desse lote.
+
+Isso reduz consultas ao Projudi e evita bloqueio.
+
+### 3.2 Cache em duas camadas
+
+- texto do PDF: 12 horas;
+- sugestão RAG: 300 segundos;
+- cache por usuário + processo + documento + RAG;
+- lista de movimentações: cache curto de 300 segundos;
+- fila vazia: cache de 30 segundos.
+
+### 3.3 Contrato único do resultado
+
+O pacote padroniza o retorno com:
+
+```text
+tipo_certidao
+tipo_label
+rag_encontrada
+origem_sugestao
+rag_id
+rag_ato
+template_id
+template_nome
+similaridade
+similaridade_pct
+alternativas
+evento_despacho
+evento_peticao
+evento_intimacao
+prazo_dias
+intimacoes
+acoes_fluxo
+tipo_localizador
+localizador
+modo_saida
+movimentacao_simples
+sequencia_cumprimento
+url_form
+bloqueado
+mensagem
+```
+
+### 3.4 RAG de bloqueio
+
+Uma RAG ativa, sem `tipo_certidao` e sem `sequencia_cumprimento` passa a ser
+tratada como **RAG de bloqueio**:
+
+- botão mostra “🚫 Não executar”;
+- formulário de execução fica oculto;
+- servidor recusa executar.
+
+Função:
+
+```python
+rag_e_bloqueio(rag)
+```
+
+### 3.5 Similaridade mínima por RAG
+
+O pacote usa `RAGExample.similaridade_minima` (mínimo global de 40%) e
+desempata por:
+
+1. maior similaridade;
+2. menor excesso de palavras;
+3. ter evento de despacho;
+4. ter evento de intimação;
+5. ter modelo vinculado;
+6. ser do mesmo processo;
+7. id estável.
+
+### 3.6 UI mais informativa
+
+Na tabela, o pacote mostra:
+
+```text
+Processo | Tipo | Data | Link | Certidão sugerida (RAG) |
+Similaridade | Executável | Certidão
+```
+
+A coluna de sugestão exibe:
+
+```text
+RAG #123 — Modelo de Certidão
+```
+
+e o status:
+
+```text
+📄 Certidão
+✅ Sim
+🚫 Não executar
+⚠️ Manual
+```
+
+### 3.7 RAG CNP 21828
+
+O pacote inclui script para criar uma RAG de movimentação simples de
+localizador:
+
+```text
+PESQUISA - CONSULTA NACIONAL DE PESSOAS
+código 21828
+ação 11383 / Cumprimento de Ofício
+```
+
+### 3.8 RAGs de bloqueio exportadas
+
+```text
+#61  SEM MOVIMENTAÇÃO - VERIFICAR RESULTADO DA PESQUISA CNP
+#62  SEM MOV - CNP + SOLICITAÇÃO DE OFÍCIO
+#63  SOLICITAR INFORMAÇÕES DE PRECATÓRIA
+#65  CERTIDÃO DE HONORÁRIOS
+#66  OFÍCIO CIAP - SOLICITANDO INFORMAÇÕES
+#2   Mero expediente ← genérica; revisar antes de importar
+```
+
+## 4. O que não portar cegamente
+
+Não substituir os arquivos locais inteiros.
+
+Não portar agora:
+
+- `?todas=1` e pré-carregamento de 28 páginas como padrão;
+- alteração de `processes/models.py` do pacote (ele está atrás do local e
+  removeria `situacao_recurso`, `data_protocolo`, `import_key` etc.);
+- remoção dos campos `flag_certidao`, `expede_certidao_prazo`,
+  `decurso_prazo`, `exigir_intimacao_penhora` de `rag_movimentacao.py`;
+- `peticoes_inominado.py` inteiro;
+- `AcaoCertidaoAgendada` / `permite_fluxo_observacao` sem o modelo e as
+  migrações correspondentes do win;
+- cópia integral de `movimentacoes_list.html` e `certidao_views.py`.
+
+## 5. Fases de implementação
+
+### Fase 0 — Preparação
+
+- [ ] backup do banco e do código;
+- [ ] rodar `python manage.py check`;
+- [ ] rodar testes atuais;
+- [ ] criar branch `feature/analisar-rag-melhorias`.
+
+Arquivos:
+
+```text
+nenhum ainda
+```
+
+### Fase 1 — Cache e análise sob demanda
+
+**Prioridade:** altíssima
+**Risco:** baixo
+**Ganho:** reduz consultas e bloqueios no Projudi
+
+Implementar em:
+
+```text
+projudi/certidao_sugestao.py
+projudi/views.py
+templates/projudi/movimentacoes_list.html
+```
+
+Tarefas:
+
+- [ ] adicionar `_chave_cache_sugestao(user, processo, documento, rag_id)`;
+- [ ] adicionar `sugestao_em_cache(...)`;
+- [ ] cachear texto do PDF por 12h;
+- [ ] normalizar `downloadarquivo` para `DownloadArquivo`;
+- [ ] limitar leitura do PDF ao necessário;
+- [ ] injetar `movimentacoes[i].sugestao_cache` na view;
+- [ ] remover a análise automática de todas as linhas;
+- [ ] clicar na linha/botão para analisar;
+- [ ] criar botão **“🔎 Analisar 5 (devagar)”**;
+- [ ] intervalo aleatório de 4 a 9 segundos entre as 5 análises.
+
+Critério de aceite:
+
+```text
+Abrir a fila não dispara requisições para todas as linhas.
+Recarregar a página mostra sugestões em cache.
+O botão Analisar 5 não sobrecarrega o Projudi.
+```
+
+### Fase 2 — Contrato e alternativas
+
+**Prioridade:** alta
+**Risco:** médio
+
+Implementar em:
+
+```text
+projudi/certidao_sugestao.py
+templates/projudi/movimentacoes_list.html
+projudi/certidao_views.py
+```
+
+Tarefas:
+
+- [ ] retornar sempre `template_id` e `template_nome`;
+- [ ] retornar `similaridade` e `similaridade_pct`;
+- [ ] retornar `alternativas` com `template_nome`;
+- [ ] ordenar candidatas pelo critério do pacote;
+- [ ] aplicar `RAGExample.similaridade_minima` (mínimo 40%);
+- [ ] devolver as 3 melhores alternativas mesmo abaixo do corte;
+- [ ] preencher formulário com `rag_id`, `template_id`, eventos, prazo,
+      localizadores, intimações e segurança;
+- [ ] proteger o endpoint com `try/except` e mensagem JSON.
+
+Critério de aceite:
+
+```text
+A resposta mostra RAG + modelo + similaridade.
+Trocar a alternativa atualiza o formulário.
+```
+
+### Fase 3 — RAG de bloqueio
+
+**Prioridade:** alta
+**Risco:** médio
+**Dependência:** Fase 2
+
+Implementar em:
+
+```text
+processes/rag_movimentacao.py
+projudi/certidao_sugestao.py
+templates/projudi/movimentacoes_list.html
+```
+
+Tarefas:
+
+- [ ] adicionar `rag_e_bloqueio(rag)`;
+- [ ] não classificar RAG de bloqueio como movimentação simples;
+- [ ] retornar `bloqueado=True` e `modo_saida='bloqueio'`;
+- [ ] esconder formulário de execução;
+- [ ] mostrar “🚫 Não executar”;
+- [ ] impedir execução no servidor;
+- [ ] importar somente os bloqueios específicos, sem a RAG genérica
+      “Mero expediente” sem revisão.
+
+Critério de aceite:
+
+```text
+RAG vazia bloqueia a linha.
+RAG de certidão continua funcionando.
+```
+
+### Fase 4 — UI da fila
+
+**Prioridade:** média
+**Risco:** médio
+
+Implementar em:
+
+```text
+templates/projudi/movimentacoes_list.html
+projudi/views.py
+```
+
+Tarefas:
+
+- [ ] mostrar coluna/área “RAG + modelo”;
+- [ ] mostrar similaridade;
+- [ ] mostrar status “Certidão”, “Sim”, “Manual” ou “Não executar”;
+- [ ] mostrar o modelo encontrado;
+- [ ] manter o bloco de parâmetros de geração;
+- [ ] manter filtros por RAG/certidão;
+- [ ] não trocar a tabela local por cards, se a tabela já for usada;
+- [ ] não ativar `todas=1` como padrão.
+
+Critério de aceite:
+
+```text
+O usuário vê rapidamente se a linha tem RAG, modelo, similaridade e
+se pode executar.
+```
+
+### Fase 5 — Otimização de consultas
+
+**Prioridade:** média
+**Risco:** baixo
+
+Implementar em:
+
+```text
+processes/movimentacoes_service.py
+projudi/views.py
+```
+
+Tarefas:
+
+- [ ] usar `select_related('process')` e `prefetch_related('suggested_templates')`;
+- [ ] montar `template_ids` a partir do prefetch;
+- [ ] agregar contadores com `Count(..., filter=Q(...))`;
+- [ ] cachear a lista de movimentações por 300s;
+- [ ] cachear fila vazia por 30s;
+- [ ] manter `?refresh=1` para forçar.
+
+Não incluir:
+
+```text
+todas=1 como padrão
+pré-carregamento de 28 páginas
+```
+
+### Fase 6 — Dados e RAG CNP
+
+**Prioridade:** média
+**Risco:** médio (dados)
+
+Tarefas:
+
+- [ ] importar `rag_export.json` em `--dry-run`;
+- [ ] importar só RAGs/modelos novos;
+- [ ] revisar RAGs de bloqueio;
+- [ ] importar `rag_export_sem_mov.json` após revisão;
+- [ ] portar/rodar script da RAG CNP 21828;
+- [ ] rodar `verificar_analisar_rag.py`;
+- [ ] conferir localizadores:
+  - SISBAJUD 22614;
+  - RENAJUD 11916;
+  - SNIPER 22644;
+  - CNP 21828.
+
+Critério de aceite:
+
+```text
+A verificação encontra a RAG esperada para o texto de teste.
+```
+
+### Fase 7 — Testes
+
+Adaptar os testes do pacote para os modelos locais:
+
+```text
+projudi/tests/test_certidao_sugestao.py
+projudi/tests/test_rag_bloqueio.py
+projudi/tests/test_movimentacoes_sugestao_view.py
+```
+
+Casos:
+
+- [ ] endpoint retorna contrato completo;
+- [ ] RAG de bloqueio é reconhecida;
+- [ ] RAG vazia não executa;
+- [ ] alternativa escolhida preenche modelo/eventos;
+- [ ] cache de sugestão evita segunda consulta;
+- [ ] análise sob demanda não dispara ao abrir página;
+- [ ] mesma similaridade prefere RAG do mesmo processo;
+- [ ] `template_nome` aparece no JSON e na tela.
+
+## 6. Ordem sugerida
+
+```text
+1. Fase 0 — preparação
+2. Fase 1 — cache/análise sob demanda
+3. Fase 2 — contrato/alternativas
+4. Fase 3 — bloqueio
+5. Fase 4 — UI
+6. Fase 5 — otimização de consultas
+7. Fase 6 — dados/CNP
+8. Fase 7 — testes
+```
+
+## 7. Riscos e cuidados
+
+- **Não copiar `processes/models.py` do pacote.** Ele está atrás do local.
+- **Não copiar `movimentacoes_list.html` inteiro.** O layout local tem campos
+  e fluxos próprios.
+- **Não remover os flags de prazo do `rag_movimentacao.py`.** Eles são
+  necessários para o comportamento local.
+- **RAG de bloqueio genérica pode bloquear casos legítimos.** Revisar
+  “Mero expediente” antes de importar.
+- **Análise automática de todas as linhas é perigosa** para o Projudi.
+- **Cache de sugestão deve incluir o usuário** para não vazar resultado entre
+  usuários.
+- **PDF cacheado não pode ser reaproveitado após troca de sessão** se o
+  conteúdo for restrito; validar antes de produção.
+
+## 8. Comparação de arquivos
+
+| Arquivo do pacote | Situação local | Ação |
+|---|---|---|
+| `projudi/certidao_sugestao.py` | local tem base, mas sem cache/bloqueio/contrato final | adaptar |
+| `projudi/certidao_views.py` | endpoint já existe | ajustar só endpoint |
+| `projudi/views.py` | sem cache de fila/sugestão | adaptar |
+| `projudi/movimentacao_views.py` | sem fluxo de observação novo | não portar agora |
+| `projudi/peticoes_inominado.py` | local usa `peticao_service`/`certidao_sugestao` | não portar |
+| `processes/movimentacoes_service.py` | match já existe | só prefetch |
+| `processes/rag_movimentacao.py` | local tem flags de prazo | só adicionar `rag_e_bloqueio` |
+| `processes/models.py` | local está à frente | não substituir |
+| `templates/.../movimentacoes_list.html` | local tem cards/JS próprios | adaptar blocos |
+| `dados/rag_export.json` | local tem base parcial | importar só novos |
+| `dados/rag_export_sem_mov.json` | local não tem bloqueios | importar seletivamente |
+| `scripts/...` | não existem localmente | portar após ajuste |
+
+## 9. Comandos de validação
+
+```bash
+python manage.py check
+python manage.py test projudi.tests
+python scripts/verificar_analisar_rag.py
+```
+
+No pacote:
+
+```bash
+python scripts/importar_analisar_rag.py \
+  --arquivo dados/rag_export.json --tenant-id 1 --dry-run
+```
+
+## 10. Decisão recomendada
+
+Implementar primeiro **Fase 1 + Fase 2 + Fase 3**, porque:
+
+- resolvem o problema de sobrecarga do Projudi;
+- melhoram a informação exibida;
+- permitem bloquear casos perigosos;
+- têm baixo risco em relação ao restante do sistema.
+
+As fases 4, 5 e 6 podem vir depois, com mais calma.
