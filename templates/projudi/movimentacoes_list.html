@@ -22,6 +22,11 @@
     .mov-table tr:last-child td { border-bottom:0; }
     .mov-table .proc { font-weight:700; white-space:nowrap; }
     .mov-table .num { color:#6b7280; font-size:11px; }
+    .pager { display:flex; gap:7px; align-items:center; flex-wrap:wrap; margin:0 0 14px; font-size:12px; }
+    .pager a, .pager span.atual { padding:5px 9px; border-radius:6px; border:1px solid #d1d5db; background:#fff; color:#374151; text-decoration:none; }
+    .pager a:hover { background:#f0fdfa; border-color:#0f766e; color:#0f766e; }
+    .pager span.atual { background:#0f766e; border-color:#0f766e; color:#fff; font-weight:700; }
+    .pager .resumo { color:#6b7280; margin-right:3px; }
     .mov-header { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap; }
     .processo { font-family:monospace; font-weight:700; color:#1e3a5f; font-size:15px; }
     .tipo { font-weight:600; color:#374151; margin-top:4px; }
@@ -125,11 +130,11 @@
                 <option value="tipo-asc"{% if ordem_atual == 'tipo-asc' %} selected{% endif %}>Tipo (A–Z)</option>
             </select>
         </label>
-        <a href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}view=tabela" class="filtro-btn">📊 Ver tabela</a>
+        <a href="?{{ tabela_qs }}" class="filtro-btn">📊 Ver tabela</a>
         {% if view_tabela %}
-        <a href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}" class="filtro-btn">🧾 Ver cartões</a>
+        <a href="?{{ cartoes_qs }}" class="filtro-btn">🧾 Ver cartões</a>
         {% endif %}
-        <a href="?refresh=1" class="filtro-btn">🔄 Atualizar lista</a>
+        <a href="?{{ refresh_qs }}" class="filtro-btn">🔄 Atualizar lista</a>
         <button type="button" id="btn-so-certidao" class="filtro-btn">📄 Só com certidão</button>
         <span id="contador-certidao" class="contador-rag"></span>
         <a href="{% url 'projudi:movimentacao_fila' %}" class="btn btn-outline">📥 Fila interna</a>
@@ -166,6 +171,27 @@
            style="display:none; padding:6px 8px; border:1px solid #c4b5fd; border-radius:6px; font-size:12px; min-width:180px;">
     <span style="font-size:11px; color:#6b7280;">Aplicada a todas as certidões geradas nesta tela.</span>
 </div>
+
+{% if ultima_pagina > 1 %}
+<div class="pager">
+    <span class="resumo">Página {{ pagina_atual }} de {{ ultima_pagina }}</span>
+    {% if pagina_atual > 1 %}
+    <a href="?{{ pagina_primeira_qs }}">« Primeira</a>
+    <a href="?{{ pagina_anterior_qs }}">← Anterior</a>
+    {% endif %}
+    {% for item in pagina_links %}
+        {% if item.numero == pagina_atual %}
+        <span class="atual">{{ item.numero }}</span>
+        {% else %}
+        <a href="?{{ item.qs }}">{{ item.numero }}</a>
+        {% endif %}
+    {% endfor %}
+    {% if pagina_atual < ultima_pagina %}
+    <a href="?{{ pagina_proxima_qs }}">Próxima →</a>
+    <a href="?{{ pagina_ultima_qs }}">Última »</a>
+    {% endif %}
+</div>
+{% endif %}
 
 {% if movimentacoes %}
 {% if view_tabela %}

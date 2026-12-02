@@ -104,7 +104,11 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
         from django.core.cache import cache
 
         busca = (self.request.GET.get('q') or '').strip()
-        chave = f'projudi:movs_list:{self.request.user.pk}:{busca.lower()}'
+        pagina = (self.request.GET.get('pagina') or '1').strip().lower()
+        chave = (
+            f'projudi:movs_list:{self.request.user.pk}:'
+            f'{busca.lower()}:{pagina}'
+        )
         if self.request.GET.get('refresh') == '1':
             cache.delete(chave)
         inicio = time.perf_counter()
@@ -113,7 +117,7 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
         if dados is None:
             service = ProjudiService(self.request.user)
             try:
-                movimentacoes = service.list_movimentacoes()
+                movimentacoes = service.list_movimentacoes(pagina=pagina)
             except Exception as e:
                 messages.error(
                     self.request, f"Erro ao buscar movimentacoes: {e}")
@@ -134,6 +138,8 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             ttl = MOVS_CACHE_TTL if movimentacoes else MOVS_CACHE_EMPTY_TTL
             dados = {
                 'movs': movimentacoes,
+                'pagina_atual': getattr(service, 'pagina_atual', 1),
+                'ultima_pagina': getattr(service, 'ultima_pagina', 1),
                 'carregado_em': time.time(),
                 'ttl': ttl,
             }
@@ -145,6 +151,7 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             'erro': False,
         }
         self._movs_carregado_em = dados.get('carregado_em')
+        self._pagina_info = dados
         return dados['movs']
     
     def get_context_data(self, **kwargs):
@@ -213,6 +220,47 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
         if movs:
             context['movimentacoes'] = movs
         context['ordem_atual'] = ordem
+
+        pagina_info = getattr(self, '_pagina_info', {}) or {}
+        pagina_atual = pagina_info.get('pagina_atual') or 1
+        ultima_pagina = pagina_info.get('ultima_pagina') or 1
+        try:
+            pagina_atual = max(1, int(pagina_atual))
+            ultima_pagina = max(1, int(ultima_pagina))
+        except (TypeError, ValueError):
+            pagina_atual = 1
+            ultima_pagina = 1
+        context['pagina_atual'] = pagina_atual
+        context['ultima_pagina'] = ultima_pagina
+
+        def _url_pagina(numero):
+            params = self.request.GET.copy()
+            params['pagina'] = str(numero)
+            params.pop('refresh', None)
+            return params.urlencode()
+
+        context['pagina_anterior_qs'] = _url_pagina(
+            max(1, pagina_atual - 1))
+        context['pagina_proxima_qs'] = _url_pagina(
+            min(ultima_pagina, pagina_atual + 1))
+        context['pagina_primeira_qs'] = _url_pagina(1)
+        context['pagina_ultima_qs'] = _url_pagina(ultima_pagina)
+        context['pagina_links'] = [
+            {'numero': numero, 'qs': _url_pagina(numero)}
+            for numero in range(1, ultima_pagina + 1)
+        ]
+
+        params_refresh = self.request.GET.copy()
+        params_refresh['refresh'] = '1'
+        context['refresh_qs'] = params_refresh.urlencode()
+
+        params_tabela = self.request.GET.copy()
+        params_tabela['view'] = 'tabela'
+        context['tabela_qs'] = params_tabela.urlencode()
+
+        params_cartoes = self.request.GET.copy()
+        params_cartoes.pop('view', None)
+        context['cartoes_qs'] = params_cartoes.urlencode()
 
         cache_info = getattr(self, '_cache_info', {}) or {}
         context['movs_cache'] = bool(cache_info.get('hit'))

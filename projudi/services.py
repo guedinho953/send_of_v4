@@ -57,10 +57,41 @@ class ProjudiService:
     # ------------------------------------------------------------------
     # MOVIMENTACOES
     # ------------------------------------------------------------------
-    def list_movimentacoes(self):
+    def list_movimentacoes(self, pagina='1'):
+        """Lista uma página da fila de movimentações.
+
+        ``pagina`` aceita 1, 2, 3... ou ``ultima``. O padrão é a primeira
+        página, preservando o comportamento anterior. Não carrega todas as
+        páginas de uma vez.
+        """
+        self.pagina_atual = 1
+        self.ultima_pagina = 1
+        self.erro_listagem = ''
+
         client = self.get_client()
         client.iniciar()
         soup = client.get_sopa(client.URL_MOVIMENTACOES)
+
+        ultima = client.obter_ultima_pagina(soup)
+        try:
+            ultima = max(1, int(ultima))
+        except (TypeError, ValueError):
+            ultima = 1
+        self.ultima_pagina = ultima
+
+        pedida = str(pagina or '1').strip().lower()
+        if pedida in ('ultima', 'última', 'last'):
+            alvo = ultima
+        else:
+            try:
+                alvo = int(pedida)
+            except (TypeError, ValueError):
+                alvo = 1
+        alvo = max(1, min(alvo, ultima))
+        self.pagina_atual = alvo
+
+        if alvo != 1:
+            soup = client.get_movimentacoes_pagina(alvo)
         return client.extrair_links_movimentacoes(soup)
 
     # ------------------------------------------------------------------

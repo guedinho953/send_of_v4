@@ -151,17 +151,38 @@ class ProjudiClient:
         return 1
     
     def get_movimentacoes_pagina(self, pagina):
-        data = {
-            'pagina': str(pagina),
-            'acao': 'AnalisarMovimentacao'
-        }
+        """Baixa uma página específica da fila de movimentações.
 
-        response = self.session.post(self.URL_MOVIMENTACOES, data=data)
-        if self.bot:
-            self.bot.marcar_atividade()
-
-        soup = BeautifulSoup(response.text, 'html.parser')
-        return soup
+        O Projudi aceita mais de um formato de POST para paginação. Tenta
+        os dois formatos e devolve a primeira resposta válida.
+        """
+        ultima_sopa = None
+        for data in (
+            {'pagina': str(pagina), 'loginJuiz': ''},
+            {'pagina': str(pagina), 'acao': 'AnalisarMovimentacao'},
+        ):
+            try:
+                response = self.session.post(
+                    self.URL_MOVIMENTACOES, data=data, timeout=20)
+            except Exception:
+                continue
+            if self.bot:
+                self.bot.marcar_atividade()
+            texto = response.text or ''
+            baixo = texto.lower()
+            soup = BeautifulSoup(texto, 'html.parser')
+            ultima_sopa = soup
+            if (
+                response.status_code == 200
+                and len(texto) > 1000
+                and 'access denied' not in baixo
+                and 'signature id' not in baixo
+                and 'expirou' not in baixo
+            ):
+                return soup
+        if ultima_sopa is not None:
+            return ultima_sopa
+        return BeautifulSoup('', 'html.parser')
 
     def url_oficios(self):
         return self.URL_OFICIOS

@@ -14,6 +14,7 @@ from django.test import TestCase
 from accounts.models import Tenant
 from processes.models import Process, RAGExample
 from processes.rag_movimentacao import rag_e_bloqueio
+from projudi.services import ProjudiService
 from projudi.certidao_sugestao import (
     _chave_cache_sugestao, sugerir_certidao, sugestao_em_cache,
 )
@@ -251,3 +252,73 @@ class AnalisarRagTest(TestCase):
         html = resposta.content.decode('utf-8')
         self.assertLess(html.index('0000001-11'), html.index('0000002-22'))
         self.assertLess(html.index('0000002-22'), html.index('0000003-33'))
+
+    def test_navegacao_entre_paginas_do_projudi(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        user = get_user_model().objects.create_user(
+            email='paginas-movs@local', password='x', first_name='Páginas')
+        self.client.force_login(user)
+        cache.set(
+            f'projudi:movs_list:{user.pk}::2',
+            {
+                'movs': [{
+                    'processo': '0000001-11.2026.8.05.0191',
+                    'tipo': 'Mero expediente',
+                    'data': '02/12/2026',
+                    'link_processo': 'https://projudi/processo',
+                    'link_documento': 'https://projudi/documento',
+                }],
+                'pagina_atual': 2,
+                'ultima_pagina': 3,
+                'carregado_em': None,
+                'ttl': 300,
+            },
+            300,
+        )
+        resposta = self.client.get(
+            reverse('projudi:movimentacoes'), {'pagina': '2'})
+        html = resposta.content.decode('utf-8')
+        self.assertEqual(resposta.status_code, 200)
+        self.assertIn('Página 2 de 3', html)
+        self.assertIn('← Anterior', html)
+        self.assertIn('Próxima →', html)
+        self.assertIn('pagina=3', html)
+
+    def test_servico_busca_pagina_escolhida(self):
+        class ClienteFalso:
+            URL_MOVIMENTACOES = 'https://projudi/movimentacoes'
+
+            def __init__(self):
+                self.paginas = []
+
+            def iniciar(self):
+                pass
+
+            def get_sopa(self, _url):
+                return 'primeira'
+
+            def obter_ultima_pagina(self, _soup):
+                return 3
+
+            def get_movimentacoes_pagina(self, pagina):
+                self.paginas.append(pagina)
+                return f'pagina-{pagina}'
+
+            def extrair_links_movimentacoes(self, soup):
+                return [{'pagina': soup}]
+
+        cliente = ClienteFalso()
+        service = ProjudiService(self.user)
+        with patch.object(service, 'get_client', return_value=cliente):
+            movs = service.list_movimentacoes(pagina='2')
+        self.assertEqual(cliente.paginas, [2])
+        self.assertEqual(movs, [{'pagina': 'pagina-2'}])
+        self.assertEqual(service.pagina_atual, 2)
+        self.assertEqual(service.ultima_pagina, 3)
+
+        with patch.object(service, 'get_client', return_value=cliente):
+            movs = service.list_movimentacoes(pagina='ultima')
+        self.assertEqual(cliente.paginas, [2, 3])
+        self.assertEqual(movs, [{'pagina': 'pagina-3'}])
