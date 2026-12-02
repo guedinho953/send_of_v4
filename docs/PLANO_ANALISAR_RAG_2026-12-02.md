@@ -479,12 +479,13 @@ Implementado no branch `feature/certidoes-win`:
 - [x] Fase 2 — contrato com `template_nome`, similaridade e alternativas;
 - [x] similaridade mínima por RAG, com piso de 40%;
 - [x] Fase 3 — `rag_e_bloqueio` e status “🚫 Não executar”;
-- [x] Fase 4 parcial — status, similaridade, modelo e destaque visual de bloqueio na fila;
-- [x] filtro **🚫 Só bloqueios** para revisão das RAGs de bloqueio;
-- [x] Fase 5 completa — prefetch do match e cache da lista de movimentações
+- [x] exceção para atos que pedem certidão (`CERTIFIQUE-SE`, `CERTIDÃO DE`);
+- [x] Fase 4 — tabela-resumo opcional, mantendo os cartões e formulários locais;
+- [x] filtro **🚫 Só bloqueios** e destaque visual de bloqueio;
+- [x] Fase 5 — prefetch do match e cache da lista de movimentações
       (300 s; 30 s para lista vazia; `?refresh=1` força atualização);
-- [x] Fase 6 parcial — importação segura dos bloqueios e criação da RAG CNP 21828;
-- [x] Fase 7 parcial — testes de cache, bloqueio e lista.
+- [x] Fase 6 — importação segura dos bloqueios e criação da RAG CNP 21828;
+- [x] Fase 7 — testes de cache, bloqueio, importação, tabela e fila.
 
 ## 12. Importações e scripts executados
 
@@ -521,14 +522,31 @@ python scripts/verificar_analisar_rag.py \
   --texto "Pesquise-se no Cadastro Nacional de Pessoas"
 ```
 
-## 13. Pendências
+## 13. Auditoria e pendências
 
-- [ ] Fase 4 completa — migrar a fila de cartões para a tabela/colunas do pacote;
-- [ ] Fase 7 completa — testes de interface e de importação;
-- [ ] revisar as RAGs de bloqueio antigas antes de liberar a execução em produção.
+A auditoria das RAGs de bloqueio está em:
+
+```text
+docs/AUDITORIA_RAGS_BLOQUEIO_2026-12-02.md
+```
+
+Bloqueios confirmados: 11 RAGs.
+
+Falsos positivos retirados da regra:
+
+- RAG #2450 — CERTIFIQUE-SE TEMPESTIVIDADE E SEGURANÇA DO JUÍZO
+  (configurar como `impugnacao_embargos_execucao`);
+- RAG #2644 — CERTIDÃO DE HONORÁRIOS
+  (não há tipo/modelo local específico ainda).
+
+Pendências de dados:
+
+- [ ] configurar `tipo_certidao` da RAG #2450;
+- [ ] definir modelo/tipo para a RAG #2644;
+- [ ] revisar a RAG genérica #2624 — “Mero expediente”.
 
 Testes locais:
 
 ```text
-20 testes OK
+23 testes OK
 ```

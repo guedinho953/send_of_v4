@@ -15,6 +15,13 @@
     .mov-card.tem-certidao { border-left-color:#7c3aed; }
     .mov-card.mov-bloqueado { border-left-color:#dc2626; background:#fff7f7; }
     .badge-bloqueio { display:inline-block; padding:2px 8px; border-radius:9px; background:#fee2e2; color:#991b1b; font-size:10px; font-weight:700; }
+    .mov-table-wrap { overflow-x:auto; background:#fff; border-radius:9px; box-shadow:0 1px 4px rgba(0,0,0,.07); margin-bottom:14px; }
+    .mov-table { width:100%; border-collapse:collapse; font-size:12px; min-width:760px; }
+    .mov-table th, .mov-table td { text-align:left; padding:8px 10px; border-bottom:1px solid #e5e7eb; vertical-align:top; }
+    .mov-table th { background:#f9fafb; color:#374151; font-weight:700; white-space:nowrap; }
+    .mov-table tr:last-child td { border-bottom:0; }
+    .mov-table .proc { font-weight:700; white-space:nowrap; }
+    .mov-table .num { color:#6b7280; font-size:11px; }
     .mov-header { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap; }
     .processo { font-family:monospace; font-weight:700; color:#1e3a5f; font-size:15px; }
     .tipo { font-weight:600; color:#374151; margin-top:4px; }
@@ -98,6 +105,10 @@
         <button type="button" id="btn-analisar-5" class="filtro-btn">🔎 Analisar 5 (devagar)</button>
         <button type="button" id="btn-so-rag" class="filtro-btn">🔎 Só com RAG</button>
         <button type="button" id="btn-so-bloqueio" class="filtro-btn">🚫 Só bloqueios</button>
+        <a href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}view=tabela" class="filtro-btn">📊 Ver tabela</a>
+        {% if view_tabela %}
+        <a href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}" class="filtro-btn">🧾 Ver cartões</a>
+        {% endif %}
         <a href="?refresh=1" class="filtro-btn">🔄 Atualizar lista</a>
         <button type="button" id="btn-so-certidao" class="filtro-btn">📄 Só com certidão</button>
         <span id="contador-certidao" class="contador-rag"></span>
@@ -137,13 +148,75 @@
 </div>
 
 {% if movimentacoes %}
+{% if view_tabela %}
+<div class="mov-table-wrap">
+    <table class="mov-table">
+        <thead>
+            <tr>
+                <th>Processo</th>
+                <th>Tipo</th>
+                <th>Data</th>
+                <th>Certidão sugerida (RAG)</th>
+                <th>Similaridade</th>
+                <th>Situação</th>
+                <th>Ação</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in movimentacoes %}
+            <tr>
+                <td class="proc">
+                    {% if m.link_processo %}
+                    <a href="{{ m.link_processo }}" target="_blank" rel="noopener">{{ m.processo }}</a>
+                    {% else %}{{ m.processo }}{% endif %}
+                </td>
+                <td>{{ m.tipo|default:"—" }}</td>
+                <td class="num">{{ m.data|default:"—" }}</td>
+                <td>
+                    {% if m.sugestao_cache.bloqueado %}
+                        🚫 Não executar — RAG #{{ m.sugestao_cache.rag_id }}
+                    {% elif m.sugestao_cache.rag_id %}
+                        RAG #{{ m.sugestao_cache.rag_id }}
+                        {% if m.sugestao_cache.template_nome %}
+                            — {{ m.sugestao_cache.template_nome|truncatechars:50 }}
+                        {% endif %}
+                    {% elif m.sugestao_cache %}
+                        ⚠️ {{ m.sugestao_cache.mensagem|default:"Sem RAG"|truncatechars:60 }}
+                    {% else %}
+                        🔎 Ainda não analisada
+                    {% endif %}
+                </td>
+                <td class="num">
+                    {% if m.sugestao_cache.similaridade_pct %}
+                        {{ m.sugestao_cache.similaridade_pct }}%
+                    {% else %}—{% endif %}
+                </td>
+                <td>
+                    {% if m.sugestao_cache.bloqueado %}
+                        <span style="color:#b91c1c; font-weight:700;">🚫 Não executar</span>
+                    {% elif m.sugestao_cache.movimentacao_simples and m.sugestao_cache.rag_id %}
+                        <span style="color:#166534; font-weight:700;">⚙️ Movimentação</span>
+                    {% elif m.sugestao_cache.tipo_certidao %}
+                        <span style="color:#4f46e5; font-weight:700;">📄 Certidão</span>
+                    {% elif m.sugestao_cache.rag_id %}
+                        <span style="color:#92400e; font-weight:700;">⚠️ Manual</span>
+                    {% else %}—{% endif %}
+                </td>
+                <td><a href="#mov-{{ forloop.counter }}" class="filtro-btn">Abrir cartão</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
 <div style="font-size:11px; color:#6b7280; margin-bottom:8px;">
     <span class="badge-rag" style="display:inline-block;">RAG</span>
     indica movimentação com RAG relacionada ao despacho.
 </div>
 
 {% for m in movimentacoes %}
-<div class="mov-card mov-row{% if m.sugestao_cache.bloqueado %} mov-bloqueado{% endif %}"
+<div id="mov-{{ forloop.counter }}" class="mov-card mov-row{% if m.sugestao_cache.bloqueado %} mov-bloqueado{% endif %}"
      data-tem-rag="{% if m.sugestao_cache.rag_id %}1{% else %}0{% endif %}"
      data-tem-certidao="{% if m.sugestao_cache.tipo_certidao %}1{% else %}0{% endif %}"
      data-bloqueado="{% if m.sugestao_cache.bloqueado %}1{% else %}0{% endif %}">

@@ -1,13 +1,19 @@
-"""Testes do analisar RAG: cache e RAG de bloqueio."""
+"""Testes do analisar RAG: cache, bloqueio, importação e fila."""
 
+import json
+import tempfile
+from io import StringIO
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.core.cache import cache
+from django.core.management import call_command
 from django.test import TestCase
 
 from accounts.models import Tenant
 from processes.models import Process, RAGExample
+from processes.rag_movimentacao import rag_e_bloqueio
 from projudi.certidao_sugestao import (
     _chave_cache_sugestao, sugerir_certidao, sugestao_em_cache,
 )
@@ -92,3 +98,114 @@ class AnalisarRagTest(TestCase):
         self.assertEqual(dados['rag_id'], self.bloqueio.id)
         self.assertEqual(dados['modo_saida'], 'bloqueio')
         self.assertIn('NÃO EXECUTAR', dados['mensagem'])
+
+    def test_importar_somente_bloqueios_e_excluir_generica(self):
+        payload = {
+            'templates': [],
+            'rags': [
+                {
+                    'import_key': 'teste:bloqueio',
+                    'processo': '0000001-11.2026.8.05.0191',
+                    'tipo_certidao': '',
+                    'sequencia_cumprimento': [],
+                    'despacho_ato': 'SEM MOVIMENTAÇÃO',
+                },
+                {
+                    'import_key': 'teste:generica',
+                    'processo': '0000001-11.2026.8.05.0191',
+                    'tipo_certidao': '',
+                    'sequencia_cumprimento': [],
+                    'despacho_ato': 'MERO EXPEDIENTE',
+                },
+                {
+                    'import_key': 'teste:certidao',
+                    'processo': '0000001-11.2026.8.05.0191',
+                    'tipo_certidao': 'inominado',
+                    'sequencia_cumprimento': [],
+                    'despacho_ato': 'CERTIDÃO',
+                },
+            ],
+            'bens_eventos': [],
+        }
+        with tempfile.NamedTemporaryFile(
+                'w', suffix='.json', delete=False) as arquivo:
+            json.dump(payload, arquivo)
+            nome = arquivo.name
+        try:
+            saida = StringIO()
+            call_command(
+                'importar_dados_rag',
+                arquivo=nome,
+                tenant_id=self.tenant.id,
+                dry_run=True,
+                somente_bloqueios=True,
+                excluir_import_key=['teste:generica'],
+                stdout=saida,
+            )
+        finally:
+            Path(nome).unlink(missing_ok=True)
+        texto = saida.getvalue()
+        self.assertIn('teste:bloqueio', texto)
+        self.assertNotIn('teste:generica', texto)
+        self.assertNotIn('teste:certidao', texto)
+        self.assertIn('DRY-RUN', texto)
+
+    @patch('projudi.services.ProjudiService.list_movimentacoes')
+    def test_fila_destaca_e_filtra_bloqueio(self, listar):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        user = get_user_model().objects.create_user(
+            email='bloqueio-movs@local', password='x', first_name='Bloqueio')
+        self.client.force_login(user)
+        processo = '0000001-11.2026.8.05.0191'
+        documento = 'https://projudi/documento'
+        cache.set(
+            _chave_cache_sugestao(user, processo, documento),
+            {
+                'rag_id': 99,
+                'bloqueado': True,
+                'similaridade_pct': 88,
+                'tipo_certidao': '',
+                'template_nome': '',
+                'mensagem': 'RAG marcada como NÃO EXECUTAR.',
+            },
+            300,
+        )
+        listar.return_value = [{
+            'processo': processo,
+            'tipo': 'Mero expediente',
+            'data': '02/12/2026',
+            'link_processo': 'https://projudi/processo',
+            'link_documento': documento,
+        }]
+        resposta = self.client.get(reverse('projudi:movimentacoes'))
+        html = resposta.content.decode('utf-8')
+        self.assertEqual(resposta.status_code, 200)
+        self.assertIn('Só bloqueios', html)
+        self.assertIn('mov-bloqueado', html)
+        self.assertIn('data-bloqueado="1"', html)
+        self.assertIn('Não executar — RAG #99', html)
+
+        resposta_tabela = self.client.get(
+            reverse('projudi:movimentacoes'), {'view': 'tabela'})
+        html_tabela = resposta_tabela.content.decode('utf-8')
+        self.assertIn('mov-table', html_tabela)
+        self.assertIn('Abrir cartão', html_tabela)
+        self.assertIn('🚫 Não executar', html_tabela)
+
+    def test_certidao_sem_tipo_nao_e_bloqueio(self):
+        certidao = SimpleNamespace(
+            modo_saida='certidao',
+            tipo_certidao='',
+            sequencia_cumprimento=[],
+            despacho_ato='CERTIFIQUE-SE TEMPESTIVIDADE E SEGURANÇA DO JUÍZO',
+        )
+        self.assertFalse(rag_e_bloqueio(certidao))
+        bloqueio = SimpleNamespace(
+            modo_saida='certidao',
+            tipo_certidao='',
+            sequencia_cumprimento=[],
+            despacho_ato='NÃO CUMPRIR - DILIGÊNCIAS PENDENTES',
+        )
+        self.assertTrue(rag_e_bloqueio(bloqueio))

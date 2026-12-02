@@ -65,7 +65,10 @@ def rag_e_bloqueio(rag):
     """RAG ativa sem tipo de certidão e sem sequência = NÃO executar.
 
     É usada para interromper o match em despachos que não devem gerar
-    movimento algum.
+    movimento algum. Atos que pedem expressamente certidão ficam fora
+    dessa regra: são RAGs incompletas, não bloqueios. Sem essa exceção,
+    ``CERTIFIQUE-SE A TEMPESTIVIDADE...`` e ``CERTIDÃO DE HONORÁRIOS``
+    apareceriam como "Não executar" por engano.
     """
     if not rag:
         return False
@@ -73,6 +76,11 @@ def rag_e_bloqueio(rag):
     if modo == 'bloqueio':
         return True
     if (getattr(rag, 'tipo_certidao', '') or '').strip():
+        return False
+    ato = str(getattr(rag, 'despacho_ato', '') or '').strip().upper()
+    if ato.startswith('CERTIFIQUE-SE'):
+        return False
+    if 'CERTIDÃO DE' in ato or 'CERTIDAO DE' in ato:
         return False
     return not bool(getattr(rag, 'sequencia_cumprimento', None) or [])
 

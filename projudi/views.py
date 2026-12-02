@@ -213,6 +213,9 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
                 context['movs_carregado_em'] = ''
         else:
             context['movs_carregado_em'] = ''
+        context['view_tabela'] = (
+            (self.request.GET.get('view') or '').strip().lower() == 'tabela'
+        )
         return context
 
 
