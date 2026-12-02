@@ -954,3 +954,47 @@ Testes locais:
 ```text
 39 testes OK
 ```
+
+## 22. Calendário interativo e calculadora de prazo
+
+Na fila de movimentações:
+
+- o ícone/data **📅** abre um modal;
+- o botão **📅 Calculadora / Calendário** também abre;
+- a data clicada é usada como início do cálculo.
+
+Recursos do modal:
+
+### Calendário
+
+- navegação por mês;
+- marcação visual de feriados/sem expediente e suspensões;
+- seleção de um dia;
+- cadastro de feriado/sem expediente;
+- cadastro de suspensão por intervalo (`data` até `data_fim`);
+- atualização imediata do calendário.
+
+### Calculadora
+
+- data de início;
+- prazo em dias;
+- dias úteis, dias corridos ou decadencial;
+- regra do DJEN (art. 5º, §3º do CPC);
+- mostra último dia, decurso e relatório da contagem.
+
+Endpoints:
+
+```text
+/projudi/calendario/dados/
+/projudi/calendario/calcular/
+/projudi/calendario/marcar/
+```
+
+Os feriados/suspensões cadastrados passam a ser usados pela
+`PrazoService`, inclusive na calculadora.
+
+Testes locais:
+
+```text
+43 testes OK
+```
