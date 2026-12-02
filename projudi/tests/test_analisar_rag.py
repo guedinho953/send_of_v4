@@ -521,3 +521,25 @@ class AnalisarRagTest(TestCase):
         self.assertEqual(fake.kwargs['codigo_movimentacao'], '11343')
         self.assertEqual(
             fake.kwargs['descricao_movimentacao'], 'Remessa à Contadoria')
+
+    def test_preenche_prazo_condicional_do_despacho(self):
+        from expedir_rapido import _preencher_observacao_eventos
+
+        observacao = (
+            'Remetam-se os autos à contadoria, no prazo de {{prazo}} dias. '
+            '{{evento_condicional}}'
+        )
+        self.assertEqual(
+            _preencher_observacao_eventos(
+                observacao,
+                'Despacho remete à contadoria, no prazo de 10 dias, '
+                'conforme evento 46.',
+            ),
+            'Remetam-se os autos à contadoria, no prazo de 10 dias. '
+            'Evento do despacho: 46.',
+        )
+        self.assertEqual(
+            _preencher_observacao_eventos(
+                observacao, 'Despacho remete à contadoria.'),
+            'Remetam-se os autos à contadoria, no prazo de 5 dias.',
+        )

@@ -1876,32 +1876,57 @@ def _limpar_teor_para_mandado(texto: str) -> str:
 
 
 def _preencher_observacao_eventos(obs: str, texto: str) -> str:
-    """Substitui placeholders dinâmicos de evento na observação do passo.
+    """Substitui placeholders dinâmicos de evento e prazo na observação.
 
-    Placeholders:
+    Placeholders de evento:
       {{evento}}       → 1º evento citado (ex '19')
       {{eventos}}      → todos separados por ' e ' (ex '25 e 26')
       {{evento_autora}}→ igual a {{evento}} (1º)
       {{eventos_reus}} → todos exceto o 1º (ex '25 e 26')
-    Sem número de evento → remove os placeholders (texto limpo).
+      {{evento_condicional}} → 'Evento do despacho: 19.' somente se houver
+
+    Placeholders de prazo:
+      {{prazo}}       → prazo em dias; sem prazo no texto usa 5
+      {{prazo_condicional}} → 'Prazo do despacho: 10 dias.' somente se houver
     """
     if not obs:
         return obs
+
     eventos = _extrair_eventos_despacho(texto)
     if not eventos:
-        return re.sub(r'\s{2,}', ' ', obs.replace('{{evento_autora}}', '')
-                      .replace('{{eventos_reus}}', '')
-                      .replace('{{evento}}', '')
-                      .replace('{{eventos}}', '')).strip()
-    primeiro = eventos[0]
-    restantes = eventos[1:]
-    todos = ' e '.join(eventos)
-    res = ' e '.join(restantes) if restantes else ''
-    obs = (obs.replace('{{evento_autora}}', primeiro)
-              .replace('{{eventos_reus}}', res)
-              .replace('{{evento}}', primeiro)
-              .replace('{{eventos}}', todos))
-    return re.sub(r'\s{2,}', ' ', obs).replace('  ', ' ').strip()
+        obs = (obs.replace('{{evento_autora}}', '')
+                  .replace('{{eventos_reus}}', '')
+                  .replace('{{evento_condicional}}', '')
+                  .replace('{{evento}}', '')
+                  .replace('{{eventos}}', ''))
+    else:
+        primeiro = eventos[0]
+        restantes = eventos[1:]
+        todos = ' e '.join(eventos)
+        res = ' e '.join(restantes) if restantes else ''
+        obs = (obs.replace('{{evento_autora}}', primeiro)
+                  .replace('{{eventos_reus}}', res)
+                  .replace('{{evento_condicional}}',
+                           f'Evento do despacho: {primeiro}.')
+                  .replace('{{evento}}', primeiro)
+                  .replace('{{eventos}}', todos))
+
+    try:
+        from processes.movimentacoes_service import extrair_prazo_dias
+        prazo = extrair_prazo_dias(texto)
+    except Exception:
+        prazo = ''
+    if prazo:
+        obs = (obs.replace('{{prazo}}', prazo)
+                  .replace('{{prazo_condicional}}',
+                           f'Prazo do despacho: {prazo} dias.'))
+    else:
+        # Mantém o padrão de 5 dias para RAGs que já usam {{prazo}}.
+        obs = (obs.replace('{{prazo}}', '5')
+                  .replace('{{prazo_condicional}}', ''))
+
+    return re.sub(
+        r'\s{2,}', ' ', obs).replace('  ', ' ').strip()
 
 
 def _montar_obs_expedicao(obs, desc_padrao, parte_nome, parte_obs):
