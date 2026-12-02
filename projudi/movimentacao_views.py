@@ -143,7 +143,7 @@ class MovimentacaoFilaView(LoginRequiredMixin, TemplateView):
 class MovimentacaoListView(LoginRequiredMixin, ListView):
     template_name = 'projudi/movimentacao_list.html'
     context_object_name = 'movimentacoes'
-    paginate_by = 20
+    paginate_by = 28
 
     def get_queryset(self):
         qs = MovimentacaoRecord.objects.filter(

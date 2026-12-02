@@ -12,6 +12,9 @@ from .services import ProjudiService
 # Cache curto da fila do Projudi. O botão "Atualizar" usa ?refresh=1.
 MOVS_CACHE_TTL = 300
 MOVS_CACHE_EMPTY_TTL = 30
+# O Projudi lista 28 processos por página. Mantemos o mesmo tamanho na
+# visualização local para não renderizar centenas de formulários de uma vez.
+PROJUDI_PAGE_SIZE = 28
 
 
 class SyncSessionView(LoginRequiredMixin, View):
@@ -99,6 +102,13 @@ class SessionStatusView(LoginRequiredMixin, View):
 class MovimentacoesListView(LoginRequiredMixin, ListView):
     template_name = 'projudi/movimentacoes_list.html'
     context_object_name = 'movimentacoes'
+
+    def get_paginate_by(self, queryset):
+        # Página única do Projudi já vem com 28 linhas. No modo "todas",
+        # pagina localmente de 28 em 28 para não montar 700 formulários.
+        if self.request.GET.get('todas') == '1':
+            return PROJUDI_PAGE_SIZE
+        return None
 
     def get_queryset(self):
         import time

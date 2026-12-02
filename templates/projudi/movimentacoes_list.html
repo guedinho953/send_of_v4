@@ -74,7 +74,10 @@
             {% if todas_paginas %}
             <a class="btn" href="?pagina=ultima">📄 Só a última página do Projudi</a>
             {% else %}
-            <a class="btn" href="?todas=1">📥 Carregar todas do Projudi</a>
+            <a class="btn" href="?todas=1"
+               title="Busca todas as páginas do Projudi. Use só quando precisar; a visualização fica em 28 por página.">
+                📥 Carregar todas (28/página)
+            </a>
             {% endif %}
         </div>
     </div>
@@ -431,6 +434,27 @@
         <div class="empty">
             Nenhuma movimentação encontrada.
         </div>
+    {% endif %}
+
+    {% if todas_paginas and page_obj and page_obj.paginator.num_pages > 1 %}
+    <div class="pagination"
+         style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:14px 0;">
+        <a class="btn btn-sm" href="?todas=1&page=1">« Primeira</a>
+        {% if page_obj.has_previous %}
+        <a class="btn btn-sm"
+           href="?todas=1&page={{ page_obj.previous_page_number }}">← Anterior</a>
+        {% endif %}
+        <span style="font-size:12px; color:#374151;">
+            Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}
+            — {{ page_obj.paginator.per_page }} por página
+        </span>
+        {% if page_obj.has_next %}
+        <a class="btn btn-sm"
+           href="?todas=1&page={{ page_obj.next_page_number }}">Próxima →</a>
+        {% endif %}
+        <a class="btn btn-sm"
+           href="?todas=1&page={{ page_obj.paginator.num_pages }}">Última »</a>
+    </div>
     {% endif %}
 
     {% if not todas_paginas and ultima_pagina > 1 %}

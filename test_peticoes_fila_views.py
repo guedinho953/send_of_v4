@@ -104,6 +104,27 @@ class PeticaoFilaViewsTest(TestCase):
         self.assertIn('DownloadArquivo', itens[0]['link_documento'])
 
     @patch('projudi.views.ProjudiService.list_movimentacoes')
+    def test_todas_pagina_28_por_pagina(self, listar):
+        listar.return_value = [
+            {
+                'processo': f'000{i:04d}-11.2026.8.05.0191',
+                'tipo': 'Mero expediente',
+                'data': '02/12/2026',
+                'link_processo': 'https://projudi/processo',
+                'link_documento': 'https://projudi/despacho.pdf',
+            }
+            for i in range(30)
+        ]
+        url = reverse('projudi:movimentacoes')
+        primeira = self.client.get(url + '?todas=1')
+        self.assertEqual(len(primeira.context['movimentacoes']), 28)
+        self.assertContains(primeira, '28 por página')
+
+        segunda = self.client.get(url + '?todas=1&page=2')
+        self.assertEqual(len(segunda.context['movimentacoes']), 2)
+        self.assertEqual(listar.call_count, 1)
+
+    @patch('projudi.views.ProjudiService.list_movimentacoes')
     def test_fila_movimentacoes_usa_cache_e_refresh_forca(self, listar):
         listar.return_value = [{
             'processo': '0000001-11.2026.8.05.0191',

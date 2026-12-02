@@ -150,25 +150,66 @@ class ProjudiService:
         return max(numeros) if numeros else 1
 
     def _baixar_pagina_movimentacoes(self, session, pagina):
-        """Baixa uma página específica do Projudi via POST."""
+        """Baixa uma página específica do Projudi via POST.
+
+        Tenta dois formatos de POST e, se o Projudi devolver uma página
+        inválida, faz uma nova tentativa curta e um GET de fallback. Tudo
+        é limitado a esta página — não dispara as 28 páginas de uma vez.
+        """
+        import time
+
         from bs4 import BeautifulSoup
+
+        def _pagina_valida(resposta):
+            if resposta is None or resposta.status_code != 200:
+                return False
+            texto = resposta.text or ''
+            if len(texto) <= 1000:
+                return False
+            baixo = texto.lower()
+            return (
+                'access denied' not in baixo
+                and 'signature id' not in baixo
+                and 'expirou' not in baixo
+            )
 
         for dados in (
             {'pagina': str(pagina), 'loginJuiz': ''},
             {'pagina': str(pagina), 'acao': 'AnalisarMovimentacao'},
         ):
-            try:
-                resposta = session.post(
-                    self.URL_MOVIMENTACOES,
-                    data=dados,
-                    timeout=20,
-                )
-            except Exception as exc:
-                print(f'[INFO] Página {pagina} falhou: {exc}')
-                continue
-            if resposta is not None and len(resposta.text) > 1000:
-                soup = BeautifulSoup(resposta.text, 'html.parser')
-                return self._extrair_links_movimentacoes(soup)
+            for tentativa in range(2):
+                try:
+                    resposta = session.post(
+                        self.URL_MOVIMENTACOES,
+                        data=dados,
+                        timeout=20,
+                    )
+                except Exception as exc:
+                    print(f'[INFO] Página {pagina} falhou: {exc}')
+                    resposta = None
+                if _pagina_valida(resposta):
+                    soup = BeautifulSoup(resposta.text, 'html.parser')
+                    return self._extrair_links_movimentacoes(soup)
+                if tentativa == 0:
+                    time.sleep(1.0)
+
+        # Fallback: alguns servidores só respondem a paginação via GET.
+        try:
+            resposta = session.get(
+                self.URL_MOVIMENTACOES,
+                params={'pagina': str(pagina), 'loginJuiz': ''},
+                timeout=20,
+            )
+        except Exception as exc:
+            print(f'[INFO] Página {pagina} (GET) falhou: {exc}')
+            resposta = None
+        if _pagina_valida(resposta):
+            soup = BeautifulSoup(resposta.text, 'html.parser')
+            return self._extrair_links_movimentacoes(soup)
+
+        self.erro_listagem = (
+            f'Não foi possível carregar a página {pagina} do Projudi. '
+            'Tente novamente em alguns instantes.')
         return []
 
     def list_movimentacoes(self, todas_paginas=False, pagina='ultima'):
@@ -194,11 +235,22 @@ class ProjudiService:
             return []
         session, _cookies = sessao
 
-        try:
-            resposta = session.get(self.URL_MOVIMENTACOES, timeout=20)
-        except Exception as exc:
-            print(f'[INFO] Falha ao buscar movimentações: {exc}')
-            self.erro_listagem = f'Falha ao buscar movimentações: {exc}'
+        resposta = None
+        for tentativa in range(2):
+            try:
+                resposta = session.get(self.URL_MOVIMENTACOES, timeout=20)
+            except Exception as exc:
+                print(f'[INFO] Falha ao buscar movimentações: {exc}')
+                resposta = None
+            if (resposta is not None and resposta.status_code == 200
+                    and len(resposta.text or '') > 1000):
+                break
+            if tentativa == 0:
+                time.sleep(1.2)
+        if resposta is None:
+            self.erro_listagem = (
+                'Falha ao buscar movimentações no Projudi. '
+                'Verifique a conexão e tente novamente.')
             return []
         if resposta.status_code != 200:
             print(f'[INFO] Projudi retornou HTTP {resposta.status_code}.')
