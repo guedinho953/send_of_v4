@@ -13,6 +13,8 @@
     .filtro-btn:hover:not(.active) { background:#f9fafb; }
     .mov-card { background:#fff; border-radius:9px; padding:14px 16px; margin-bottom:12px; box-shadow:0 1px 4px rgba(0,0,0,.07); border-left:4px solid #0f766e; }
     .mov-card.tem-certidao { border-left-color:#7c3aed; }
+    .mov-card.mov-bloqueado { border-left-color:#dc2626; background:#fff7f7; }
+    .badge-bloqueio { display:inline-block; padding:2px 8px; border-radius:9px; background:#fee2e2; color:#991b1b; font-size:10px; font-weight:700; }
     .mov-header { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap; }
     .processo { font-family:monospace; font-weight:700; color:#1e3a5f; font-size:15px; }
     .tipo { font-weight:600; color:#374151; margin-top:4px; }
@@ -95,6 +97,7 @@
     <div class="mov-actions-top">
         <button type="button" id="btn-analisar-5" class="filtro-btn">🔎 Analisar 5 (devagar)</button>
         <button type="button" id="btn-so-rag" class="filtro-btn">🔎 Só com RAG</button>
+        <button type="button" id="btn-so-bloqueio" class="filtro-btn">🚫 Só bloqueios</button>
         <a href="?refresh=1" class="filtro-btn">🔄 Atualizar lista</a>
         <button type="button" id="btn-so-certidao" class="filtro-btn">📄 Só com certidão</button>
         <span id="contador-certidao" class="contador-rag"></span>
@@ -140,15 +143,16 @@
 </div>
 
 {% for m in movimentacoes %}
-<div class="mov-card mov-row"
+<div class="mov-card mov-row{% if m.sugestao_cache.bloqueado %} mov-bloqueado{% endif %}"
      data-tem-rag="{% if m.sugestao_cache.rag_id %}1{% else %}0{% endif %}"
-     data-tem-certidao="{% if m.sugestao_cache.tipo_certidao %}1{% else %}0{% endif %}">
+     data-tem-certidao="{% if m.sugestao_cache.tipo_certidao %}1{% else %}0{% endif %}"
+     data-bloqueado="{% if m.sugestao_cache.bloqueado %}1{% else %}0{% endif %}">
     <div class="mov-header">
         <div>
             <div class="processo">
                 {{ m.processo }}
                 <span class="badge-rag"{% if m.sugestao_cache.rag_id %} style="display:inline-block;"{% endif %}>
-                    {% if m.sugestao_cache.bloqueado %}🚫{% else %}RAG{% endif %}
+                    {% if m.sugestao_cache.bloqueado %}🚫 Não executar{% else %}RAG{% endif %}
                 </span>
             </div>
             <div class="tipo">
@@ -181,6 +185,9 @@
                         🚫 Não executar — RAG #{{ m.sugestao_cache.rag_id }}
                     {% elif m.sugestao_cache.rag_id %}
                         RAG #{{ m.sugestao_cache.rag_id }}
+                        {% if m.sugestao_cache.similaridade_pct %}
+                            · {{ m.sugestao_cache.similaridade_pct }}%
+                        {% endif %}
                         {% if m.sugestao_cache.template_nome %}
                             — {{ m.sugestao_cache.template_nome|truncatechars:60 }}
                         {% endif %}
@@ -522,24 +529,30 @@ function atualizarAssinatura() {
 (function () {
     const botaoCertidao = document.getElementById('btn-so-certidao');
     const botaoRag = document.getElementById('btn-so-rag');
+    const botaoBloqueio = document.getElementById('btn-so-bloqueio');
     const contador = document.getElementById('contador-certidao');
     const vazio = document.getElementById('sem-certidao');
     let somenteComCertidao = false;
     let somenteComRag = false;
+    let somenteBloqueados = false;
 
     function aplicarFiltro() {
         const cards = document.querySelectorAll('.mov-row');
         let comCertidao = 0;
         let comRag = 0;
+        let bloqueados = 0;
         let visiveis = 0;
         cards.forEach(function (card) {
             const temCertidao = card.dataset.temCertidao === '1';
             const temRag = card.dataset.temRag === '1';
+            const bloqueado = card.dataset.bloqueado === '1';
             if (temCertidao) comCertidao += 1;
             if (temRag) comRag += 1;
+            if (bloqueado) bloqueados += 1;
             const mostrar = (
                 (!somenteComCertidao || temCertidao)
                 && (!somenteComRag || temRag)
+                && (!somenteBloqueados || bloqueado)
             );
             card.style.display = mostrar ? '' : 'none';
             if (mostrar) visiveis += 1;
@@ -547,12 +560,14 @@ function atualizarAssinatura() {
         if (contador) {
             contador.textContent = (
                 comCertidao + ' com certidão · ' +
-                comRag + ' com RAG de ' + cards.length
+                comRag + ' com RAG · ' +
+                bloqueados + ' bloqueios de ' + cards.length
             );
         }
         if (vazio) {
             vazio.style.display = (
-                (somenteComCertidao || somenteComRag) && visiveis === 0
+                (somenteComCertidao || somenteComRag || somenteBloqueados)
+                && visiveis === 0
             ) ? 'block' : 'none';
         }
         if (botaoCertidao) {
@@ -565,6 +580,11 @@ function atualizarAssinatura() {
             botaoRag.textContent = somenteComRag
                 ? 'Mostrar todas' : '🔎 Só com RAG';
         }
+        if (botaoBloqueio) {
+            botaoBloqueio.classList.toggle('active', somenteBloqueados);
+            botaoBloqueio.textContent = somenteBloqueados
+                ? 'Mostrar todas' : '🚫 Só bloqueios';
+        }
     }
 
     if (botaoCertidao) {
@@ -576,6 +596,12 @@ function atualizarAssinatura() {
     if (botaoRag) {
         botaoRag.addEventListener('click', function () {
             somenteComRag = !somenteComRag;
+            aplicarFiltro();
+        });
+    }
+    if (botaoBloqueio) {
+        botaoBloqueio.addEventListener('click', function () {
+            somenteBloqueados = !somenteBloqueados;
             aplicarFiltro();
         });
     }
@@ -662,6 +688,8 @@ function atualizarAssinatura() {
                 if (card) {
                     card.dataset.temRag = '1';
                     card.dataset.temCertidao = '0';
+                    card.dataset.bloqueado = '1';
+                    card.classList.add('mov-bloqueado');
                     const nota = card.querySelector('.rag-nota');
                     if (nota) {
                         nota.textContent = dados.mensagem || (
@@ -681,6 +709,8 @@ function atualizarAssinatura() {
             if (card) {
                 card.dataset.temRag = dados.rag_encontrada ? '1' : '0';
                 card.dataset.temCertidao = dados.tipo_certidao ? '1' : '0';
+                card.dataset.bloqueado = '0';
+                card.classList.remove('mov-bloqueado');
                 const badge = card.querySelector('.badge-rag');
                 if (badge) {
                     if (dados.rag_encontrada) {

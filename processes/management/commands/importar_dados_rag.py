@@ -29,6 +29,19 @@ class Command(BaseCommand):
             '--somente-novos', action='store_true',
             help='Importa apenas RAGs cujo import_key ainda não existe.',
         )
+        parser.add_argument(
+            '--somente-bloqueios', action='store_true',
+            help=(
+                'Importa apenas RAGs ativas sem tipo de certidão e sem '
+                'sequência de cumprimento (RAGs de bloqueio).'
+            ),
+        )
+        parser.add_argument(
+            '--excluir-import-key', action='append', default=[],
+            help=(
+                'Não importa a RAG com esta import_key. Pode ser repetido.'
+            ),
+        )
 
     def handle(self, *args, **options):
         with open(options['arquivo'], encoding='utf-8') as f:
@@ -45,6 +58,24 @@ class Command(BaseCommand):
             rags = [
                 r for r in rags
                 if (r.get('tipo_certidao') or '').strip()
+            ]
+
+        if options['somente_bloqueios']:
+            rags = [
+                r for r in rags
+                if not (r.get('tipo_certidao') or '').strip()
+                and not (r.get('sequencia_cumprimento') or [])
+            ]
+
+        excluidas = {
+            str(chave).strip()
+            for chave in options.get('excluir_import_key') or []
+            if str(chave).strip()
+        }
+        if excluidas:
+            rags = [
+                r for r in rags
+                if (r.get('import_key') or '') not in excluidas
             ]
 
         if options['somente_novos']:

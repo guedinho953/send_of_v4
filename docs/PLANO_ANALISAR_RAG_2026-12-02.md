@@ -477,21 +477,58 @@ Implementado no branch `feature/certidoes-win`:
 - [x] Fase 1 — cache de PDF, cache de sugestão por usuário e análise sob demanda;
 - [x] botão **Analisar 5 (devagar)**;
 - [x] Fase 2 — contrato com `template_nome`, similaridade e alternativas;
-- [x] similaridade mínima por RAG;
-- [x] Fase 3 — `rag_e_bloqueio` e status “Não executar”;
-- [x] Fase 5 parcial — prefetch de processo/modelos no motor de match;
-- [x] testes locais de cache e bloqueio;
-- [x] página inicial da fila não dispara análise por linha.
+- [x] similaridade mínima por RAG, com piso de 40%;
+- [x] Fase 3 — `rag_e_bloqueio` e status “🚫 Não executar”;
+- [x] Fase 4 parcial — status, similaridade, modelo e destaque visual de bloqueio na fila;
+- [x] filtro **🚫 Só bloqueios** para revisão das RAGs de bloqueio;
+- [x] Fase 5 completa — prefetch do match e cache da lista de movimentações
+      (300 s; 30 s para lista vazia; `?refresh=1` força atualização);
+- [x] Fase 6 parcial — importação segura dos bloqueios e criação da RAG CNP 21828;
+- [x] Fase 7 parcial — testes de cache, bloqueio e lista.
 
-Ainda não implementado:
+## 12. Importações e scripts executados
 
-- [ ] Fase 4 completa — tabela/colunas do pacote;
-- [ ] Fase 5 completa — cache da lista de movimentações;
-- [ ] Fase 6 — importação dos RAGs de bloqueio e RAG CNP 21828;
-- [ ] Fase 7 completa — testes de UI e importação.
+Importação dos bloqueios do pacote, **sem a RAG genérica “Mero expediente”**:
+
+```bash
+python manage.py importar_dados_rag \
+  --arquivo dados/rag_export_sem_mov.json \
+  --somente-bloqueios --somente-novos \
+  --excluir-import-key send_of_v4:2
+```
+
+Resultado local: 5 RAGs de bloqueio importadas.
+
+RAG CNP 21828 criada/atualizada localmente:
+
+```text
+RAG #2646 — localizador 21828 — ação 11383
+import_key: send_of_v4:cnp_21828
+```
+
+Scripts locais adicionados:
+
+```text
+scripts/criar_rag_cnp_21828.py
+scripts/verificar_analisar_rag.py
+```
+
+Verificação sem abrir o Projudi:
+
+```bash
+python scripts/verificar_analisar_rag.py
+python scripts/verificar_analisar_rag.py \
+  --texto "Pesquise-se no Cadastro Nacional de Pessoas"
+```
+
+## 13. Pendências
+
+- [ ] Fase 4 completa — migrar a fila de cartões para a tabela/colunas do pacote;
+- [ ] Fase 7 completa — testes de interface e de importação;
+- [ ] revisar as RAGs de bloqueio antigas antes de liberar a execução em produção.
 
 Testes locais:
 
 ```text
-19 testes OK
+20 testes OK
 ```
