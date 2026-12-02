@@ -740,8 +740,7 @@ Descrição: Remessa à Contadoria
 Observação:
 
 ```text
-Ante a divergência de valores apontada no evento
-{{evento_divergencia_ou_retro}}, remetam-se os autos à contadoria, para
+Ante a divergência de valores apontada {{evento_divergencia_citacao}}, remetam-se os autos à contadoria, para
 conferência das contas, tendo prazo de {{prazo}} dias para resposta.
 Apresentada a memória discriminada do cálculo, conceda-se vista às partes
 para manifestação no prazo comum de {{prazo_comum}} dias.
@@ -859,5 +858,79 @@ Isso evita repetir o evento 103 de um despacho anterior.
 Testes locais:
 
 ```text
-38 testes OK
+39 testes OK
+```
+
+### Vários eventos na divergência
+
+O extrator aceita grupos de eventos:
+
+```text
+nos eventos 111/112 e 130
+nos eventos 111, 112 e 130
+no evento nº 103
+```
+
+O placeholder `{{evento_divergencia_citacao}}` monta a citação conforme a
+quantidade:
+
+```text
+no evento 103
+nos eventos 111/112 e 130
+```
+
+Assim a observação acompanha o texto do despacho sem número fixo.
+
+Testes locais:
+
+```text
+39 testes OK
+```
+
+## 20. RAG #2651 — contadoria com vários eventos
+
+Processo:
+
+```text
+0001186-47.2026.8.05.0191
+```
+
+RAG corrigida:
+
+```text
+RAG #2651
+tipo: contadoria
+codigo_mov: 11383
+enviar_contador: true
+```
+
+A sequência usa:
+
+```text
+Ante a divergência de valores apontada {{evento_divergencia_citacao}},
+... prazo de {{prazo}} dias ... prazo comum de {{prazo_comum}} dias.
+```
+
+Com o despacho atual:
+
+```text
+divergência apontada nos eventos 111/112 e 130
+prazo de 30 dias
+prazo comum de 05 dias
+```
+
+a observação monta:
+
+```text
+Ante a divergência de valores apontada nos eventos 111/112 e 130,
+... prazo de 30 dias ... prazo comum de 5 dias.
+```
+
+O evento 83 citado no início do despacho permanece fixo porque faz parte
+do histórico da decisão; apenas a divergência e os prazos são dinâmicos.
+
+Testes locais:
+
+```text
+39 testes OK
 ```

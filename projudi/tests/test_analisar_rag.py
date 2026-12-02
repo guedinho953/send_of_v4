@@ -644,3 +644,22 @@ class AnalisarRagTest(TestCase):
         texto_usado = executar.call_args.args[3]
         self.assertIn('evento 286723', texto_usado)
         self.assertNotIn('evento 103', texto_usado)
+
+    def test_evento_divergencia_multiplos_eventos(self):
+        from expedir_rapido import (
+            _extrair_evento_divergencia, _preencher_observacao_eventos,
+        )
+
+        texto = (
+            'Ante a divergência de valores apontada nos eventos '
+            '111/112 e 130, remetam-se os autos à contadoria.'
+        )
+        self.assertEqual(
+            _extrair_evento_divergencia(texto), '111/112 e 130')
+        self.assertEqual(
+            _preencher_observacao_eventos(
+                'Divergência {{evento_divergencia_citacao}}.',
+                texto,
+            ),
+            'Divergência nos eventos 111/112 e 130.',
+        )

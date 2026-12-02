@@ -1867,11 +1867,17 @@ def _extrair_prazo_comum(texto: str) -> str:
 
 
 def _extrair_evento_divergencia(texto: str) -> str:
-    """Evento citado junto de divergência/inconsistência de valores.
+    """Eventos citados junto de divergência/inconsistência de valores.
 
     Diferente de ``{{evento}}`` (primeiro evento do despacho), este
-    placeholder procura o evento mais próximo de termos como
+    placeholder procura o grupo de eventos ligado a termos como
     "divergência", "inconsistência", "diferença" e "valores".
+
+    Aceita grupos como:
+    - evento 237
+    - evento nº 103
+    - eventos 111/112 e 130
+    - eventos 111, 112 e 130
     """
     if not texto:
         return ''
@@ -1879,27 +1885,30 @@ def _extrair_evento_divergencia(texto: str) -> str:
         r'diverg[êe]ncia|inconsist[êe]ncia|diferen[çc]a|valores',
         re.IGNORECASE,
     )
-    # Prioriza "divergência ... evento N" e "inconsistência ... evento N":
+    grupo = r'(\d+(?:\s*(?:[/,]|e)\s*\d+)*)'
+    # Prioriza "divergência ... eventos N" e "inconsistência ... eventos N":
     # é o vínculo direto que interessa, mesmo que outro evento apareça antes.
     direto = re.search(
         r'(?:diverg[êe]ncia|inconsist[êe]ncia|diferen[çc]a|valores)'
-        r'[^.\n;]{0,180}?evento\s*(\d+)',
+        r'[^.\n;]{0,180}?eventos?\s*(?:n[ºo°]?\s*)?' + grupo,
         texto,
         re.IGNORECASE,
     )
     if direto:
-        return direto.group(1)
+        return re.sub(r'\s+', ' ', direto.group(1)).strip()
     reverso = re.search(
-        r'evento\s*(\d+)[^.\n;]{0,180}?'
-        r'(?:diverg[êe]ncia|inconsist[êe]ncia|diferen[çc]a|valores)',
+        r'eventos?\s*(?:n[ºo°]?\s*)?' + grupo
+        + r'[^.\n;]{0,180}?(?:diverg[êe]ncia|inconsist[êe]ncia|'
+          r'diferen[çc]a|valores)',
         texto,
         re.IGNORECASE,
     )
     if reverso:
-        return reverso.group(1)
+        return re.sub(r'\s+', ' ', reverso.group(1)).strip()
     eventos = []
     for match in re.finditer(
-            r'evento\s*([^.\n;,]{0,40})', texto, re.IGNORECASE):
+            r'eventos?\s*(?:n[ºo°]?\s*)?([^.\n;,]{0,40})',
+            texto, re.IGNORECASE):
         pos = match.start()
         for numero in re.findall(r'\d+', match.group(1)):
             eventos.append((numero, pos))
@@ -1914,6 +1923,19 @@ def _extrair_evento_divergencia(texto: str) -> str:
         key=lambda item: min(abs(item[1] - marca) for marca in marcas),
     )
     return melhor[0]
+
+
+def _citacao_evento_divergencia(valor: str) -> str:
+    valor = (valor or '').strip()
+    if not valor:
+        return 'no evento retro'
+    if (
+        '/' in valor
+        or ',' in valor
+        or re.search(r'\s+e\s+', valor, re.IGNORECASE)
+    ):
+        return f'nos eventos {valor}'
+    return f'no evento {valor}'
 
 
 # TÍTULOS de documento que iniciam o conteúdo útil do despacho/decisão
@@ -1960,6 +1982,7 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
       {{evento_condicional}} → 'Evento do despacho: 19.' somente se houver
       {{evento_divergencia}} → evento citado junto de divergência de valores
       {{evento_divergencia_ou_retro}} → idem, mas usa 'retro' se não achar
+      {{evento_divergencia_citacao}} → 'no evento 19' ou 'nos eventos 19 e 20'
       {{evento_divergencia_condicional}} → frase com esse evento, se houver
 
     Placeholders de prazo:
@@ -1978,6 +2001,7 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
                   .replace('{{evento_condicional}}', '')
                   .replace('{{evento_divergencia_condicional}}', '')
                   .replace('{{evento_divergencia_ou_retro}}', 'retro')
+                  .replace('{{evento_divergencia_citacao}}', 'no evento retro')
                   .replace('{{evento_divergencia}}', '')
                   .replace('{{evento}}', '')
                   .replace('{{eventos}}', ''))
@@ -1997,6 +2021,8 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
                            else '')
                   .replace('{{evento_divergencia_ou_retro}}',
                            evento_divergencia or 'retro')
+                  .replace('{{evento_divergencia_citacao}}',
+                           _citacao_evento_divergencia(evento_divergencia))
                   .replace('{{evento_divergencia}}',
                            evento_divergencia or '')
                   .replace('{{evento}}', primeiro)
