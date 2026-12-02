@@ -8,7 +8,8 @@ from django.test import TestCase
 
 from processes.models import DocumentTemplate
 from projudi.certidao_resultado import (
-    classificar_embargos, texto_seguranca_juizo,
+    classificar_embargos, texto_observacao_embargos,
+    texto_seguranca_juizo,
 )
 from projudi.management.commands.prazo_djen import Command
 
@@ -56,6 +57,39 @@ class CertidaoResultadoTest(TestCase):
     def test_texto_seguranca(self):
         self.assertIn('PARCIAL', texto_seguranca_juizo('parcial'))
         self.assertIn('NÃO HOUVE', texto_seguranca_juizo('nenhuma'))
+
+    def test_observacao_embargos_formatada(self):
+        texto = texto_observacao_embargos(
+            tempestivo=True,
+            seguranca_juizo='integral',
+            evento_impugnacao='88',
+            data_protocolo=date(2026, 12, 2),
+            data_publicacao=date(2026, 11, 30),
+            data_inicio=date(2026, 12, 1),
+            data_decurso=date(2027, 1, 26),
+        )
+        self.assertIn('Certifico a TEMPESTIVIDADE', texto)
+        self.assertIn('SEGURANÇA INTEGRAL DO JUÍZO', texto)
+        self.assertIn('Intimação eletrônica (DJEN)', texto)
+        self.assertIn('evento 88', texto)
+        self.assertIn('em 02/12/2026', texto)
+        self.assertIn('Publicação - 30/11/2026', texto)
+        self.assertIn('início - 01/12/2026', texto)
+        self.assertIn('DECURSO - 26/01/2027', texto)
+
+        intempestivo = texto_observacao_embargos(
+            tempestivo=False,
+            seguranca_juizo='integral',
+            evento_impugnacao='88',
+            data_protocolo=date(2027, 1, 27),
+            data_publicacao=date(2026, 11, 30),
+            data_inicio=date(2026, 12, 1),
+            data_decurso=date(2027, 1, 26),
+        )
+        self.assertIn('INTEMPESTIVIDADE', intempestivo)
+        self.assertNotIn('SEGURANÇA INTEGRAL', intempestivo)
+        self.assertIn('sem intimação', intempestivo)
+        self.assertNotIn('Intimação eletrônica (DJEN)', intempestivo)
 
     @patch('projudi.arquivo_texto.escrever_certidao')
     def test_prazo_djen_usa_resultado_unico(self, escrever):

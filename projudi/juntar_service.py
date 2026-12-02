@@ -393,23 +393,36 @@ def _observacao_juntada(registro, template_nome) -> str:
     if registro.tipo_prazo == 'certidao_credito':
         return 'Juntada da Certidão de Crédito — Execução Arquivada.'
     if registro.tipo_prazo == 'impugnacao_embargos_execucao':
-        conclusao = (
-            'TEMPESTIVIDADE' if registro.tempestivo
-            else 'INTEMPESTIVIDADE')
-        texto = (
-            f'Juntada da Certidão de {conclusao} da impugnação/Embargos '
-            'à Execução')
-        if registro.tempestivo:
-            seguranca = registro.seguranca_juizo
-            if seguranca == 'parcial':
-                texto += (
-                    ' - depósito PARCIAL, NÃO HAVENDO SEGURANÇA INTEGRAL '
-                    'DO JUÍZO')
-            elif seguranca == 'integral':
-                texto += ' - SEGURANÇA INTEGRAL DO JUÍZO'
-            elif seguranca == 'nenhuma':
-                texto += ' - NÃO HOUVE SEGURANÇA DO JUÍZO'
-        return texto
+        from .certidao_resultado import texto_observacao_embargos
+
+        info = registro.prazo_info or {}
+        tempestivo = registro.tempestivo
+        if (tempestivo is None and registro.data_protocolo
+                and registro.ultimo_dia):
+            tempestivo = registro.data_protocolo <= registro.ultimo_dia
+        texto = texto_observacao_embargos(
+            tempestivo=bool(tempestivo),
+            seguranca_juizo=registro.seguranca_juizo,
+            evento_impugnacao=(
+                registro.evento_recurso
+                or info.get('evento_impugnacao')
+                or ''
+            ),
+            data_protocolo=registro.data_protocolo,
+            data_publicacao=registro.data_publicacao,
+            data_inicio=(
+                registro.data_inicio_contagem
+                or registro.data_disponibilizacao
+            ),
+            data_decurso=registro.data_decurso,
+            prazo_dias=registro.prazo_dias or 15,
+            meio_label=(
+                info.get('meio_label')
+                or 'Intimação eletrônica (DJEN)'
+            ),
+            com_intimacao=bool(tempestivo),
+        )
+        return _latin1(texto)[:500]
     return f'Juntada da {template_nome}.'
 
 

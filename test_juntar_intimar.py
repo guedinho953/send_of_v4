@@ -332,8 +332,9 @@ class JuntarIntimarPlanTest(TestCase):
         self.assertEqual(plano['juiz_conclusao'], '41201')
         self.assertEqual(
             plano['observacao_juntada'],
-            'Juntada da Certidão de TEMPESTIVIDADE da impugnação/Embargos '
-            'à Execução - SEGURANÇA INTEGRAL DO JUÍZO',
+            'Certifico a TEMPESTIVIDADE dos Embargos/Impugnação à Execução '
+            '(evento 88) e a SEGURANÇA INTEGRAL DO JUÍZO - Intimação '
+            'eletrônica (DJEN) - prazo de 15 dias.',
         )
         self.assertTrue(plano['pode_intimar'])
         self.assertEqual(plano['polo'], 'autores')
@@ -366,9 +367,10 @@ class JuntarIntimarPlanTest(TestCase):
         )
         self.assertEqual(
             plano['observacao_juntada'],
-            'Juntada da Certidão de TEMPESTIVIDADE da impugnação/Embargos '
-            'à Execução - depósito PARCIAL, NÃO HAVENDO SEGURANÇA INTEGRAL '
-            'DO JUÍZO',
+            'Certifico a TEMPESTIVIDADE dos Embargos/Impugnação à Execução '
+            '(evento 86) e que HOUVE DEPÓSITO PARCIAL, MAS NÃO HOUVE '
+            'SEGURANÇA INTEGRAL DO JUÍZO - Intimação eletrônica (DJEN) - '
+            'prazo de 15 dias.',
         )
 
     def test_plano_embargos_intempestivos_nao_intima(self):
@@ -395,8 +397,8 @@ class JuntarIntimarPlanTest(TestCase):
         self.assertEqual(plano['observacao_intimacao'], '')
         self.assertEqual(
             plano['observacao_juntada'],
-            'Juntada da Certidão de INTEMPESTIVIDADE da '
-            'impugnação/Embargos à Execução',
+            'Certifico a INTEMPESTIVIDADE dos Embargos/Impugnação à '
+            'Execução - sem intimação.',
         )
 
     @patch(

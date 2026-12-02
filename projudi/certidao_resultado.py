@@ -7,7 +7,24 @@ juntar/intimar/conclusão usam o mesmo resultado.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
+
+
+def _fmt_data(valor) -> str:
+    if isinstance(valor, datetime):
+        valor = valor.date()
+    if isinstance(valor, date):
+        return valor.strftime('%d/%m/%Y')
+    texto = str(valor or '').strip()
+    if not texto:
+        return ''
+    for formato in ('%Y-%m-%d', '%d/%m/%Y', '%d/%m/%y'):
+        try:
+            return datetime.strptime(texto[:10], formato).strftime(
+                '%d/%m/%Y')
+        except ValueError:
+            continue
+    return texto
 
 
 def texto_seguranca_juizo(codigo: str) -> str:
@@ -93,6 +110,65 @@ def classificar_embargos(
         'evento_despacho': str(evento_despacho or '').strip(),
         'prazo_dias': prazo_dias,
     }
+
+
+def texto_observacao_embargos(
+        *,
+        tempestivo,
+        seguranca_juizo: str = '',
+        evento_impugnacao: str = '',
+        data_protocolo=None,
+        data_publicacao=None,
+        data_inicio=None,
+        data_decurso=None,
+        prazo_dias: int = 15,
+        meio_label: str = 'Intimação eletrônica (DJEN)',
+        com_intimacao: bool | None = None,
+) -> str:
+    """Observação pública curta, no formato usado na juntada/intimação."""
+    conclusao = 'TEMPESTIVIDADE' if tempestivo else 'INTEMPESTIVIDADE'
+    texto = (
+        f'Certifico a {conclusao} dos Embargos/Impugnação à Execução'
+    )
+    evento = str(evento_impugnacao or '').strip()
+    if evento.isdigit():
+        texto += f' (evento {evento})'
+    protocolo = _fmt_data(data_protocolo)
+    if protocolo:
+        texto += f' em {protocolo}'
+
+    if tempestivo:
+        seguranca = (seguranca_juizo or '').strip().lower()
+        if seguranca == 'integral':
+            texto += ' e a SEGURANÇA INTEGRAL DO JUÍZO'
+        elif seguranca == 'parcial':
+            texto += (
+                ' e que HOUVE DEPÓSITO PARCIAL, MAS NÃO HOUVE SEGURANÇA '
+                'INTEGRAL DO JUÍZO'
+            )
+        elif seguranca == 'nenhuma':
+            texto += ' e que NÃO HOUVE SEGURANÇA DO JUÍZO'
+
+    if com_intimacao is None:
+        com_intimacao = bool(tempestivo)
+    if com_intimacao:
+        texto += f' - {meio_label} - prazo de {prazo_dias} dias.'
+    else:
+        texto += ' - sem intimação.'
+
+    publicacao = _fmt_data(data_publicacao)
+    inicio = _fmt_data(data_inicio)
+    decurso = _fmt_data(data_decurso)
+    if publicacao or inicio or decurso:
+        detalhes = []
+        if publicacao:
+            detalhes.append(f'Publicação - {publicacao}')
+        if inicio:
+            detalhes.append(f'início - {inicio}')
+        if decurso:
+            detalhes.append(f'DECURSO - {decurso}')
+        texto += ' ' + '; '.join(detalhes) + '.'
+    return texto
 
 
 def classificar_recurso_inominado(

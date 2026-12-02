@@ -44,7 +44,7 @@ HTML = """<div style="font-family:'Times New Roman',serif; font-size:12pt; max-w
   </div>
 
   <div style="font-size:11pt; text-align:justify; text-indent:80px; line-height:1.55;">
-    {{ observacao_prazo|safe }}
+    {{ texto_certidao|safe }}
   </div>
 
   <div style="font-size:11pt; font-family:'Courier New',monospace; margin-top:18px; text-align:justify; text-indent:80px;">
