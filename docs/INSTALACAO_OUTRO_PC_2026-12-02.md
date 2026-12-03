@@ -1,5 +1,8 @@
 # Instalação no outro PC — pacote de 02/12/2026
 
+> Atualizado em 03/12/2026. Registro das entregas em
+> `docs/ENTREGAS_2026-12-03.md`.
+
 Branch:
 
 ```text
@@ -9,7 +12,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-85aac52 fix: identifica embargante pela intimacao dos embargos
+ae535f8 docs: registra embargante e migracao 0052
 ```
 
 Base usada para gerar o pacote:
@@ -28,7 +31,7 @@ python manage.py dumpdata > backup_antes_instalacao.json
 
 Se possível, copie também o banco PostgreSQL ou faça um dump completo.
 
-> Atenção: as migrações `processes 0044` a `0051` criam/atualizam
+> Atenção: as migrações `processes 0044` a `0052` criam/atualizam
 > modelos de certidão pelo nome. Se o outro PC tiver modelos com os mesmos
 > nomes e conteúdo personalizado, faça backup antes.
 
