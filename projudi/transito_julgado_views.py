@@ -458,27 +458,45 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             str(p.get('nome') or '').strip()
             for p in alvo if str(p.get('nome') or '').strip()
         )
-        if escopo == 'res':
-            parte_relacao_frase = (
-                f'À {parte_relacao}: {nomes_alvo}' if nomes_alvo
-                else f'À {parte_relacao}'
+
+        def _papel(p):
+            return (
+                str(p.get('papel') or p.get('tipo') or '').upper()
             )
-        elif escopo in ('autores', 'selecionadas'):
-            parte_relacao_frase = (
-                f'À {parte_relacao}: {nomes_alvo}' if nomes_alvo
-                else f'À {parte_relacao}'
-            )
-        else:
-            parte_relacao_frase = (
-                f'A TODAS AS PARTES: {nomes_alvo}' if nomes_alvo
-                else 'A TODAS AS PARTES'
-            )
+
+        promoventes = ' / '.join(
+            str(p.get('nome') or '').strip()
+            for p in alvo
+            if any(k in _papel(p) for k in (
+                'PROMOVENTE', 'EXEQUENTE', 'AUTOR', 'AUTORA',
+            ))
+            and 'AUTOR DO FATO' not in _papel(p)
+            and 'AUTORA DO FATO' not in _papel(p)
+            and str(p.get('nome') or '').strip()
+        )
+        promovidos = ' / '.join(
+            str(p.get('nome') or '').strip()
+            for p in alvo
+            if any(k in _papel(p) for k in (
+                'PROMOVIDO', 'EXECUTADO', 'REU', 'RÉU',
+            ))
+            and str(p.get('nome') or '').strip()
+        )
+        outras_partes = ' / '.join(
+            str(p.get('nome') or '').strip()
+            for p in alvo
+            if any(k in _papel(p) for k in (
+                'AUTOR DO FATO', 'AUTORA DO FATO', 'VITIMA', 'VÍTIMA',
+            ))
+            and str(p.get('nome') or '').strip()
+        )
         if ocorrido:
             intro = (
                 'Certifico para os devidos fins o TRÂNSITO EM JULGADO do '
-                f'Processo n° {resultado["processo"]}, '
-                f'{parte_relacao_frase}, tendo em vista o decurso do prazo de '
-                '10 (dez) dias úteis, conforme as observações a seguir:'
+                f'Processo n° {resultado["processo"]}, EM RELAÇÃO ÀS '
+                'PARTES INDICADAS NESTA CERTIDÃO, tendo em vista o decurso '
+                'do prazo de 10 (dez) dias úteis, conforme as observações '
+                'a seguir:'
             )
             titulo = 'CERTIDÃO DE TRÂNSITO EM JULGADO'
         else:
@@ -493,9 +511,9 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             intro = (
                 'Certifico para os devidos fins que NÃO HOUVE O TRÂNSITO '
                 f'EM JULGADO do Processo n° {resultado["processo"]}, '
-                f'{parte_relacao_frase}, tendo em vista o decurso do '
-                'prazo de 10 (dez) dias úteis, conforme as observações a '
-                'seguir:'
+                'EM RELAÇÃO ÀS PARTES INDICADAS NESTA CERTIDÃO, tendo em '
+                'vista o decurso do prazo de 10 (dez) dias úteis, conforme '
+                'as observações a seguir:'
             )
             if previsao:
                 previsao_txt = (
@@ -573,6 +591,9 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             'processo': resultado['processo'],
             'parte': rotulo,
             'titulo_certidao': titulo,
+            'promoventes': promoventes,
+            'promovidos': promovidos,
+            'outras_partes': outras_partes,
             'intro': intro,
             'detalhes': mark_safe(detalhes),
             'observacao_prazo': mark_safe(observacao),

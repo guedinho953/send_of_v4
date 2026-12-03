@@ -1377,3 +1377,48 @@ Testes locais:
 ```text
 51 testes OK
 ```
+
+## 33. Partes no cabeçalho da certidão de trânsito
+
+A certidão de trânsito agora coloca as partes logo abaixo do processo,
+separadas por papel:
+
+```text
+PROCESSO N.º - 0003202-71.2026.8.05.0191
+PROMOVENTE(S)/EXEQUENTE(S) - KELRY...
+PROMOVIDO(S)/EXECUTADO(S) - FACEBOOK...
+```
+
+Se houver vítima/autor do fato:
+
+```text
+OUTRA(S) PARTE(S) - ...
+```
+
+O meio do texto deixa de repetir os nomes e passa a dizer:
+
+```text
+TRÂNSITO EM JULGADO do Processo n° ..., EM RELAÇÃO ÀS PARTES
+INDICADAS NESTA CERTIDÃO, tendo em vista o decurso do prazo...
+```
+
+No final, a tabela é precedida de:
+
+```text
+Partes consideradas para o trânsito em julgado:
+```
+
+A seleção por checkbox continua valendo; somente as partes marcadas
+aparecem no cabeçalho e na tabela.
+
+Migração:
+
+```text
+processes/0050_transito_partes_cabecalho.py
+```
+
+Testes locais:
+
+```text
+51 testes OK
+```
