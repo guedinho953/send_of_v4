@@ -1,0 +1,395 @@
+<style>
+    .abrir-calendario { background:none; border:0; padding:0; color:inherit; font:inherit; cursor:pointer; text-decoration:underline dotted; }
+    .abrir-calendario:hover { color:#7c3aed; }
+    .cal-modal-overlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:2000; overflow:auto; padding:18px; }
+    .cal-modal-overlay.aberto { display:flex; align-items:flex-start; justify-content:center; }
+    .cal-modal-box { background:#fff; border-radius:12px; width:100%; max-width:980px; padding:18px; box-shadow:0 18px 50px rgba(0,0,0,.25); }
+    .cal-modal-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+    .cal-modal-head h2 { margin:0; font-size:18px; color:#1e3a5f; }
+    .cal-fechar { border:0; background:#f1f5f9; color:#475569; width:30px; height:30px; border-radius:50%; cursor:pointer; font-size:16px; }
+    .cal-modal-grid { display:grid; grid-template-columns:1.35fr 1fr; gap:18px; }
+    @media (max-width:760px) { .cal-modal-grid { grid-template-columns:1fr; } }
+    .cal-pane { border:1px solid #e5e7eb; border-radius:10px; padding:12px; background:#fff; }
+    .cal-pane h3 { margin:0 0 8px; font-size:14px; color:#1e3a5f; }
+    .cal-month-nav { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; }
+    .cal-month-nav button { border:1px solid #e5e7eb; background:#fff; border-radius:6px; padding:4px 9px; cursor:pointer; }
+    .cal-month-nav strong { font-size:13px; color:#374151; }
+    .cal-weekdays, .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; }
+    .cal-weekdays div { text-align:center; font-size:10px; color:#94a3b8; font-weight:700; padding:2px 0; }
+    .cal-dia { min-height:42px; border:1px solid #eef2f7; border-radius:5px; padding:3px; cursor:pointer; font-size:11px; background:#fff; text-align:left; color:#374151; }
+    .cal-dia:hover { border-color:#7c3aed; }
+    .cal-dia.fora { background:#f8fafc; color:#cbd5e1; }
+    .cal-dia.fim-semana { background:#f8fafc; }
+    .cal-dia.feriado { background:#fef3c7; border-color:#f59e0b; }
+    .cal-dia.suspensao { background:#fce7f3; border-color:#db2777; }
+    .cal-dia.selecionado { box-shadow:inset 0 0 0 2px #7c3aed; }
+    .cal-dia .num { font-weight:700; }
+    .cal-dia .ev { display:block; font-size:9px; color:#92400e; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .cal-dia.suspensao .ev { color:#9d174d; }
+    .cal-legenda { display:flex; gap:10px; flex-wrap:wrap; font-size:10px; color:#6b7280; margin:8px 0; }
+    .cal-legenda span::before { content:''; display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:3px; vertical-align:middle; }
+    .cal-legenda .f::before { background:#fef3c7; border:1px solid #f59e0b; }
+    .cal-legenda .s::before { background:#fce7f3; border:1px solid #db2777; }
+    .cal-campo { display:flex; flex-direction:column; gap:3px; margin-top:7px; }
+    .cal-campo label { font-size:10px; font-weight:700; color:#374151; }
+    .cal-campo input, .cal-campo select { padding:6px 7px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; }
+    .cal-form-linha { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .cal-btn { margin-top:8px; border:0; border-radius:6px; background:#0f766e; color:#fff; padding:7px 11px; font-size:12px; cursor:pointer; }
+    .cal-btn.calc { background:#7c3aed; }
+    .cal-msg { font-size:11px; margin-top:7px; min-height:16px; }
+    .cal-resultado { margin-top:10px; padding:9px; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; font-size:12px; color:#4c1d95; line-height:1.5; white-space:pre-wrap; }
+    .cal-eventos-dia { margin:8px 0; padding:7px 9px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:7px; font-size:11px; color:#374151; }
+    .cal-evento-linha { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:3px 0; }
+    .cal-remover { border:0; background:#fee2e2; color:#991b1b; border-radius:5px; padding:3px 7px; font-size:10px; cursor:pointer; }
+    .cal-remover:hover { background:#fecaca; }
+
+</style>
+
+<div id="cal-modal" class="cal-modal-overlay" aria-hidden="true">
+    <div class="cal-modal-box" role="dialog" aria-modal="true" aria-labelledby="cal-titulo">
+        <div class="cal-modal-head">
+            <h2 id="cal-titulo">📅 Calendário e calculadora de prazo</h2>
+            <button type="button" class="cal-fechar" id="cal-fechar" aria-label="Fechar">✕</button>
+        </div>
+        <div class="cal-modal-grid">
+            <section class="cal-pane">
+                <h3>Calendário forense</h3>
+                <div class="cal-month-nav">
+                    <button type="button" id="cal-prev">←</button>
+                    <strong id="cal-mes-ano"></strong>
+                    <button type="button" id="cal-next">→</button>
+                </div>
+                <div class="cal-weekdays">
+                    <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div>
+                    <div>Qui</div><div>Sex</div><div>Sáb</div>
+                </div>
+                <div id="cal-grid" class="cal-grid"></div>
+                <div class="cal-legenda">
+                    <span class="f">Feriado / sem expediente</span>
+                    <span class="s">Suspensão de prazo</span>
+                </div>
+                <div id="cal-eventos-dia" class="cal-eventos-dia"></div>
+                <form id="cal-marcar">
+                    {% csrf_token %}
+                    <div class="cal-form-linha">
+                        <div class="cal-campo">
+                            <label for="cal-data">Dia</label>
+                            <input type="date" id="cal-data" name="data" required>
+                        </div>
+                        <div class="cal-campo">
+                            <label for="cal-tipo">Tipo</label>
+                            <select id="cal-tipo" name="tipo">
+                                <option value="feriado">Feriado / sem expediente</option>
+                                <option value="suspensao">Suspensão de prazo</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="cal-form-linha">
+                        <div class="cal-campo">
+                            <label for="cal-data-fim">Até — só p/ suspensão</label>
+                            <input type="date" id="cal-data-fim" name="data_fim">
+                        </div>
+                        <div class="cal-campo">
+                            <label for="cal-nome">Motivo</label>
+                            <input type="text" id="cal-nome" name="nome" maxlength="120" placeholder="Ex.: feriado municipal">
+                        </div>
+                    </div>
+                    <button type="submit" class="cal-btn">Marcar no calendário</button>
+                    <div id="cal-msg" class="cal-msg"></div>
+                </form>
+            </section>
+
+            <section class="cal-pane">
+                <h3>Calculadora de prazo</h3>
+                <form id="cal-prazo">
+                    <div class="cal-form-linha">
+                        <div class="cal-campo">
+                            <label for="cal-inicio">Data de início</label>
+                            <input type="date" id="cal-inicio" name="data_inicio" required>
+                        </div>
+                        <div class="cal-campo">
+                            <label for="cal-dias">Prazo em dias</label>
+                            <input type="number" id="cal-dias" name="dias" min="1" max="3650" value="5" required>
+                        </div>
+                    </div>
+                    <div class="cal-campo">
+                        <label for="cal-modo">Contagem</label>
+                        <select id="cal-modo" name="modo">
+                            <option value="uteis">Dias úteis</option>
+                            <option value="corridos">Dias corridos</option>
+                            <option value="decadencial">Decadencial (todos os dias)</option>
+                        </select>
+                    </div>
+                    <div class="cal-campo">
+                        <label><input type="checkbox" name="djen" value="1"> DJEN — art. 5º, §3º (3º dia útil)</label>
+                    </div>
+                    <button type="submit" class="cal-btn calc">Calcular prazo</button>
+                </form>
+                <div id="cal-resultado" class="cal-resultado" style="display:none;"></div>
+            </section>
+        </div>
+    </div>
+</div>
+
+
+
+<script>
+(function () {
+    const modal = document.getElementById('cal-modal');
+    if (!modal) return;
+    const grid = document.getElementById('cal-grid');
+    const msg = document.getElementById('cal-msg');
+    const resultado = document.getElementById('cal-resultado');
+    const csrfInput = modal.querySelector('input[name="csrfmiddlewaretoken"]');
+    const csrf = csrfInput ? csrfInput.value : '';
+    const meses = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
+                   'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+    let ano, mes, selecionada = '', dadosAtuais = null;
+
+    const pad = (n) => String(n).padStart(2, '0');
+    const isoHoje = () => {
+        const h = new Date();
+        return h.getFullYear() + '-' + pad(h.getMonth() + 1) + '-' + pad(h.getDate());
+    };
+    const isoDe = (txt) => {
+        if (!txt) return '';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(txt)) return txt;
+        const partes = txt.split('/');
+        if (partes.length === 3) {
+            return partes[2] + '-' + pad(partes[1]) + '-' + pad(partes[0]);
+        }
+        return '';
+    };
+    const dataDeIso = (iso) => {
+        const [a, m, d] = iso.split('-').map(Number);
+        return {ano: a, mes: m, dia: d};
+    };
+    const formatar = (iso) => {
+        if (!iso) return '';
+        const p = iso.split('-');
+        return p[2] + '/' + p[1] + '/' + p[0];
+    };
+    const escapar = (txt) => String(txt || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    function abrir(dataTxt) {
+        let iso = isoDe(dataTxt) || isoHoje();
+        const d = dataDeIso(iso);
+        ano = d.ano; mes = d.mes; selecionada = iso;
+        document.getElementById('cal-data').value = iso;
+        document.getElementById('cal-inicio').value = iso;
+        modal.classList.add('aberto');
+        modal.setAttribute('aria-hidden', 'false');
+        carregar();
+    }
+    function fechar() {
+        modal.classList.remove('aberto');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+
+    async function carregar() {
+        document.getElementById('cal-mes-ano').textContent =
+            meses[mes - 1] + ' de ' + ano;
+        try {
+            const url = "{% url 'projudi:calendario_dados' %}" +
+                '?ano=' + encodeURIComponent(ano) +
+                '&mes=' + encodeURIComponent(mes);
+            const resposta = await fetch(url);
+            dadosAtuais = await resposta.json();
+            renderizar();
+        } catch (erro) {
+            grid.innerHTML = '<div style="color:#b91c1c;font-size:12px;">Erro ao carregar o calendário.</div>';
+        }
+    }
+
+    function renderizar() {
+        if (!dadosAtuais) return;
+        const primeiro = new Date(ano, mes - 1, 1);
+        const inicio = primeiro.getDay();
+        const total = new Date(ano, mes, 0).getDate();
+        const anteriorTotal = new Date(ano, mes - 1, 0).getDate();
+        let html = '';
+        for (let i = 0; i < 42; i += 1) {
+            let dia, anoCel, mesCel, fora = false;
+            if (i < inicio) {
+                dia = anteriorTotal - inicio + i + 1;
+                anoCel = mes === 1 ? ano - 1 : ano;
+                mesCel = mes === 1 ? 12 : mes - 1;
+                fora = true;
+            } else if (i - inicio + 1 > total) {
+                dia = i - inicio + 1 - total;
+                anoCel = mes === 12 ? ano + 1 : ano;
+                mesCel = mes === 12 ? 1 : mes + 1;
+                fora = true;
+            } else {
+                dia = i - inicio + 1;
+                anoCel = ano; mesCel = mes;
+            }
+            const iso = anoCel + '-' + pad(mesCel) + '-' + pad(dia);
+            const ev = (dadosAtuais.dias || {})[iso] || {};
+            const dow = new Date(anoCel, mesCel - 1, dia).getDay();
+            const classes = ['cal-dia'];
+            if (fora) classes.push('fora');
+            if (dow === 0 || dow === 6) classes.push('fim-semana');
+            if (ev.feriado) classes.push('feriado');
+            if (ev.suspensao) classes.push('suspensao');
+            if (iso === selecionada) classes.push('selecionado');
+            const eventos = ev.eventos || [];
+            const titulo = eventos.map(e => e.texto).join(' | ');
+            html += '<button type="button" class="' + classes.join(' ') +
+                '" data-date="' + iso + '" title="' + escapar(titulo) + '">' +
+                '<span class="num">' + dia + '</span>';
+            eventos.slice(0, 2).forEach(function (e) {
+                html += '<span class="ev">' + escapar(e.texto) + '</span>';
+            });
+            html += '</button>';
+        }
+        grid.innerHTML = html;
+        renderEventosDia();
+        const hoje = isoHoje();
+        const atual = grid.querySelector('[data-date="' + selecionada + '"]');
+        if (!atual && hoje) {
+            const h = grid.querySelector('[data-date="' + hoje + '"]');
+            if (h) h.classList.add('selecionado');
+        }
+    }
+
+    function renderEventosDia() {
+        const box = document.getElementById('cal-eventos-dia');
+        const ev = ((dadosAtuais || {}).dias || {})[selecionada] || {};
+        const eventos = ev.eventos || [];
+        box.innerHTML = '';
+        if (!eventos.length) {
+            box.textContent = 'Nenhuma marcação neste dia.';
+            return;
+        }
+        const titulo = document.createElement('strong');
+        titulo.textContent = 'Marcações de ' + formatar(selecionada) + ':';
+        box.appendChild(titulo);
+        eventos.forEach(function (evento) {
+            const linha = document.createElement('div');
+            linha.className = 'cal-evento-linha';
+            const texto = document.createElement('span');
+            texto.textContent = evento.texto + ' (' +
+                (evento.tipo === 'suspensao' ? 'suspensão' : 'feriado') + ')';
+            linha.appendChild(texto);
+            if (evento.id) {
+                const remover = document.createElement('button');
+                remover.type = 'button';
+                remover.className = 'cal-remover';
+                remover.textContent = '✕ Remover';
+                remover.addEventListener('click', async function () {
+                    if (!window.confirm('Remover esta marcação do calendário?')) return;
+                    try {
+                        const resposta = await fetch("{% url 'projudi:remover_dia' %}", {
+                            method: 'POST',
+                            headers: {'X-CSRFToken': csrf},
+                            body: new URLSearchParams({
+                                'id': String(evento.id),
+                                'tipo': evento.tipo
+                            })
+                        });
+                        const dados = await resposta.json();
+                        if (!resposta.ok || !dados.ok) {
+                            throw new Error(dados.erro || 'Não foi possível remover.');
+                        }
+                        await carregar();
+                    } catch (erro) {
+                        msg.textContent = '⚠️ ' + erro.message;
+                        msg.style.color = '#b91c1c';
+                    }
+                });
+                linha.appendChild(remover);
+            }
+            box.appendChild(linha);
+        });
+    }
+
+    function selecionarDia(iso) {
+        selecionada = iso;
+        document.getElementById('cal-data').value = iso;
+        document.getElementById('cal-inicio').value = iso;
+        grid.querySelectorAll('.cal-dia').forEach(function (el) {
+            el.classList.toggle('selecionado', el.dataset.date === iso);
+        });
+        renderEventosDia();
+    }
+
+    grid.addEventListener('click', function (evento) {
+        const alvo = evento.target.closest('.cal-dia');
+        if (!alvo) return;
+        selecionarDia(alvo.dataset.date);
+    });
+
+    document.getElementById('cal-prev').addEventListener('click', function () {
+        mes -= 1;
+        if (mes < 1) { mes = 12; ano -= 1; }
+        carregar();
+    });
+    document.getElementById('cal-next').addEventListener('click', function () {
+        mes += 1;
+        if (mes > 12) { mes = 1; ano += 1; }
+        carregar();
+    });
+
+    document.getElementById('cal-marcar').addEventListener('submit', async function (evento) {
+        evento.preventDefault();
+        msg.textContent = 'Salvando...';
+        msg.style.color = '#6b7280';
+        try {
+            const resposta = await fetch("{% url 'projudi:marcar_dia' %}", {
+                method: 'POST',
+                headers: {'X-CSRFToken': csrf},
+                body: new FormData(this)
+            });
+            const dados = await resposta.json();
+            if (!resposta.ok || !dados.ok) {
+                throw new Error(dados.erro || 'Não foi possível marcar.');
+            }
+            msg.textContent = '✅ Dia marcado.';
+            msg.style.color = '#166534';
+            await carregar();
+        } catch (erro) {
+            msg.textContent = '⚠️ ' + erro.message;
+            msg.style.color = '#b91c1c';
+        }
+    });
+
+    document.getElementById('cal-prazo').addEventListener('submit', async function (evento) {
+        evento.preventDefault();
+        resultado.style.display = 'block';
+        resultado.textContent = 'Calculando...';
+        try {
+            const resposta = await fetch("{% url 'projudi:calcular_prazo' %}", {
+                method: 'POST',
+                headers: {'X-CSRFToken': csrf},
+                body: new FormData(this)
+            });
+            const dados = await resposta.json();
+            if (!resposta.ok || dados.erro) {
+                throw new Error(dados.erro || 'Não foi possível calcular.');
+            }
+            resultado.textContent =
+                'Último dia do prazo: ' + formatar(dados.ultimo_dia) +
+                '\nDecurso do prazo: ' + formatar(dados.data_decurso) +
+                '\n\n' + (dados.relatorio || '');
+        } catch (erro) {
+            resultado.textContent = '⚠️ ' + erro.message;
+        }
+    });
+
+    const btn = document.getElementById('btn-calendario');
+    if (btn) btn.addEventListener('click', function () { abrir(isoHoje()); });
+    document.querySelectorAll('.abrir-calendario').forEach(function (el) {
+        el.addEventListener('click', function () { abrir(el.dataset.data); });
+    });
+    document.getElementById('cal-fechar').addEventListener('click', fechar);
+    modal.addEventListener('click', function (evento) {
+        if (evento.target === modal) fechar();
+    });
+    document.addEventListener('keydown', function (evento) {
+        if (evento.key === 'Escape' && modal.classList.contains('aberto')) fechar();
+    });
+})();
+</script>

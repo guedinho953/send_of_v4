@@ -49,6 +49,7 @@
         <a href="{% url 'projudi:rag_certidao_nova' %}" class="btn" style="background:#0f766e; color:#fff;">🧠 Nova RAG de certidão</a>
         <a href="{% url 'projudi:certidao_decurso_pagamento' %}" class="btn btn-outline">📄 Decurso do Prazo de Pagamento Voluntário</a>
         <a href="{% url 'projudi:certidao_decurso_pagamento' %}?modelo=remanescente" class="btn btn-outline">📄 Decurso — Débito Remanescente</a>
+        <button type="button" id="btn-calendario" class="btn btn-outline">📅 Calculadora / Calendário</button>
         <a href="?atualizar=1" class="btn btn-outline">🔄 Atualizar fila</a>
         <a href="{% url 'projudi:certidao_dashboard' %}" class="btn btn-outline">← Certidões</a>
     </div>
@@ -131,6 +132,21 @@
                     {% if item.evento_intimacao %} (evento {{ item.evento_intimacao }}){% endif %}
                     {% if item.origem_intimacao_label %} — {{ item.origem_intimacao_label }}{% endif %}
                     {% if item.recorrente %}<br><strong>Recorrente:</strong> {{ item.recorrente }}{% endif %}
+                </div>
+                <div class="pet-meta" style="margin-top:5px;">
+                    {% if item.data_intimacao_fmt or item.data_envio_fmt %}
+                    <button type="button" class="abrir-calendario"
+                            data-data="{{ item.data_intimacao_fmt|default:item.data_envio_fmt }}">
+                        📅 {{ item.data_intimacao_fmt|default:item.data_envio_fmt }}
+                    </button>
+                    {% endif %}
+                    {% if item.processo_url %}
+                    &nbsp;|&nbsp; <a href="{{ item.processo_url }}" target="_blank" rel="noopener">🔗 Processo</a>
+                    {% endif %}
+                    {% if item.documento_url %}
+                    &nbsp;|&nbsp; <a href="{{ item.documento_url }}" target="_blank" rel="noopener">📎 Documento</a>
+                    {% endif %}
+                    &nbsp;|&nbsp; <a href="{% url 'projudi:transito_julgado' %}?processo={{ item.processo|urlencode }}">⚖️ Trânsito</a>
                 </div>
             </div>
             <div style="text-align:right; font-size:12px; color:#6b7280;">
@@ -305,6 +321,7 @@
     📭 Nenhuma petição pendente na fila.
 </div>
 {% endif %}
+{% include 'projudi/_calendario_modal.html' %}
 {% endblock %}
 
 {% block extra_js %}

@@ -1196,3 +1196,37 @@ Testes locais:
 ```text
 49 testes OK
 ```
+
+## 28. Calendário e trânsito na fila de petições
+
+A fila de petições agora tem os mesmos atalhos da fila de movimentações:
+
+- 📅 data clicável — abre o calendário/calculadora;
+- 🔗 Processo;
+- 📎 Documento;
+- ⚖️ Trânsito em Julgado;
+- botão **📅 Calculadora / Calendário** no topo.
+
+O modal foi extraído para:
+
+```text
+templates/projudi/_calendario_modal.html
+```
+
+Ele usa os mesmos endpoints:
+
+```text
+/projudi/calendario/dados/
+/projudi/calendario/calcular/
+/projudi/calendario/marcar/
+/projudi/calendario/remover/
+```
+
+Assim, marcar/remover feriado ou suspensão na fila de petições também
+afeta a calculadora de prazo.
+
+Testes locais:
+
+```text
+49 testes OK
+```
