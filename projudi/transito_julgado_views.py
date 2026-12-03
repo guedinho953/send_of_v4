@@ -567,6 +567,13 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             + ''.join(linhas) + '</table>'
         )
         observacao = intro + detalhes
+        intro_html = mark_safe(
+            intro.replace(
+                'EM RELAÇÃO ÀS PARTES INDICADAS NESTA CERTIDÃO',
+                '<strong>APENAS EM RELAÇÃO ÀS PARTES INDICADAS NESTA '
+                'CERTIDÃO</strong>',
+            )
+        )
 
         template = (
             DocumentTemplate.objects.filter(
@@ -595,6 +602,7 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             'promovidos': promovidos,
             'outras_partes': outras_partes,
             'intro': intro,
+            'intro_html': intro_html,
             'detalhes': mark_safe(detalhes),
             'observacao_prazo': mark_safe(observacao),
             'data': datetime.now().strftime('%d/%m/%Y'),

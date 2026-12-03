@@ -1422,3 +1422,26 @@ Testes locais:
 ```text
 51 testes OK
 ```
+
+## 34. Destaque de que o trânsito é apenas das partes indicadas
+
+Na certidão de trânsito, o trecho agora sai em negrito:
+
+```text
+<strong>APENAS EM RELAÇÃO ÀS PARTES INDICADAS NESTA CERTIDÃO</strong>
+```
+
+Isso deixa claro que a certidão não abrange automaticamente todas as
+partes do processo.
+
+Migração:
+
+```text
+processes/0051_transito_apenas_partes.py
+```
+
+Testes locais:
+
+```text
+51 testes OK
+```
