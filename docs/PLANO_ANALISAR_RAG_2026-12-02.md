@@ -1472,3 +1472,23 @@ Testes locais:
 ```text
 51 testes OK
 ```
+
+## 36. Assinatura da certidão de trânsito
+
+A certidão de trânsito e a certidão de renúncia passam a exibir o nome do
+subscritor em minúsculas, com a titulação logo abaixo:
+
+```text
+ivan guedes da silva
+Secretário em Substituição
+Documento Assinado Eletronicamente
+```
+
+O cargo vem do assinante padrão (`ASSINANTES['ivan']`), em vez do texto
+genérico “Servidor(a) de Secretaria”.
+
+Testes locais:
+
+```text
+51 testes OK
+```

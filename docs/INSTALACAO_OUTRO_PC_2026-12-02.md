@@ -9,7 +9,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-60d655d feat: melhora certidao de decurso da adjudicacao
+be8dfe2 fix: ajusta assinatura da certidao de transito
 ```
 
 Base usada para gerar o pacote:
@@ -28,7 +28,7 @@ python manage.py dumpdata > backup_antes_instalacao.json
 
 Se possível, copie também o banco PostgreSQL ou faça um dump completo.
 
-> Atenção: as migrações `processes 0044`, `0045` e `0046` criam/atualizam
+> Atenção: as migrações `processes 0044` a `0051` criam/atualizam
 > modelos de certidão pelo nome. Se o outro PC tiver modelos com os mesmos
 > nomes e conteúdo personalizado, faça backup antes.
 
@@ -101,6 +101,9 @@ processes/0045_certidoes_embargos_layout_win.py
 processes/0046_certidao_adjudicacao_layout.py
 processes/0047_certidao_transito_julgado.py
 processes/0048_conclusao_certidoes.py
+processes/0049_transito_sem_conclusao.py
+processes/0050_transito_partes_cabecalho.py
+processes/0051_transito_apenas_partes.py
 projudi/0030_movimentacaorecord_enviar_contador.py
 ```
 
@@ -123,7 +126,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-50 testes OK
+51 testes OK
 ```
 
 Depois reinicie o servidor Django:
