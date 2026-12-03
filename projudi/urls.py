@@ -13,6 +13,7 @@ from . import certidao_modelo_views
 from . import certidao_credito_views
 from . import transito_julgado_views
 from . import calendario_views
+from . import processo_snapshot_views
 
 app_name = 'projudi'
 
@@ -26,6 +27,21 @@ urlpatterns = [
     path('calendario/marcar/', calendario_views.MarcarDiaView.as_view(), name='marcar_dia'),
     path('calendario/remover/', calendario_views.RemoverDiaView.as_view(), name='remover_dia'),
     path('movimentacoes/', views.MovimentacoesListView.as_view(), name='movimentacoes'),
+    path(
+        'processos/importar/',
+        processo_snapshot_views.ImportarProcessoView.as_view(),
+        name='importar_processo',
+    ),
+    path(
+        'processos/importado/<str:processo>/',
+        processo_snapshot_views.ProcessoImportadoView.as_view(),
+        name='processo_importado',
+    ),
+    path(
+        'processos/importado/<str:processo>/reconstruido/',
+        processo_snapshot_views.ProcessoImportadoHtmlView.as_view(),
+        name='processo_importado_html',
+    ),
     path(
         'movimentacoes/certidao/gerar/',
         peticoes_views.CertidaoMovimentacaoFilaGerarView.as_view(),

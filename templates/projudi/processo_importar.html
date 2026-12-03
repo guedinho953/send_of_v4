@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Importar processo — Send of v4{% endblock %}
+{% block content %}
+<div style="max-width:820px; margin:0 auto;">
+  <h1 class="section-title">📥 Importar processo do Projudi</h1>
+  <p style="font-size:13px; color:#6b7280;">
+    Envie o PDF completo do processo e, se tiver, o HTML da página
+    <strong>DadosProcesso</strong> com a lista de movimentações.
+    O sistema lê os arquivos localmente; nada é enviado ao Projudi.
+  </p>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data"
+        style="background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:18px;">
+    {% csrf_token %}
+    <div style="margin-bottom:14px;">
+      <label style="display:block; font-weight:600; font-size:13px; margin-bottom:4px;">
+        PDF completo do processo
+      </label>
+      <input type="file" name="pdf" accept=".pdf,application/pdf">
+      <div style="font-size:11px; color:#6b7280; margin-top:3px;">
+        Ex.: o arquivo baixado em “Download do processo”.
+      </div>
+    </div>
+    <div style="margin-bottom:18px;">
+      <label style="display:block; font-weight:600; font-size:13px; margin-bottom:4px;">
+        HTML da página DadosProcesso (opcional, mas recomendado)
+      </label>
+      <input type="file" name="html" accept=".htm,.html,text/html">
+      <div style="font-size:11px; color:#6b7280; margin-top:3px;">
+        Use <code>Ctrl+S</code> na página do processo. É daqui que saem os
+        números de evento.
+      </div>
+    </div>
+    <button type="submit" class="btn"
+            style="background:#0891b2; color:#fff; border:0; cursor:pointer;">
+      Importar e reconstruir
+    </button>
+  </form>
+
+  <div style="margin-top:16px; font-size:12px; color:#6b7280;">
+    O resultado fica em <code>var/processos/&lt;número&gt;/</code> e não altera
+    o banco nem o Projudi.
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Processo {{ processo }} — reconstruído{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center;">
+  <div>
+    <h1 class="section-title" style="margin:0;">Processo {{ processo }}</h1>
+    <div style="font-size:12px; color:#6b7280; margin-top:3px;">
+      Reconstruído offline a partir de PDF/HTML. Confira antes de usar.
+    </div>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a class="btn" href="{{ reconstruido_url }}" target="_blank"
+       style="background:#7c3aed; color:#fff;">📄 Abrir reconstrução</a>
+    <a class="btn btn-outline" href="{% url 'projudi:importar_processo' %}">
+      📥 Importar outro
+    </a>
+    <a class="btn btn-outline" href="{% url 'projudi:movimentacoes' %}">
+      ← Movimentações
+    </a>
+  </div>
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin:16px 0;">
+  <div class="card" style="padding:12px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px;">
+    <div style="font-size:11px; color:#6b7280;">Classe</div>
+    <div style="font-size:13px;">{{ snapshot.classe|default:"—" }}</div>
+  </div>
+  <div class="card" style="padding:12px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px;">
+    <div style="font-size:11px; color:#6b7280;">Assunto</div>
+    <div style="font-size:13px;">{{ snapshot.assunto|default:"—" }}</div>
+  </div>
+  <div class="card" style="padding:12px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px;">
+    <div style="font-size:11px; color:#6b7280;">Distribuição</div>
+    <div style="font-size:13px;">{{ snapshot.distribuicao|default:"—" }}</div>
+  </div>
+  <div class="card" style="padding:12px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px;">
+    <div style="font-size:11px; color:#6b7280;">Eventos / documentos</div>
+    <div style="font-size:13px;">{{ eventos|length }} / {{ documentos|length }}</div>
+  </div>
+</div>
+
+<h2 style="font-size:16px;">Linha do tempo</h2>
+<div style="overflow:auto; max-height:520px; border:1px solid #e5e7eb; border-radius:8px;">
+  <table style="width:100%; border-collapse:collapse; font-size:12px;">
+    <thead style="position:sticky; top:0; background:#f3f4f6;">
+      <tr><th>Evento</th><th>Data</th><th>Ato</th><th>Responsável</th><th>Documentos</th></tr>
+    </thead>
+    <tbody>
+      {% for item in eventos %}
+      <tr>
+        <td>{{ item.evento }}</td>
+        <td>{{ item.data }}</td>
+        <td>{{ item.descricao }}</td>
+        <td>{{ item.responsavel }}</td>
+        <td>{{ item.documentos|join:", " }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5">Nenhum evento encontrado.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 style="font-size:16px; margin-top:22px;">Documentos</h2>
+<div style="overflow:auto; max-height:420px; border:1px solid #e5e7eb; border-radius:8px;">
+  <table style="width:100%; border-collapse:collapse; font-size:12px;">
+    <thead style="position:sticky; top:0; background:#f3f4f6;">
+      <tr><th>Id</th><th>Data</th><th>Tipo</th><th>Nome</th><th>Páginas</th><th>Eventos</th></tr>
+    </thead>
+    <tbody>
+      {% for item in documentos %}
+      <tr>
+        <td>{{ item.id }}</td>
+        <td>{{ item.data }}</td>
+        <td>{{ item.tipo }}</td>
+        <td>{{ item.nome }}</td>
+        <td>{{ item.paginas|join:", " }}</td>
+        <td>{{ item.eventos|join:", " }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6">Nenhum documento encontrado.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
