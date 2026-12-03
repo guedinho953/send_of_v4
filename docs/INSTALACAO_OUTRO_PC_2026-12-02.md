@@ -9,7 +9,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-87b4d09 fix: mantem nome do subscritor em caixa normal
+03c35ad fix: usa texto da certidao na juntada e corrige aviso
 ```
 
 Base usada para gerar o pacote:
@@ -126,7 +126,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-51 testes OK
+52 testes OK
 ```
 
 Depois reinicie o servidor Django:

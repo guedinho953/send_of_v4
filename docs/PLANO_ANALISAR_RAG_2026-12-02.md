@@ -1492,3 +1492,30 @@ Testes locais:
 ```text
 51 testes OK
 ```
+
+## 37. Observação da juntada e aviso da intimação de ciência
+
+Na juntada de certidões genéricas, quando a prévia não traz uma observação,
+o Mov581 passa a usar o texto principal da própria certidão (até 500
+caracteres), em vez do genérico:
+
+```text
+Cumprimento de certifique-se
+```
+
+O texto é extraído do HTML já gerado e prioriza o trecho iniciado por
+“Certifico…”, sem incluir a assinatura.
+
+Também foi corrigido o aviso exibido após juntar e intimar para ciência:
+em certidões genéricas, como a de trânsito, o sistema não fala mais em
+“INTEMPESTIVIDADE do recurso”. Agora mostra:
+
+```text
+Certidão juntada e parte intimada eletronicamente para ciência da certidão em 5 dias úteis.
+```
+
+Testes locais:
+
+```text
+52 testes OK
+```
