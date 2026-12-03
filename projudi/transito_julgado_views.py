@@ -454,11 +454,30 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             parte_relacao = 'PARTE(S) SELECIONADA(S)'
         else:
             parte_relacao = 'TODAS AS PARTES'
+        nomes_alvo = ' / '.join(
+            str(p.get('nome') or '').strip()
+            for p in alvo if str(p.get('nome') or '').strip()
+        )
+        if escopo == 'res':
+            parte_relacao_frase = (
+                f'À {parte_relacao}: {nomes_alvo}' if nomes_alvo
+                else f'À {parte_relacao}'
+            )
+        elif escopo in ('autores', 'selecionadas'):
+            parte_relacao_frase = (
+                f'À {parte_relacao}: {nomes_alvo}' if nomes_alvo
+                else f'À {parte_relacao}'
+            )
+        else:
+            parte_relacao_frase = (
+                f'A TODAS AS PARTES: {nomes_alvo}' if nomes_alvo
+                else 'A TODAS AS PARTES'
+            )
         if ocorrido:
             intro = (
                 'Certifico para os devidos fins o TRÂNSITO EM JULGADO do '
-                f'Processo n° {resultado["processo"]}, EM RELAÇÃO À '
-                f'{parte_relacao}, tendo em vista o decurso do prazo de '
+                f'Processo n° {resultado["processo"]}, '
+                f'{parte_relacao_frase}, tendo em vista o decurso do prazo de '
                 '10 (dez) dias úteis, conforme as observações a seguir:'
             )
             titulo = 'CERTIDÃO DE TRÂNSITO EM JULGADO'
@@ -473,8 +492,8 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             previsao = max(datas) if datas else None
             intro = (
                 'Certifico para os devidos fins que NÃO HOUVE O TRÂNSITO '
-                f'EM JULGADO do Processo n° {resultado["processo"]}, EM '
-                f'RELAÇÃO À {parte_relacao}, tendo em vista o decurso do '
+                f'EM JULGADO do Processo n° {resultado["processo"]}, '
+                f'{parte_relacao_frase}, tendo em vista o decurso do '
                 'prazo de 10 (dez) dias úteis, conforme as observações a '
                 'seguir:'
             )

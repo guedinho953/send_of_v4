@@ -1304,27 +1304,30 @@ A certidão de trânsito não usa mais bloco de conclusão separado. O
 próprio texto informa o objeto:
 
 ```text
-TRÂNSITO EM JULGADO do Processo n° ..., EM RELAÇÃO À PARTE(S) RÉ(S),
+TRÂNSITO EM JULGADO do Processo n° ...,
+À PARTE(S) RÉ(S): FACEBOOK SERVICOS ONLINE DO BRASIL LTDA,
 tendo em vista o decurso do prazo de 10 (dez) dias úteis...
 ```
 
 Para a parte autora:
 
 ```text
-TRÂNSITO EM JULGADO do Processo n° ..., EM RELAÇÃO À PARTE(S) AUTORA(S)...
+TRÂNSITO EM JULGADO do Processo n° ...,
+À PARTE(S) AUTORA(S): NOME DA PARTE...
 ```
 
 Para todas as partes:
 
 ```text
-TRÂNSITO EM JULGADO do Processo n° ..., EM RELAÇÃO A TODAS AS PARTES...
+TRÂNSITO EM JULGADO do Processo n° ...,
+A TODAS AS PARTES: NOME 1 / NOME 2...
 ```
 
 Quando ainda não ocorreu:
 
 ```text
-NÃO HOUVE O TRÂNSITO EM JULGADO do Processo n° ..., EM RELAÇÃO À
-PARTE(S) RÉ(S)...
+NÃO HOUVE O TRÂNSITO EM JULGADO do Processo n° ...,
+À PARTE(S) RÉ(S): NOME DA PARTE...
 ```
 
 Migração:
