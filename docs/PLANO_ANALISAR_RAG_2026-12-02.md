@@ -1476,10 +1476,10 @@ Testes locais:
 ## 36. Assinatura da certidão de trânsito
 
 A certidão de trânsito e a certidão de renúncia passam a exibir o nome do
-subscritor em minúsculas, com a titulação logo abaixo:
+subscritor em caixa normal, com a titulação logo abaixo:
 
 ```text
-ivan guedes da silva
+Ivan Guedes da Silva
 Secretário em Substituição
 Documento Assinado Eletronicamente
 ```

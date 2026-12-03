@@ -9,7 +9,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-be8dfe2 fix: ajusta assinatura da certidao de transito
+87b4d09 fix: mantem nome do subscritor em caixa normal
 ```
 
 Base usada para gerar o pacote:
