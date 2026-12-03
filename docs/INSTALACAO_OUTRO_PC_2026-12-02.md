@@ -99,6 +99,8 @@ processes/0043_ragexample_rag_base.py
 processes/0044_certidao_decurso_penhora.py
 processes/0045_certidoes_embargos_layout_win.py
 processes/0046_certidao_adjudicacao_layout.py
+processes/0047_certidao_transito_julgado.py
+processes/0048_conclusao_certidoes.py
 projudi/0030_movimentacaorecord_enviar_contador.py
 ```
 
@@ -121,7 +123,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-47 testes OK
+50 testes OK
 ```
 
 Depois reinicie o servidor Django:

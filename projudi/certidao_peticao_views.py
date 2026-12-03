@@ -615,6 +615,11 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                     'TEMPESTIVO' if tempestivo_embargos
                     else 'INTEMPESTIVO'
                 ),
+                'conclusao_certidao': (
+                    'TEMPESTIVO' if tempestivo_embargos
+                    else 'INTEMPESTIVO'
+                ),
+                'conclusao_ok': tempestivo_embargos,
                 'tempestividade': (
                     'TEMPESTIVIDADE' if tempestivo_embargos
                     else 'INTEMPESTIVIDADE'
@@ -916,6 +921,8 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
             ctx_extra = {
                 'observacao_prazo': texto,
                 'titulo_certidao': 'CERTIDÃO DE DECURSO DE PRAZO — PENHORA',
+                'conclusao_certidao': 'HOUVE O DECURSO DO PRAZO',
+                'conclusao_ok': True,
                 'parte': parte_documento,
                 'promovente': promovente,
                 'executado': executado_doc,
@@ -1043,6 +1050,8 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                     'CERTIDÃO DE DECURSO DE PRAZO SOBRE PEDIDO DE '
                     'ADJUDICAÇÃO'
                 ),
+                'conclusao_certidao': 'HOUVE O DECURSO DO PRAZO',
+                'conclusao_ok': True,
                 'parte': parte_documento,
                 'promovente': promovente,
                 'executado': executado_doc,

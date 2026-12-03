@@ -61,6 +61,8 @@ class CertidaoDecursoPenhoraTest(TestCase):
                 'ultimo_dia': '02/02/2026',
                 'data_decurso': '03/02/2026',
                 'observacao_prazo': 'Texto da certidão.',
+                'conclusao_certidao': 'TEMPESTIVO',
+                'conclusao_ok': True,
                 'data': '02/12/2026',
                 'servidor': 'Ivan Guedes da Silva',
                 'servidor_cargo': 'Secretário em Substituição',
@@ -69,6 +71,7 @@ class CertidaoDecursoPenhoraTest(TestCase):
             self.assertIn('EVENTO DA IMPUGNAÇÃO/EMBARGOS', html)
             self.assertIn('DATA DO PROTOCOLO', html)
             self.assertIn('TERMO FINAL', html)
+            self.assertIn('CONCLUSÃO: TEMPESTIVO', html)
 
     def test_modelo_adjudicacao_tem_partes_e_evento(self):
         template = DocumentTemplate.objects.get(
@@ -98,3 +101,30 @@ class CertidaoDecursoPenhoraTest(TestCase):
         self.assertIn('evento 80', html)
         self.assertNotIn('RECORRENTE', html)
         self.assertNotIn('PROMOVIDO(A)(S)', html)
+
+    def test_modelo_transito_nao_usa_adjudicacao(self):
+        template = DocumentTemplate.objects.get(
+            name='Certidão de Trânsito em Julgado')
+        html = Template(template.html_template).render(Context({
+            'processo': '0003202-71.2026.8.05.0191',
+            'titulo_certidao': 'CERTIDÃO DE TRÂNSITO EM JULGADO',
+            'intro': (
+                'Certifico para os devidos fins o Trânsito em Julgado do '
+                'Processo n° 0003202-71.2026.8.05.0191.'
+            ),
+            'conclusao_certidao': 'NÃO HOUVE TRÂNSITO EM JULGADO',
+            'conclusao_ok': False,
+            'detalhes': (
+                '<table><tr><td>FACEBOOK</td><td>TRANSITADO</td>'
+                '<td>16/11/2026</td><td>02/12/2026</td>'
+                '<td>03/12/2026</td></tr></table>'
+            ),
+            'data': '03/12/2026',
+            'servidor': 'Ivan Guedes da Silva',
+            'servidor_cargo': 'Secretário em Substituição',
+        }))
+        self.assertIn('CERTIDÃO DE TRÂNSITO EM JULGADO', html)
+        self.assertIn('TRANSITADO', html)
+        self.assertIn('CONCLUSÃO: NÃO HOUVE TRÂNSITO EM JULGADO', html)
+        self.assertNotIn('ADJUDICAÇÃO', html)
+        self.assertNotIn('Certifico o decurso do prazo Certifico', html)

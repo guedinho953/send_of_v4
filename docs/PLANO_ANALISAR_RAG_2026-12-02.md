@@ -1258,3 +1258,42 @@ Testes locais:
 ```text
 49 testes OK
 ```
+
+## 30. Conclusão em destaque nas certidões
+
+As certidões agora deixam a conclusão principal em destaque, antes das
+informações complementares:
+
+- tempestividade: **TEMPESTIVO** ou **INTEMPESTIVO**;
+- decurso: **HOUVE O DECURSO DO PRAZO**;
+- trânsito: **HOUVE TRÂNSITO EM JULGADO** ou
+  **NÃO HOUVE TRÂNSITO EM JULGADO**.
+
+O restante fica como fundamentação: partes, eventos, intimação, prazo,
+termo final e decurso.
+
+Template compartilhado:
+
+```text
+templates/projudi/_conclusao_certidao.html
+```
+
+Migrações:
+
+```text
+processes/0047_certidao_transito_julgado.py
+processes/0048_conclusao_certidoes.py
+```
+
+A certidão de trânsito também deixou de usar o modelo genérico de
+adjudicação; agora usa:
+
+```text
+Certidão de Trânsito em Julgado
+```
+
+Testes locais:
+
+```text
+50 testes OK
+```

@@ -495,15 +495,15 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
 
         template = (
             DocumentTemplate.objects.filter(
-                name__icontains='Tempestividade / Trânsito',
+                name='Certidão de Trânsito em Julgado',
                 template_type='certidao',
                 active=True,
-            ).order_by('-id').first()
+            ).first()
             or DocumentTemplate.objects.filter(
-                name__icontains='Trânsito',
+                name='Certidão de Tempestividade / Trânsito (DJEN)',
                 template_type='certidao',
                 active=True,
-            ).order_by('-id').first()
+            ).first()
         )
         from .documento_logo import logo_data_uri
         from .certidao_layout import html_certidao_padrao
@@ -515,6 +515,14 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
         contexto = {
             'processo': resultado['processo'],
             'parte': rotulo,
+            'titulo_certidao': titulo,
+            'conclusao_certidao': (
+                'HOUVE TRÂNSITO EM JULGADO'
+                if ocorrido else 'NÃO HOUVE TRÂNSITO EM JULGADO'
+            ),
+            'conclusao_ok': ocorrido,
+            'intro': intro,
+            'detalhes': mark_safe(detalhes),
             'observacao_prazo': mark_safe(observacao),
             'data': datetime.now().strftime('%d/%m/%Y'),
             'servidor': servidor,
