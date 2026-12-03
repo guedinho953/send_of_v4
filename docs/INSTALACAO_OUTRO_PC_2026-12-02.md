@@ -9,7 +9,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-03c35ad fix: usa texto da certidao na juntada e corrige aviso
+c4fd974 fix: considera decisao dos embargos no transito
 ```
 
 Base usada para gerar o pacote:
@@ -126,7 +126,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-52 testes OK
+54 testes OK
 ```
 
 Depois reinicie o servidor Django:

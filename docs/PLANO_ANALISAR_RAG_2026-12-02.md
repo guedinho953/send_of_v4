@@ -1519,3 +1519,25 @@ Testes locais:
 ```text
 52 testes OK
 ```
+
+## 38. Embargos de declaração como decisão considerada
+
+Na análise de trânsito, a decisão dos embargos de declaração passa a
+substituir a sentença original como marco do prazo recursal.
+
+Exemplo:
+
+```text
+evento 59 — Julgada procedente a ação
+evento 67 — Embargos de Declaração Não Acolhidos
+```
+
+A tela mostra o evento 67 como **Sentença/decisão considerada**, e a
+intimação é procurada a partir dele. Se não houver embargos, continua
+valendo a sentença/acórdão normal.
+
+Testes locais:
+
+```text
+54 testes OK
+```
