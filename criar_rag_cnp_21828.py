@@ -51,6 +51,8 @@ SEQUENCIA = [{
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--processo', default='')
+    parser.add_argument('--tenant-id', type=int, default=1)
+    parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
 
     processo = None
@@ -76,8 +78,15 @@ def main():
     if rag is None:
         rag = RAGExample(process=processo)
 
+    if args.dry_run:
+        print('DRY-RUN: nada foi gravado.')
+        print(f'  Processo: {processo.number}')
+        print(f'  RAG: {rag.id or "nova"}')
+        print(f'  Localizador: {CODIGO_LOCALIZADOR}')
+        return
+
     rag.process = processo
-    rag.tenant_id = 1
+    rag.tenant_id = args.tenant_id
     rag.import_key = IMPORT_KEY
     rag.despacho_ato = ATO
     rag.despacho_observacao = OBSERVACAO

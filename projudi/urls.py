@@ -12,6 +12,7 @@ from . import peticoes_views
 from . import certidao_modelo_views
 from . import certidao_credito_views
 from . import transito_julgado_views
+from . import calendario_views
 
 app_name = 'projudi'
 
@@ -19,6 +20,11 @@ urlpatterns = [
     path('sessao/sincronizar/', views.SyncSessionView.as_view(), name='sync'),
     path('sessao/status/', views.SessionStatusView.as_view(), name='session_status'),
     path('sessao/', views.SyncSessionTemplateView.as_view(), name='sync_session'),
+    path('calendario/', calendario_views.CalendarioForenseView.as_view(), name='calendario_forense'),
+    path('calendario/dados/', calendario_views.CalendarioDadosView.as_view(), name='calendario_dados'),
+    path('calendario/calcular/', calendario_views.CalcularPrazoView.as_view(), name='calcular_prazo'),
+    path('calendario/marcar/', calendario_views.MarcarDiaView.as_view(), name='marcar_dia'),
+    path('calendario/remover/', calendario_views.RemoverDiaView.as_view(), name='remover_dia'),
     path('movimentacoes/', views.MovimentacoesListView.as_view(), name='movimentacoes'),
     path(
         'movimentacoes/certidao/gerar/',
