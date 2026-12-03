@@ -6,6 +6,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import redirect, render
 from django.views import View
 
+from .assinantes import ASSINANTE_PADRAO, ASSINANTES
 from .movimentacao_service import MovimentacaoService
 from .transito_julgado_service import TransitoJulgadoService
 
@@ -315,7 +316,7 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
                 getattr(request.user, 'full_name', '')
                 or getattr(request.user, 'get_full_name', lambda: '')()
                 or getattr(request.user, 'email', '')
-            )
+            ).lower()
             html = html_certidao_padrao(
                 intro,
                 titulo='CERTIDÃO DE RENÚNCIA AO PRAZO RECURSAL',
@@ -325,7 +326,10 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
                 'processo': resultado['processo'],
                 'data': datetime.now().strftime('%d/%m/%Y'),
                 'servidor': servidor,
-                'servidor_cargo': 'Servidor(a) de Secretaria',
+                'servidor_cargo': ASSINANTES.get(
+                    ASSINANTE_PADRAO,
+                    ('', 'Servidor(a) de Secretaria'),
+                )[1],
                 'logo_data_uri': logo_data_uri(),
             }))
 
@@ -378,7 +382,10 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
                         },
                     },
                     servidor=servidor,
-                    servidor_cargo='Servidor(a) de Secretaria',
+                    servidor_cargo=ASSINANTES.get(
+                        ASSINANTE_PADRAO,
+                        ('', 'Servidor(a) de Secretaria'),
+                    )[1],
                 )
             except Exception:
                 pass
@@ -567,13 +574,24 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             + ''.join(linhas) + '</table>'
         )
         observacao = intro + detalhes
-        intro_html = mark_safe(
-            intro.replace(
+        if escopo == 'todos':
+            intro = intro.replace(
                 'EM RELAÇÃO ÀS PARTES INDICADAS NESTA CERTIDÃO',
-                '<strong>APENAS EM RELAÇÃO ÀS PARTES INDICADAS NESTA '
-                'CERTIDÃO</strong>',
+                'EM RELAÇÃO A TODAS AS PARTES',
             )
-        )
+            intro_html = mark_safe(intro)
+        else:
+            intro = intro.replace(
+                'EM RELAÇÃO ÀS PARTES INDICADAS NESTA CERTIDÃO',
+                'APENAS EM RELAÇÃO ÀS PARTES INDICADAS NESTA CERTIDÃO',
+            )
+            intro_html = mark_safe(
+                intro.replace(
+                    'APENAS EM RELAÇÃO ÀS PARTES INDICADAS NESTA CERTIDÃO',
+                    '<strong>APENAS EM RELAÇÃO ÀS PARTES INDICADAS NESTA '
+                    'CERTIDÃO</strong>',
+                )
+            )
 
         template = (
             DocumentTemplate.objects.filter(
@@ -593,7 +611,7 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             getattr(request.user, 'full_name', '')
             or getattr(request.user, 'get_full_name', lambda: '')()
             or getattr(request.user, 'email', '')
-        )
+        ).lower()
         contexto = {
             'processo': resultado['processo'],
             'parte': rotulo,
@@ -607,7 +625,10 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             'observacao_prazo': mark_safe(observacao),
             'data': datetime.now().strftime('%d/%m/%Y'),
             'servidor': servidor,
-            'servidor_cargo': 'Servidor(a) de Secretaria',
+            'servidor_cargo': ASSINANTES.get(
+                ASSINANTE_PADRAO,
+                ('', 'Servidor(a) de Secretaria'),
+            )[1],
             'logo_data_uri': logo_data_uri(),
         }
         if template:
@@ -662,7 +683,10 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
                     ),
                 },
                 servidor=servidor,
-                servidor_cargo='Servidor(a) de Secretaria',
+                servidor_cargo=ASSINANTES.get(
+                    ASSINANTE_PADRAO,
+                    ('', 'Servidor(a) de Secretaria'),
+                )[1],
             )
         except Exception:
             pass
