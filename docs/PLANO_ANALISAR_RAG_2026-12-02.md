@@ -1541,3 +1541,33 @@ Testes locais:
 ```text
 54 testes OK
 ```
+
+## 39. Embargante na certidão de embargos à execução
+
+Na certidão de tempestividade/intempestividade dos embargos à execução, a
+parte passa a ser obtida do evento da intimação informado (ex.: evento
+292), quando o campo não for preenchido manualmente.
+
+O cabeçalho passa a usar:
+
+```text
+EMBARGANTE - NOME DA PARTE
+```
+
+Em vez do genérico:
+
+```text
+PARTE - parte
+```
+
+Migração:
+
+```text
+processes/0052_embargos_parte_embargante.py
+```
+
+Testes locais:
+
+```text
+55 testes OK
+```

@@ -9,7 +9,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-c4fd974 fix: considera decisao dos embargos no transito
+85aac52 fix: identifica embargante pela intimacao dos embargos
 ```
 
 Base usada para gerar o pacote:
@@ -104,6 +104,7 @@ processes/0048_conclusao_certidoes.py
 processes/0049_transito_sem_conclusao.py
 processes/0050_transito_partes_cabecalho.py
 processes/0051_transito_apenas_partes.py
+processes/0052_embargos_parte_embargante.py
 projudi/0030_movimentacaorecord_enviar_contador.py
 ```
 
@@ -126,7 +127,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-54 testes OK
+55 testes OK
 ```
 
 Depois reinicie o servidor Django:
