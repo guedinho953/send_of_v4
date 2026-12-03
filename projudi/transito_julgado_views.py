@@ -390,19 +390,48 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             )
             return redirect('projudi:certidao_peticao_preview', pk=doc.id)
 
-        if escopo == 'autores':
+        autores = [
+            p for p in partes
+            if 'PROMOVENTE' in (p.get('papel') or '').upper()
+            or 'AUTOR' in (p.get('papel') or '').upper()
+            or 'EXEQUENTE' in (p.get('papel') or '').upper()
+        ]
+        res = [
+            p for p in partes
+            if 'PROMOVIDO' in (p.get('papel') or '').upper()
+            or 'REU' in (p.get('papel') or '').upper()
+            or 'EXECUTADO' in (p.get('papel') or '').upper()
+        ]
+        selecionadas = request.POST.getlist('partes')
+        if selecionadas:
+            nomes = {str(n).strip() for n in selecionadas if str(n).strip()}
             alvo = [
                 p for p in partes
-                if 'PROMOVENTE' in (p.get('papel') or '').upper()
-                or 'AUTOR' in (p.get('papel') or '').upper()
+                if str(p.get('nome') or '').strip() in nomes
             ]
+            if not alvo:
+                messages.error(
+                    request,
+                    'Selecione pelo menos uma parte elegível.'
+                )
+                return redirect('projudi:transito_julgado')
+            if {p['nome'] for p in alvo} == {p['nome'] for p in autores}:
+                escopo = 'autores'
+                rotulo = 'partes autoras'
+            elif {p['nome'] for p in alvo} == {p['nome'] for p in res}:
+                escopo = 'res'
+                rotulo = 'partes rés'
+            elif len(alvo) == len(partes):
+                escopo = 'todos'
+                rotulo = 'todas as partes'
+            else:
+                escopo = 'selecionadas'
+                rotulo = 'partes selecionadas'
+        elif escopo == 'autores':
+            alvo = autores
             rotulo = 'partes autoras'
         elif escopo == 'res':
-            alvo = [
-                p for p in partes
-                if 'PROMOVIDO' in (p.get('papel') or '').upper()
-                or 'REU' in (p.get('papel') or '').upper()
-            ]
+            alvo = res
             rotulo = 'partes rés'
         else:
             alvo = partes
@@ -421,6 +450,8 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             parte_relacao = 'PARTE(S) RÉ(S)'
         elif escopo == 'autores':
             parte_relacao = 'PARTE(S) AUTORA(S)'
+        elif escopo == 'selecionadas':
+            parte_relacao = 'PARTE(S) SELECIONADA(S)'
         else:
             parte_relacao = 'TODAS AS PARTES'
         if ocorrido:

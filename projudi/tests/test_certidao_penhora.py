@@ -126,3 +126,15 @@ class CertidaoDecursoPenhoraTest(TestCase):
         self.assertNotIn('CONCLUSÃO', html)
         self.assertNotIn('ADJUDICAÇÃO', html)
         self.assertNotIn('Certifico o decurso do prazo Certifico', html)
+
+    def test_partes_elegiveis_para_transito(self):
+        from projudi.transito_julgado_service import _parte_elegivel_transito
+
+        self.assertTrue(_parte_elegivel_transito({'papel': 'PROMOVENTE'}))
+        self.assertTrue(_parte_elegivel_transito({'papel': 'PROMOVIDO'}))
+        self.assertTrue(_parte_elegivel_transito({'papel': 'EXEQUENTE'}))
+        self.assertTrue(_parte_elegivel_transito({'papel': 'EXECUTADO'}))
+        self.assertTrue(_parte_elegivel_transito({'papel': 'AUTOR DO FATO'}))
+        self.assertTrue(_parte_elegivel_transito({'papel': 'VÍTIMA'}))
+        self.assertFalse(_parte_elegivel_transito({'papel': 'TESTEMUNHA'}))
+        self.assertFalse(_parte_elegivel_transito({'papel': 'TERCEIRO'}))

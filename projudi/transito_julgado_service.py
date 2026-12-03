@@ -44,6 +44,20 @@ def _norm_nome(texto):
     return re.sub(r'[^A-Z0-9 ]+', ' ', _norm(texto or '')).strip()
 
 
+def _parte_elegivel_transito(parte) -> bool:
+    """Partes que contam para o trânsito em julgado."""
+    papel = _norm(
+        (parte.get('papel') or parte.get('tipo') or '')
+    )
+    if any(t in papel for t in ('TESTEMUNHA', 'TERCEIRO')):
+        return False
+    return any(t in papel for t in (
+        'PROMOVENTE', 'PROMOVIDO', 'EXEQUENTE', 'EXECUTADO',
+        'AUTOR DO FATO', 'AUTORA DO FATO', 'VITIMA', 'VÍTIMA',
+        'AUTOR', 'AUTORA', 'REU', 'RÉU',
+    ))
+
+
 class TransitoJulgadoService:
     def __init__(self, user):
         self.user = user
@@ -118,8 +132,12 @@ class TransitoJulgadoService:
             session, recurso, partes
         ) if recurso else set()
 
+        partes_elegiveis = [
+            parte for parte in partes
+            if _parte_elegivel_transito(parte)
+        ]
         resultado_partes = []
-        for parte in partes:
+        for parte in partes_elegiveis:
             nome = (parte.get('nome') or '').strip()
             if not nome:
                 continue

@@ -2,6 +2,16 @@
 
 {% block title %}Trânsito — {{ resultado.processo }}{% endblock %}
 
+{% block extra_js %}
+<script>
+function togglePartes(marcar) {
+    document.querySelectorAll('input[name="partes"]').forEach(function (el) {
+        el.checked = marcar;
+    });
+}
+</script>
+{% endblock %}
+
 {% block extra_css %}
 <style>
     .status-geral { padding: 12px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; margin-bottom: 16px; }
@@ -105,11 +115,26 @@
           onsubmit="return confirm('Gerar a certidão de trânsito para revisão?');">
         {% csrf_token %}
         <input type="hidden" name="processo" value="{{ resultado.processo }}">
-        <select name="escopo" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
-            <option value="todos">Todas as partes</option>
-            <option value="autores">Somente autores</option>
-            <option value="res">Somente réus</option>
-        </select>
+        <div style="width:100%; background:#f8fafc; border:1px solid #e2e8f0; border-radius:7px; padding:9px 11px;">
+            <div style="font-size:12px; font-weight:700; color:#374151; margin-bottom:5px;">
+                Partes que contam para o trânsito:
+            </div>
+            <label style="font-size:11px; color:#0f766e; margin-right:12px; cursor:pointer;">
+                <input type="checkbox" id="partes-todas" checked
+                       onchange="togglePartes(this.checked)"> Marcar/desmarcar todos
+            </label>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;">
+                {% for p in resultado.partes %}
+                <label style="font-size:11px; color:#374151; cursor:pointer;">
+                    <input type="checkbox" name="partes" value="{{ p.nome }}" checked>
+                    {{ p.nome }} <span style="color:#6b7280;">({{ p.papel }})</span>
+                </label>
+                {% endfor %}
+            </div>
+            <div style="font-size:10px; color:#6b7280; margin-top:5px;">
+                Testemunhas e terceiros não contam para o trânsito.
+            </div>
+        </div>
         <button type="submit" class="btn" style="background:#7c3aed; color:white;">
             📄 Gerar certidão de trânsito para revisão
         </button>

@@ -1338,3 +1338,39 @@ Testes locais:
 ```text
 50 testes OK
 ```
+
+## 32. Escolha das partes na certidão de trânsito
+
+A certidão de trânsito agora lista apenas as partes que contam para o
+trânsito:
+
+- promovente;
+- promovido;
+- exequente;
+- executado;
+- autor do fato;
+- vítima.
+
+**Testemunhas e terceiros não entram** no cálculo nem na seleção.
+
+Na prévia, cada parte elegível aparece com checkbox marcado por padrão.
+É possível:
+
+- desmarcar uma parte;
+- escolher apenas determinadas partes;
+- usar “marcar/desmarcar todos”.
+
+A certidão gerada usa somente as partes marcadas. Quando a seleção não é
+o polo inteiro, o texto usa:
+
+```text
+EM RELAÇÃO À PARTE(S) SELECIONADA(S)
+```
+
+A tabela complementar mostra somente as partes selecionadas.
+
+Testes locais:
+
+```text
+51 testes OK
+```
