@@ -127,6 +127,29 @@ def _fmt_data(valor):
     return valor.strftime('%d/%m/%Y') if valor else '?'
 
 
+def _texto_observacao_certidao(html, limite=500):
+    """Extrai o texto principal da certidão para a observação do Mov581.
+
+    Evita que a movimentação fique com o texto genérico
+    ``Cumprimento de certifique-se`` quando nenhuma observação foi
+    informada na prévia.
+    """
+    from bs4 import BeautifulSoup
+
+    texto = BeautifulSoup(
+        html or '', 'html.parser'
+    ).get_text(' ', strip=True)
+    texto = re.sub(r'\s+', ' ', texto).strip()
+    inicio = texto.lower().find('certifico')
+    if inicio > 0:
+        texto = texto[inicio:]
+    fim = texto.find('O referido é verdade')
+    if fim > 0:
+        texto = texto[:fim]
+    texto = re.sub(r'\s+([,.;:])', r'\1', texto).strip()
+    return texto[:limite].strip()
+
+
 def _observacao_juntada_certidao(
         tipo, info_label, resultado, data_envio, data_inicio, rotulo_meio,
         evento_recurso='', evento_origem='', evento_impugnacao='',
@@ -1663,10 +1686,16 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
         certidao_juntada = bool(doc.exported_to_projudi)
         if acao in ('juntar', 'juntar_intimar') and not certidao_juntada:
             try:
+                observacao_informada = observacao
                 if eh_credito and not observacao:
                     observacao = (
                         'Juntada da Certidão de Crédito — '
                         'Execução Arquivada.'
+                    )
+                if not observacao:
+                    observacao = (
+                        _texto_observacao_certidao(doc.html_content)
+                        or f'Juntada da {rotulo_certidao}.'
                     )
                 observacao_mov = (
                     observacao
@@ -1685,11 +1714,11 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
                     codigo_movimentacao='581',
                     descricao_movimentacao=rotulo_certidao,
                 )
-                if observacao:
+                if observacao_informada:
                     # Dados privados também ficam no log interno da movimentação.
                     service.criar_log(
                         record, 'info',
-                        f'Dados internos da certidão: {observacao}',
+                        f'Dados internos da certidão: {observacao_informada}',
                         {'documento_id': doc.id,
                          'origem': 'certidao_recurso_inominado'},
                     )
@@ -1882,7 +1911,19 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
             )
             return self._preview_redirect(doc)
 
-        if eh_credito:
+        if intimacao_ciencia:
+            if acao == 'juntar_intimar':
+                mensagem = (
+                    '✅ Certidão juntada e parte intimada eletronicamente '
+                    'para ciência da certidão em '
+                    f'{prazo_dias} dias úteis.'
+                )
+            else:
+                mensagem = (
+                    '✅ Parte intimada eletronicamente para ciência da '
+                    f'certidão em {prazo_dias} dias úteis.'
+                )
+        elif eh_credito:
             mensagem = (
                 '✅ Certidão de Crédito juntada e exequente/promovente '
                 'intimado(a) para ciência em 5 dias úteis.'

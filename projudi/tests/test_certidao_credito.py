@@ -173,3 +173,91 @@ class CertidaoCreditoFlowTest(TestCase):
         self.assertEqual(fake.importar_calls, [])
         self.assertEqual(len(fake.intimar_calls), 1)
         self.assertEqual(fake.intimar_calls[0]['prazo_intimacao'], '2')
+
+
+class CertidaoTransitoCienciaFlowTest(TestCase):
+    """Juntada de certidão genérica com intimação eletrônica de ciência."""
+
+    def setUp(self):
+        self.tenant = Tenant.objects.create(
+            name='Tenant Ciência da Certidão',
+            cnpj='88.888.888/0001-88',
+        )
+        self.user = get_user_model().objects.create_user(
+            email='ciencia-teste@local',
+            password='x',
+            first_name='Ivan',
+            tenant=self.tenant,
+        )
+        self.client.force_login(self.user)
+        self.numero = '0003202-71.2026.8.05.0191'
+        self.processo = Process.objects.create(
+            number=self.numero,
+            number_normalized=normalize_process_number(self.numero),
+            tenant=self.tenant,
+            status='analyzing',
+            projudi_url=(
+                'https://projudi.tjba.jus.br/projudi/listagens/'
+                'DadosProcesso?numeroProcesso=41020260756340'
+            ),
+        )
+        self.modelo, _ = DocumentTemplate.objects.get_or_create(
+            name='Certidão de Trânsito em Julgado',
+            defaults={
+                'template_type': 'certidao',
+                'html_template': '<div>Certidão de trânsito</div>',
+                'active': True,
+            },
+        )
+        self.doc = GeneratedDocument.objects.create(
+            tenant=self.tenant,
+            process=self.processo,
+            template=self.modelo,
+            sequential_number=1,
+            year=2026,
+            recipient_name='Movimentação: CERTIDÃO DE TRÂNSITO EM JULGADO',
+            html_content=(
+                '<div>CERTIDÃO DE TRÂNSITO EM JULGADO</div>'
+                '<div>Certifico para os devidos fins o TRÂNSITO EM JULGADO '
+                'do Processo n° 0003202-71.2026.8.05.0191.</div>'
+                '<div>O referido é verdade,<br>Dou fé.</div>'
+            ),
+        )
+
+    def test_ciencia_usa_texto_da_certidao_e_mensagem_correta(self):
+        with patch(
+            'projudi.movimentacao_service.MovimentacaoService',
+            FakeMovimentacaoService,
+        ):
+            resposta = self.client.post(
+                reverse('projudi:certidao_peticao_juntar_intimar'),
+                {
+                    'documento_id': self.doc.id,
+                    'acao': 'juntar_intimar',
+                    'intimacao_ciencia': '1',
+                    'polo_intimacao': 'res',
+                    'prazo_intimacao': '10',
+                    'observacao_ciencia': (
+                        'Intime-se a parte para ciência da certidão.'
+                    ),
+                    'processo_url': self.processo.projudi_url,
+                },
+                follow=True,
+            )
+
+        self.assertEqual(resposta.status_code, 200)
+        fake = FakeMovimentacaoService.last
+        self.assertEqual(len(fake.importar_calls), 1)
+        observacao = fake.importar_calls[0]['observacao']
+        self.assertIn('Certifico para os devidos fins', observacao)
+        self.assertNotIn('Cumprimento de certifique-se', observacao)
+
+        self.assertEqual(len(fake.intimar_calls), 1)
+        self.assertEqual(fake.intimar_calls[0]['prazo_intimacao'], '3')
+        self.assertIn('ciência da certidão', fake.intimar_calls[0]['observacao'])
+
+        self.assertContains(
+            resposta,
+            'Certidão juntada e parte intimada eletronicamente',
+        )
+        self.assertNotContains(resposta, 'INTEMPESTIVIDADE do recurso')
