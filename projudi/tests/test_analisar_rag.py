@@ -682,3 +682,23 @@ class AnalisarRagTest(TestCase):
             ),
             'Manifeste-se sobre a petição do evento 29.',
         )
+
+    def test_evento_peticao_multiplos_e_intervalos(self):
+        from expedir_rapido import (
+            _extrair_evento_peticao, _preencher_observacao_eventos,
+        )
+
+        casos = {
+            'petição dos eventos 110 e 134': '110 e 134',
+            'petição dos eventos 110/345': '110/345',
+            'petição dos eventos 120 a 149': '120 a 149',
+            'petição dos eventos 230 - 150': '230 - 150',
+        }
+        for trecho, esperado in casos.items():
+            texto = f'Intime-se sobre a {trecho}, no prazo de 5 dias.'
+            self.assertEqual(_extrair_evento_peticao(texto), esperado)
+            self.assertIn(
+                f'nos eventos {esperado}',
+                _preencher_observacao_eventos(
+                    'Petição {{evento_peticao_citacao}}.', texto),
+            )

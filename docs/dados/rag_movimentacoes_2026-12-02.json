@@ -1,5 +1,5 @@
 {
-  "exported_at": "2026-12-03T14:29:59",
+  "exported_at": "2026-12-03T14:44:39",
   "templates": [],
   "rags": [
     {
@@ -230,9 +230,9 @@
         {
           "polo": "autores",
           "tipo": "intimacao_eletronica",
-          "fluxo": "analisar",
+          "fluxo": "movimentar",
           "codigo_mov": "581",
-          "observacao": "Intime-se a parte autora, através de sua defesa, para se manifestar sobre a petição do evento {{evento_peticao_ou_retro}}, no prazo de 05 dias.",
+          "observacao": "Intime-se a parte autora, através de sua defesa, para se manifestar sobre a petição {{evento_peticao_citacao}}, no prazo de 05 dias.",
           "descricao_mov": "Intimação",
           "fluxo_fallback": true,
           "prazo_intimacao": "2",

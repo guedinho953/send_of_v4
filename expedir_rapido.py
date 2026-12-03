@@ -1885,7 +1885,7 @@ def _extrair_evento_divergencia(texto: str) -> str:
         r'diverg[êe]ncia|inconsist[êe]ncia|diferen[çc]a|valores',
         re.IGNORECASE,
     )
-    grupo = r'(\d+(?:\s*(?:[/,]|e)\s*\d+)*)'
+    grupo = r'(\d+(?:\s*(?:[/,\-–—]|e|a)\s*\d+)*)'
     # Prioriza "divergência ... eventos N" e "inconsistência ... eventos N":
     # é o vínculo direto que interessa, mesmo que outro evento apareça antes.
     direto = re.search(
@@ -1931,20 +1931,21 @@ def _extrair_evento_peticao(texto: str) -> str:
         return ''
     termos = re.compile(
         r'peti[çc][aã]o|peticao|protocolo', re.IGNORECASE)
+    grupo = r'(\d+(?:\s*(?:[/,\-–—]|e|a)\s*\d+)*)'
     direto = re.search(
         r'(?:peti[çc][aã]o|peticao|protocolo)'
-        r'[^.\n;]{0,140}?eventos?\s*(?:n[ºo°]?\s*)?(\d+)',
+        r'[^.\n;]{0,140}?eventos?\s*(?:n[ºo°]?\s*)?' + grupo,
         texto, re.IGNORECASE,
     )
     if direto:
-        return direto.group(1)
+        return re.sub(r'\s+', ' ', direto.group(1)).strip()
     reverso = re.search(
-        r'eventos?\s*(?:n[ºo°]?\s*)?(\d+)'
-        r'[^.\n;]{0,140}?(?:peti[çc][aã]o|peticao|protocolo)',
+        r'eventos?\s*(?:n[ºo°]?\s*)?' + grupo
+        + r'[^.\n;]{0,140}?(?:peti[çc][aã]o|peticao|protocolo)',
         texto, re.IGNORECASE,
     )
     if reverso:
-        return reverso.group(1)
+        return re.sub(r'\s+', ' ', reverso.group(1)).strip()
     eventos = []
     for match in re.finditer(
             r'eventos?\s*(?:n[ºo°]?\s*)?([^.\n;,]{0,40})',
@@ -1971,6 +1972,22 @@ def _citacao_evento_divergencia(valor: str) -> str:
         '/' in valor
         or ',' in valor
         or re.search(r'\s+e\s+', valor, re.IGNORECASE)
+    ):
+        return f'nos eventos {valor}'
+    return f'no evento {valor}'
+
+
+def _citacao_evento_peticao(valor: str) -> str:
+    valor = (valor or '').strip()
+    if not valor:
+        return 'no evento retro'
+    if (
+        '/' in valor
+        or ',' in valor
+        or '-' in valor
+        or '–' in valor
+        or '—' in valor
+        or re.search(r'\s+(?:e|a)\s+', valor, re.IGNORECASE)
     ):
         return f'nos eventos {valor}'
     return f'no evento {valor}'
@@ -2024,6 +2041,7 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
       {{evento_divergencia_condicional}} → frase com esse evento, se houver
       {{evento_peticao}} → evento ligado à petição/protocolo
       {{evento_peticao_ou_retro}} → idem, mas usa 'retro' se não achar
+      {{evento_peticao_citacao}} → 'no evento 29' ou 'nos eventos 110 e 134'
 
     Placeholders de prazo:
       {{prazo}}       → primeiro prazo em dias; sem prazo no texto usa 5
@@ -2046,6 +2064,8 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
                   .replace('{{evento_divergencia}}', '')
                   .replace('{{evento_peticao_ou_retro}}',
                            evento_peticao or 'retro')
+                  .replace('{{evento_peticao_citacao}}',
+                           _citacao_evento_peticao(evento_peticao))
                   .replace('{{evento_peticao}}', evento_peticao or '')
                   .replace('{{evento}}', '')
                   .replace('{{eventos}}', ''))
@@ -2071,6 +2091,8 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
                            evento_divergencia or '')
                   .replace('{{evento_peticao_ou_retro}}',
                            evento_peticao or 'retro')
+                  .replace('{{evento_peticao_citacao}}',
+                           _citacao_evento_peticao(evento_peticao))
                   .replace('{{evento_peticao}}', evento_peticao or '')
                   .replace('{{evento}}', primeiro)
                   .replace('{{eventos}}', todos))

@@ -1185,12 +1185,14 @@ Intime-se a parte autora, através de sua defesa, para se manifestar sobre
 a petição do evento {{evento_peticao_ou_retro}}, no prazo de 05 dias.
 ```
 
-O placeholder `{{evento_peticao_ou_retro}}` procura o evento ligado a
-“petição” ou “protocolo” no documento atual. Se não houver, usa `retro`.
-Não usa o primeiro evento do despacho.
+O placeholder `{{evento_peticao_citacao}}` procura o evento ligado a
+“petição” ou “protocolo” no documento atual e monta “no evento 29” ou
+“nos eventos 110 e 134”, “110/345”, “120 a 149” ou “230 - 150”.
+Se não houver, usa `no evento retro`. Não usa o primeiro evento do
+despacho.
 
 Testes locais:
 
 ```text
-48 testes OK
+49 testes OK
 ```
