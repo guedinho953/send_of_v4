@@ -72,6 +72,8 @@ class CertidaoDecursoPenhoraTest(TestCase):
             self.assertIn('DATA DO PROTOCOLO', html)
             self.assertIn('TERMO FINAL', html)
             self.assertIn('CONCLUSÃO: TEMPESTIVO', html)
+            self.assertIn('<strong>EMBARGANTE</strong> - PARTE TESTE', html)
+            self.assertNotIn('<strong>PARTE</strong> - PARTE TESTE', html)
 
     def test_modelo_adjudicacao_tem_partes_e_evento(self):
         template = DocumentTemplate.objects.get(

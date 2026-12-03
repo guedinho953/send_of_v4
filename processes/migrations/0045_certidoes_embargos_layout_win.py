@@ -32,7 +32,7 @@ HTML_TEMPESTIVO = """
 
   <div style="font-size:10pt; font-family:'Courier New',monospace; line-height:1.5; margin-bottom:18px;">
     <strong>PROCESSO N.º</strong> - {{ processo }}<br>
-    {% if parte %}<strong>PARTE</strong> - {{ parte }}<br>{% endif %}
+    {% if parte %}<strong>EMBARGANTE</strong> - {{ parte }}<br>{% endif %}
     <strong>EVENTO DA IMPUGNAÇÃO/EMBARGOS</strong> - {{ evento_impugnacao|default:"não informado" }}<br>
     <strong>EVENTO DA INTIMAÇÃO</strong> - {{ evento_intimacao|default:"não informado" }}<br>
     <strong>DATA DO PROTOCOLO</strong> - {{ data_protocolo|default:"não informada" }}<br>

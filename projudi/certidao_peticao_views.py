@@ -389,7 +389,10 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 'decurso_contrarrazoes',
             ) and bool(evento_busca))
             or (tipo in TIPOS_EMBARGOS_EXECUCAO
-                and not data_protocolo and bool(evento_impugnacao))
+                and (
+                    (not data_protocolo and bool(evento_impugnacao))
+                    or bool(evento_intimacao)
+                ))
         )
         if precisa_consultar and not processo_url:
             try:
@@ -437,7 +440,8 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                     'contrarrazoes',
                     'tempestividade_contrarrazoes',
                     'decurso_contrarrazoes',
-                ))):
+                ) or (tipo in TIPOS_EMBARGOS_EXECUCAO
+                      and bool(evento_intimacao)))):
             from .evento_processo_service import (
                 localizar_intimacao_do_processo,
             )
@@ -508,7 +512,12 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                 recorrente = ''
         # A certidão é vinculada à parte recorrente; não inclui o
         # promovido/recorrido no corpo nem na tabela.
-        parte_documento = recorrente or parte or ''
+        if tipo in TIPOS_EMBARGOS_EXECUCAO:
+            # Nos embargos, a parte é o embargante e deve vir da intimação
+            # do evento informado (ex.: evento 292), quando não preenchida.
+            parte_documento = parte or parte_intimada or executado or ''
+        else:
+            parte_documento = recorrente or parte or ''
         documento = (request.POST.get('documento_texto') or '').strip()
 
         assinante = (request.POST.get('assinante') or ASSINANTE_PADRAO).strip()
