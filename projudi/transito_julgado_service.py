@@ -155,17 +155,22 @@ class TransitoJulgadoService:
     def _movimentacoes(self, soup):
         movs = []
         for tr in soup.find_all('tr'):
-            tds = tr.find_all('td', recursive=False)
-            if not tds:
-                continue
-            primeira = tds[0].get_text(' ', strip=True)
-            match = re.match(r'\s*(\d+)\b', primeira)
+            # O Projudi aninha tabelas dentro da linha do evento. Se
+            # usarmos o texto completo, a linha pai "herda" os nomes e
+            # eventos das linhas filhas (ex.: evento 48 com nome da parte
+            # do evento 47). Remove as tabelas aninhadas para isolar a
+            # movimentação que realmente pertence a esta linha.
+            clone = BeautifulSoup(str(tr), 'html.parser')
+            for nested in clone.find_all('table'):
+                nested.decompose()
+            texto = ' '.join(
+                td.get_text(' ', strip=True)
+                for td in clone.find_all('td')
+            )
+            match = re.match(r'\s*(\d+)\b', texto)
             if not match:
                 continue
             evento = match.group(1)
-            texto = ' '.join(
-                td.get_text(' ', strip=True) for td in tds
-            )
             data = _data_no_texto(texto)
             links = [
                 a.get('href') for a in tr.find_all('a', href=True)
@@ -177,18 +182,33 @@ class TransitoJulgadoService:
                 'data': data,
                 'links': links,
             })
+        # Se houver linhas repetidas do mesmo evento (pai/filho), mantém
+        # a versão mais completa, que normalmente é a linha folha.
+        por_evento = {}
+        for mov in movs:
+            anterior = por_evento.get(mov['evento'])
+            if not anterior or len(mov['texto']) > len(anterior['texto']):
+                por_evento[mov['evento']] = mov
+        movs = list(por_evento.values())
         movs.sort(key=lambda m: int(m['evento']))
         return movs
 
     def _sentenca(self, movs):
+        # A movimentação da intimação/publicação frequentemente cita
+        # "Referente ao evento Julgada procedente...". Isso NÃO é a
+        # sentença: é apenas a comunicação dela. Ignora juntadas,
+        # intimações, publicações e atos de secretaria.
+        excluir = (
+            'INTIMA', 'DISPONIBILIZ', 'JUNTADA', 'CERTIDAO',
+            'DECORRIDO', 'PUBLICACAO', 'LIDO', 'EXPEDIDO',
+            'REFERENTE AO EVENTO', 'ATO ORDINATORIO',
+        )
         candidatas = [
             mov for mov in movs
             if any(k in _norm(mov['texto']) for k in (
                 'JULGADA', 'SENTENCA', 'HOMOLOG', 'ACORDAO',
             ))
-            and not any(k in _norm(mov['texto']) for k in (
-                'INTIMA', 'DISPONIBILIZ',
-            ))
+            and not any(k in _norm(mov['texto']) for k in excluir)
         ]
         return candidatas[-1] if candidatas else None
 
@@ -239,7 +259,13 @@ class TransitoJulgadoService:
             if int(mov['evento']) < int(sentenca['evento']):
                 continue
             up = _norm(mov['texto'])
-            if not any(k in up for k in ('INTIMA', 'DISPONIBILIZ')):
+            ref_sentenca = (
+                'JULGADA PROCEDENTE' in up
+                or 'SENTENCA' in up
+                or f'EVENTO {sentenca["evento"]}' in up
+            )
+            if (not any(k in up for k in ('INTIMA', 'DISPONIBILIZ'))
+                    and not ref_sentenca):
                 continue
             if alvo not in _nome_compacto(mov['texto']):
                 continue
@@ -258,11 +284,18 @@ class TransitoJulgadoService:
                 'data': data_base,
                 'meio': meio,
                 'texto': mov['texto'][:500],
+                'ref_sentenca': ref_sentenca,
             })
         if not candidatas:
             return None
         # Prefere a disponibilização no DJEN (marco legal) em vez da
         # juntada da intimação, que é anterior.
+        # Se existir intimação que referencia expressamente a sentença,
+        # ela é o marco correto. Evita pegar uma publicação posterior de
+        # outro ato (ex.: juntada de intimação de despacho).
+        referenciadas = [c for c in candidatas if c.get('ref_sentenca')]
+        if referenciadas:
+            candidatas = referenciadas
         eletronicas = [
             c for c in candidatas if c['meio'] == 'eletronico'
         ]

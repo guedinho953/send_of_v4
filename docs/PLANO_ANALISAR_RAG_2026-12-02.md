@@ -1230,3 +1230,31 @@ Testes locais:
 ```text
 49 testes OK
 ```
+
+## 29. Correção do trânsito: sentença x intimação
+
+No processo `0003202-71.2026.8.05.0191`, o serviço estava tratando o
+evento 67 como se fosse a sentença, porque o texto da intimação cita
+“Referente ao evento Julgada procedente a ação”.
+
+Agora:
+
+- sentença considerada: **evento 46** — “Julgada procedente a ação”;
+- KELRY: **evento 67** — juntada que referencia a sentença;
+- FACEBOOK: **evento 49** — disponibilização no DJEN que referencia a
+  sentença.
+
+Também foram isoladas as linhas aninhadas da tabela do Projudi, para uma
+linha não herdar os nomes/eventos das linhas filhas.
+
+A preferência é:
+
+1. intimação/publicação que referencia expressamente a sentença;
+2. DJEN quando houver;
+3. menor data válida.
+
+Testes locais:
+
+```text
+49 testes OK
+```
