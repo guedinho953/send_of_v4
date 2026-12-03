@@ -223,7 +223,42 @@ Quando o acesso voltar:
 - não importar a RAG genérica “Mero expediente” sem revisar;
 - não considerar prévia como certidão assinada.
 
-## 11. Próximo passo recomendado
+## 11. Implementado em 03/12/2026
+
+- Tela **📥 Importar processo** em `/projudi/processos/importar/`.
+- Upload do PDF completo + HTML do `DadosProcesso`.
+- Extração de eventos, documentos, páginas do PDF e vínculos evento ↔ documento.
+- Geração local de:
+  - `snapshot.json`
+  - `eventos.csv`
+  - `documentos.csv`
+  - `processo.txt`
+  - `reconstruido.html`
+- Página de conferência em `/projudi/processos/importado/<CNJ>/`.
+- Comando de linha de comando:
+
+```powershell
+python manage.py importar_espelho_processo `
+  --pdf caminho\processo.pdf `
+  --html caminho\DadosProcesso.htm `
+  --saida var\processos\0000522-65.2016.8.05.0191
+```
+
+Teste real com o processo `0000522-65.2016.8.05.0191`:
+
+```text
+31 páginas no PDF
+51 eventos no HTML
+19 documentos no índice do PDF
+19 documentos únicos nos links do HTML
+100% de correspondência entre os IDs
+```
+
+Observação: abrir as abas de documentos no navegador **não** faz o `Ctrl+S`
+salvar o conteúdo de cada documento. O PDF completo é que contém os
+documentos; o HTML serve para a linha do tempo/eventos.
+
+## 12. Próximo passo recomendado
 
 1. criar o banco offline;
 2. importar RAGs/modelos;
