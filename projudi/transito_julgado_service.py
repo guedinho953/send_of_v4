@@ -10,7 +10,9 @@ from bs4 import BeautifulSoup
 from base.utils import normalize_process_number
 from projudiProcessNavigator import ProcessoParser
 from .cumprimento_service import CumprimentoService
-from .peticao_service import _norm, _nome_compacto
+from .peticao_service import (
+    _eh_embargos_declaracao, _norm, _nome_compacto,
+)
 from .processo_lookup import localizar_processo
 from .services import ProjudiService
 
@@ -228,7 +230,19 @@ class TransitoJulgadoService:
             ))
             and not any(k in _norm(mov['texto']) for k in excluir)
         ]
-        return candidatas[-1] if candidatas else None
+        # A decisão dos embargos de declaração substitui a sentença como
+        # marco do prazo recursal. Ex.: "Embargos de Declaração Não
+        # Acolhidos" não contém "sentença" nem "julgada", por isso precisa
+        # de reconhecimento próprio.
+        embargos = [
+            mov for mov in movs
+            if _eh_embargos_declaracao(mov['texto'])
+            and not any(k in _norm(mov['texto']) for k in excluir)
+        ]
+        decisoes = {mov['evento']: mov for mov in candidatas + embargos}
+        if not decisoes:
+            return None
+        return max(decisoes.values(), key=lambda m: int(m['evento']))
 
     def _recurso(self, movs, sentenca):
         if not sentenca:
@@ -280,6 +294,7 @@ class TransitoJulgadoService:
             ref_sentenca = (
                 'JULGADA PROCEDENTE' in up
                 or 'SENTENCA' in up
+                or _eh_embargos_declaracao(mov['texto'])
                 or f'EVENTO {sentenca["evento"]}' in up
             )
             if (not any(k in up for k in ('INTIMA', 'DISPONIBILIZ'))

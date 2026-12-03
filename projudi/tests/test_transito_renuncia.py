@@ -161,3 +161,37 @@ class TransitoRenunciaTest(TestCase):
         )
         self.assertEqual(status, 'RENÚNCIA/DISPENSA')
         self.assertEqual(info['data_renuncia'], date(2026, 12, 1))
+
+    def test_sentenca_prefere_decisao_dos_embargos_de_declaracao(self):
+        service = TransitoJulgadoService(self.user)
+        movs = [
+            {
+                'evento': '59',
+                'texto': (
+                    '59 Julgada procedente a ação 13/05/26 '
+                    'MARTINHO FERRAZ DA NOBREGA JUNIOR'
+                ),
+            },
+            {
+                'evento': '67',
+                'texto': (
+                    '67 Embargos de Declaração Não Acolhidos '
+                    '20/05/26 MARTINHO FERRAZ DA NOBREGA JUNIOR'
+                ),
+            },
+        ]
+        sentenca = service._sentenca(movs)
+        self.assertEqual(sentenca['evento'], '67')
+        self.assertIn('Embargos de Declaração', sentenca['texto'])
+
+    def test_sentenca_mantem_julgamento_sem_embargos(self):
+        service = TransitoJulgadoService(self.user)
+        movs = [
+            {'evento': '59', 'texto': '59 Julgada procedente a ação'},
+            {
+                'evento': '60',
+                'texto': '60 Intimação da sentença - referente ao evento 59',
+            },
+        ]
+        sentenca = service._sentenca(movs)
+        self.assertEqual(sentenca['evento'], '59')
