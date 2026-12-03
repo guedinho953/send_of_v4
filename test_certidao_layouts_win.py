@@ -1,0 +1,61 @@
+"""Testes dos layouts de certidão trazidos do win em 02/12/2026."""
+
+from django.template import Context, Template
+from django.test import TestCase
+
+from processes.models import DocumentTemplate
+
+
+class CertidaoLayoutsWinTest(TestCase):
+    def test_modelo_penhora_tem_partes_e_evento(self):
+        template = DocumentTemplate.objects.get(
+            name='Certidão de Decurso de Prazo — Penhora')
+        html = Template(template.html_template).render(Context({
+            'processo': '0002777-15.2024.8.05.0191',
+            'promovente': 'PROMOVENTE TESTE',
+            'executado': 'EXECUTADO TESTE',
+            'evento_penhora': '103',
+            'data_intimacao': '01/06/2026',
+            'data_publicacao': '01/06/2026',
+            'data_inicio_contagem': '02/06/2026',
+            'prazo_dias': 15,
+            'ultimo_dia': '01/07/2026',
+            'data_decurso': '02/07/2026',
+            'observacao_prazo': 'Certifico o decurso do prazo.',
+            'data': '02/12/2026',
+            'servidor': 'Ivan Guedes da Silva',
+            'servidor_cargo': 'Secretário em Substituição',
+        }))
+        self.assertIn('CERTIDÃO DE DECURSO DE PRAZO — PENHORA', html)
+        self.assertIn('PROMOVENTE/EXEQUENTE', html)
+        self.assertIn('PROMOVIDO/EXECUTADO', html)
+        self.assertIn('evento 103', html)
+        self.assertNotIn('RECORRENTE', html)
+
+    def test_modelo_adjudicacao_tem_partes_e_evento(self):
+        template = DocumentTemplate.objects.get(
+            name='Certidão de Decurso do Prazo sobre Pedido de Adjudicação')
+        html = Template(template.html_template).render(Context({
+            'processo': '0002777-15.2024.8.05.0191',
+            'promovente': 'PROMOVENTE TESTE',
+            'executado': 'EXECUTADO TESTE',
+            'evento_adjudicacao': '80',
+            'data_intimacao': '14/11/2025',
+            'data_publicacao': '14/11/2025',
+            'data_inicio_contagem': '17/11/2025',
+            'prazo_dias': 5,
+            'ultimo_dia': '24/11/2025',
+            'data_decurso': '25/11/2025',
+            'observacao_prazo': 'Certifico o decurso do prazo.',
+            'data': '02/12/2026',
+            'servidor': 'Ivan Guedes da Silva',
+            'servidor_cargo': 'Secretário em Substituição',
+        }))
+        self.assertIn(
+            'CERTIDÃO DE DECURSO DE PRAZO SOBRE PEDIDO DE ADJUDICAÇÃO',
+            html,
+        )
+        self.assertIn('PROMOVENTE/EXEQUENTE', html)
+        self.assertIn('PROMOVIDO/EXECUTADO', html)
+        self.assertIn('evento 80', html)
+        self.assertNotIn('RECORRENTE', html)

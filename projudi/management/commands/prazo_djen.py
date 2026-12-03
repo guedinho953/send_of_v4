@@ -416,7 +416,14 @@ class Command(BaseCommand):
         elif options['tipo'] != 'inominado':
             texto_certidao = _texto_publico_prazo(
                 res, info, options, tempestivo=tempestivo)
-            template_nome = 'Certidão de Prazo — Modelo Base'
+            template_por_tipo = {
+                'decurso_manifestacao_adjudicacao': (
+                    'Certidão de Decurso do Prazo sobre Pedido de Adjudicação'),
+                'pagamento_impugnacao_penhora': (
+                    'Certidão de Decurso de Prazo — Penhora'),
+            }
+            template_nome = template_por_tipo.get(
+                options['tipo'], 'Certidão de Prazo — Modelo Base')
 
         self.stdout.write('=' * 70)
         self.stdout.write('CONTAGEM DJEN — ' + str(info['label']).upper())
@@ -820,6 +827,26 @@ class Command(BaseCommand):
             ctx.setdefault(chave, valor)
         for chave, valor in resultado_inominado.items():
             ctx.setdefault(chave, valor)
+        # Layouts do win usam estes nomes. Mantém compatibilidade com os
+        # modelos antigos, que simplesmente ignoram os campos extras.
+        ctx.setdefault(
+            'promovente',
+            ctx.get('exequente_nome') or ctx.get('autor_nome') or '',
+        )
+        ctx.setdefault(
+            'executado',
+            ctx.get('executado_nome') or ctx.get('reu_nome') or '',
+        )
+        ctx.setdefault(
+            'evento_penhora',
+            options.get('evento_origem')
+            or options.get('evento_intimacao') or '',
+        )
+        ctx.setdefault(
+            'evento_adjudicacao',
+            options.get('evento_origem')
+            or options.get('evento_intimacao') or '',
+        )
         # Recursos comuns de qualquer certidão: partes, CPF/CNPJ,
         # endereços, advogado/OAB, distribuição e valores do processo.
         try:
