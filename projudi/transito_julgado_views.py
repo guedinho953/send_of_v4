@@ -316,7 +316,7 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
                 getattr(request.user, 'full_name', '')
                 or getattr(request.user, 'get_full_name', lambda: '')()
                 or getattr(request.user, 'email', '')
-            ).lower()
+            )
             html = html_certidao_padrao(
                 intro,
                 titulo='CERTIDÃO DE RENÚNCIA AO PRAZO RECURSAL',
@@ -611,7 +611,7 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             getattr(request.user, 'full_name', '')
             or getattr(request.user, 'get_full_name', lambda: '')()
             or getattr(request.user, 'email', '')
-        ).lower()
+        )
         contexto = {
             'processo': resultado['processo'],
             'parte': rotulo,
