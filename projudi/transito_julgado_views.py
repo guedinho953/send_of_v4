@@ -417,12 +417,18 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
         )
         previsao = None
         pendentes = []
+        if escopo == 'res':
+            parte_relacao = 'PARTE(S) RÉ(S)'
+        elif escopo == 'autores':
+            parte_relacao = 'PARTE(S) AUTORA(S)'
+        else:
+            parte_relacao = 'TODAS AS PARTES'
         if ocorrido:
             intro = (
-                'Certifico para os devidos fins o Trânsito em Julgado do '
-                f'Processo n° {resultado["processo"]}, tendo em vista o '
-                'decurso do prazo de 10 (dez) dias úteis para '
-                f'{rotulo}, conforme as observações a seguir:'
+                'Certifico para os devidos fins o TRÂNSITO EM JULGADO do '
+                f'Processo n° {resultado["processo"]}, EM RELAÇÃO À '
+                f'{parte_relacao}, tendo em vista o decurso do prazo de '
+                '10 (dez) dias úteis, conforme as observações a seguir:'
             )
             titulo = 'CERTIDÃO DE TRÂNSITO EM JULGADO'
         else:
@@ -435,10 +441,11 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             ]
             previsao = max(datas) if datas else None
             intro = (
-                'Certifico para os devidos fins que o Trânsito em Julgado '
-                f'do Processo n° {resultado["processo"]}, para {rotulo}, '
-                'ainda NÃO OCORREU, tendo em vista o decurso do prazo de '
-                '10 (dez) dias úteis, conforme as observações a seguir:'
+                'Certifico para os devidos fins que NÃO HOUVE O TRÂNSITO '
+                f'EM JULGADO do Processo n° {resultado["processo"]}, EM '
+                f'RELAÇÃO À {parte_relacao}, tendo em vista o decurso do '
+                'prazo de 10 (dez) dias úteis, conforme as observações a '
+                'seguir:'
             )
             if previsao:
                 previsao_txt = (
@@ -467,21 +474,6 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
                     f'recurso da parte: {nomes_ren}.'
                 )
             titulo = 'CERTIDÃO DE PREVISÃO DE TRÂNSITO EM JULGADO'
-
-        if escopo == 'res':
-            sufixo_escopo = ' — PARTE RÉ'
-            sufixo_conclusao = ' PARA A PARTE RÉ'
-        elif escopo == 'autores':
-            sufixo_escopo = ' — PARTE AUTORA'
-            sufixo_conclusao = ' PARA A PARTE AUTORA'
-        else:
-            sufixo_escopo = ''
-            sufixo_conclusao = ''
-        titulo += sufixo_escopo
-        conclusao_certidao = (
-            'HOUVE TRÂNSITO EM JULGADO'
-            if ocorrido else 'NÃO HOUVE TRÂNSITO EM JULGADO'
-        ) + sufixo_conclusao
 
         linhas = []
         for p in alvo:
@@ -531,8 +523,6 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             'processo': resultado['processo'],
             'parte': rotulo,
             'titulo_certidao': titulo,
-            'conclusao_certidao': conclusao_certidao,
-            'conclusao_ok': ocorrido,
             'intro': intro,
             'detalhes': mark_safe(detalhes),
             'observacao_prazo': mark_safe(observacao),

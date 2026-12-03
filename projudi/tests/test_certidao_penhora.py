@@ -112,8 +112,6 @@ class CertidaoDecursoPenhoraTest(TestCase):
                 'Certifico para os devidos fins o Trânsito em Julgado do '
                 'Processo n° 0003202-71.2026.8.05.0191.'
             ),
-            'conclusao_certidao': 'NÃO HOUVE TRÂNSITO EM JULGADO',
-            'conclusao_ok': False,
             'detalhes': (
                 '<table><tr><td>FACEBOOK</td><td>TRANSITADO</td>'
                 '<td>16/11/2026</td><td>02/12/2026</td>'
@@ -125,6 +123,6 @@ class CertidaoDecursoPenhoraTest(TestCase):
         }))
         self.assertIn('CERTIDÃO DE TRÂNSITO EM JULGADO', html)
         self.assertIn('TRANSITADO', html)
-        self.assertIn('CONCLUSÃO: NÃO HOUVE TRÂNSITO EM JULGADO', html)
+        self.assertNotIn('CONCLUSÃO', html)
         self.assertNotIn('ADJUDICAÇÃO', html)
         self.assertNotIn('Certifico o decurso do prazo Certifico', html)

@@ -1266,8 +1266,8 @@ informações complementares:
 
 - tempestividade: **TEMPESTIVO** ou **INTEMPESTIVO**;
 - decurso: **HOUVE O DECURSO DO PRAZO**;
-- trânsito: **HOUVE TRÂNSITO EM JULGADO** ou
-  **NÃO HOUVE TRÂNSITO EM JULGADO**.
+- trânsito: a conclusão fica no próprio texto da certidão, não em um
+  bloco separado.
 
 O restante fica como fundamentação: partes, eventos, intimação, prazo,
 termo final e decurso.
@@ -1300,33 +1300,38 @@ Testes locais:
 
 ## 31. Trânsito por escopo de parte
 
-Quando a certidão é emitida apenas para um polo, o título e a conclusão
-agora deixam isso explícito.
-
-### Parte ré
+A certidão de trânsito não usa mais bloco de conclusão separado. O
+próprio texto informa o objeto:
 
 ```text
-CERTIDÃO DE TRÂNSITO EM JULGADO — PARTE RÉ
-CONCLUSÃO: HOUVE TRÂNSITO EM JULGADO PARA A PARTE RÉ
+TRÂNSITO EM JULGADO do Processo n° ..., EM RELAÇÃO À PARTE(S) RÉ(S),
+tendo em vista o decurso do prazo de 10 (dez) dias úteis...
 ```
 
-### Parte autora
+Para a parte autora:
 
 ```text
-CERTIDÃO DE TRÂNSITO EM JULGADO — PARTE AUTORA
-CONCLUSÃO: HOUVE TRÂNSITO EM JULGADO PARA A PARTE AUTORA
+TRÂNSITO EM JULGADO do Processo n° ..., EM RELAÇÃO À PARTE(S) AUTORA(S)...
 ```
 
-### Todas as partes
-
-Continua:
+Para todas as partes:
 
 ```text
-CERTIDÃO DE TRÂNSITO EM JULGADO
-CONCLUSÃO: HOUVE TRÂNSITO EM JULGADO
+TRÂNSITO EM JULGADO do Processo n° ..., EM RELAÇÃO A TODAS AS PARTES...
 ```
 
-O mesmo sufixo é aplicado quando o trânsito ainda não ocorreu.
+Quando ainda não ocorreu:
+
+```text
+NÃO HOUVE O TRÂNSITO EM JULGADO do Processo n° ..., EM RELAÇÃO À
+PARTE(S) RÉ(S)...
+```
+
+Migração:
+
+```text
+processes/0049_transito_sem_conclusao.py
+```
 
 Testes locais:
 
