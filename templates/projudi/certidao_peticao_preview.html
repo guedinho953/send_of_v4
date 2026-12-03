@@ -134,6 +134,34 @@
             para ciência da certidão em <strong>5 dias úteis</strong>.
             Confira o nome da parte antes de executar a ação no Projudi.
         </div>
+        {% elif item.pode_intimar_ciencia %}
+        <div style="margin-bottom:12px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:10px 12px; font-size:12px; color:#1e40af; line-height:1.5;">
+            <strong>Intimação eletrônica para ciência da certidão.</strong>
+            Escolha o polo e o prazo. A intimação será registrada em
+            movimentação separada da juntada.
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                <label style="font-size:11px; font-weight:600; color:#374151;">
+                    Polo:
+                    <select name="polo_intimacao" style="padding:5px 7px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+                        <option value="autores">Autoras / Autores</option>
+                        <option value="res">Réus / Rés</option>
+                    </select>
+                </label>
+                <label style="font-size:11px; font-weight:600; color:#374151;">
+                    Prazo:
+                    <select name="prazo_intimacao" style="padding:5px 7px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+                        <option value="5" selected>5 dias úteis</option>
+                        <option value="10">10 dias úteis</option>
+                        <option value="15">15 dias úteis</option>
+                    </select>
+                </label>
+            </div>
+            <label style="display:block; font-size:11px; font-weight:600; color:#374151; margin-top:8px;">
+                Observação da intimação:
+                <textarea name="observacao_ciencia" rows="2" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">Intime-se a parte para ciência da certidão, conforme certidão em anexo.</textarea>
+            </label>
+            <input type="hidden" name="intimacao_ciencia" value="1">
+        </div>
         {% elif item.eh_recurso %}
         <div style="margin-bottom:12px; background:#fef3c7; border-left:4px solid #f59e0b; border-radius:6px; padding:10px 12px; font-size:12px; color:#92400e; line-height:1.5;">
             <strong>Não foi possível identificar a situação da certidão.</strong>
@@ -190,6 +218,16 @@
                 📨 Apenas intimar exequente (5 dias)
                 {% else %}
                 📎📨 Juntar certidão + intimar exequente (5 dias)
+                {% endif %}
+            </button>
+            {% elif item.pode_intimar_ciencia %}
+            <button type="submit" name="acao" value="{% if documento.exported_to_projudi %}intimar{% else %}juntar_intimar{% endif %}"
+                    class="btn" style="background:#1d4ed8; border-color:#1d4ed8;"
+                    onclick="return confirm('{% if documento.exported_to_projudi %}Intimar a parte selecionada para ciência da certidão?{% else %}Juntar a certidão e intimar a parte selecionada para ciência?{% endif %}');">
+                {% if documento.exported_to_projudi %}
+                📨 Apenas intimar para ciência da certidão
+                {% else %}
+                📎📨 Juntar certidão + intimar para ciência
                 {% endif %}
             </button>
             {% elif item.eh_embargos and documento.exported_to_projudi %}

@@ -1445,3 +1445,30 @@ Testes locais:
 ```text
 51 testes OK
 ```
+
+## 35. Intimação para ciência da certidão
+
+Na prévia de certidões genéricas — inclusive trânsito em julgado — agora
+existe a opção de **juntar a certidão e já intimar eletronicamente** a
+parte para ciência.
+
+A prévia permite escolher:
+
+- polo: autoras/autores ou rés/réus;
+- prazo: 5, 10 ou 15 dias úteis;
+- observação da intimação.
+
+Observação padrão:
+
+```text
+Intime-se a parte para ciência da certidão, conforme certidão em anexo.
+```
+
+A intimação usa o fluxo eletrônico (`executar_com_intimacao`). Se a
+certidão já estiver juntada, aparece apenas a opção de intimar.
+
+Testes locais:
+
+```text
+51 testes OK
+```

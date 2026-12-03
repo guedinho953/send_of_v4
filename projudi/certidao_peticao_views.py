@@ -1314,6 +1314,9 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
                     ))
                     or (eh_embargos and situacao_embargos == 'tempestivo')
                 ),
+                'pode_intimar_ciencia': not (
+                    eh_recurso or eh_embargos
+                ),
                 'polo_recorrente': polo_recorrente,
                 'tipo_label': info['label'],
                 'situacao_label': situacao_label,
@@ -1454,6 +1457,9 @@ class CertidaoPeticaoPreviewView(LoginRequiredMixin, TemplateView):
                     or (eh_embargos and situacao_embargos == 'tempestivo')
                     or eh_credito
                 ),
+                'pode_intimar_ciencia': not (
+                    eh_recurso or eh_embargos or eh_credito
+                ),
                 'polo_recorrente': '',
                 'tipo_label': rotulo,
                 'situacao_label': situacao_label,
@@ -1535,13 +1541,16 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
         if acao not in ('juntar', 'intimar', 'juntar_intimar'):
             messages.error(request, 'Ação inválida.')
             return self._preview_redirect(doc)
+        intimacao_ciencia = (
+            request.POST.get('intimacao_ciencia') == '1'
+        )
         if acao in ('intimar', 'juntar_intimar') and not (
-                eh_recurso or eh_embargos or eh_credito):
+                eh_recurso or eh_embargos or eh_credito or intimacao_ciencia):
             messages.error(
                 request,
                 'A intimação só se aplica às certidões de recurso '
-                'inominado, de impugnação/embargos à execução e de '
-                'crédito.'
+                'inominado, de impugnação/embargos à execução, de '
+                'crédito ou quando marcada a intimação para ciência.'
             )
             return self._preview_redirect(doc)
 
@@ -1585,7 +1594,7 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
                     evento_impugnacao = m_evento.group(1)
 
         if (acao in ('intimar', 'juntar_intimar')
-                and eh_recurso
+                and eh_recurso and not intimacao_ciencia
                 and situacao_recurso not in (
                     'preparo', 'intempestivo', 'gratuidade',
                 )):
@@ -1597,7 +1606,7 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
             )
             return self._preview_redirect(doc)
         if (acao in ('intimar', 'juntar_intimar')
-                and eh_embargos
+                and eh_embargos and not intimacao_ciencia
                 and situacao_embargos != 'tempestivo'):
             messages.warning(
                 request,
@@ -1756,7 +1765,25 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
                 f' (evento {evento_recurso})' if evento_recurso else ''
             )
 
-            if eh_credito:
+            if intimacao_ciencia:
+                observacao_intimacao = (
+                    (request.POST.get('observacao_ciencia') or '').strip()
+                    or (
+                        'Intime-se a parte para ciência da certidão, '
+                        'conforme certidão em anexo.'
+                    )
+                )
+                prazo_dias = (
+                    (request.POST.get('prazo_intimacao') or '5').strip()
+                )
+                prazo_codigo = {
+                    '5': '2', '10': '3', '15': '4',
+                }.get(prazo_dias, '2')
+                rotulo_intimacao = (
+                    'parte para ciência da certidão em '
+                    f'{prazo_dias} dias úteis'
+                )
+            elif eh_credito:
                 observacao_intimacao = (
                     'Intime-se o(a) exequente/promovente para ciência da '
                     'Certidão de Crédito, conforme certidão em anexo.'
