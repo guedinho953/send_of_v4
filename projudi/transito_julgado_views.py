@@ -468,6 +468,21 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
                 )
             titulo = 'CERTIDÃO DE PREVISÃO DE TRÂNSITO EM JULGADO'
 
+        if escopo == 'res':
+            sufixo_escopo = ' — PARTE RÉ'
+            sufixo_conclusao = ' PARA A PARTE RÉ'
+        elif escopo == 'autores':
+            sufixo_escopo = ' — PARTE AUTORA'
+            sufixo_conclusao = ' PARA A PARTE AUTORA'
+        else:
+            sufixo_escopo = ''
+            sufixo_conclusao = ''
+        titulo += sufixo_escopo
+        conclusao_certidao = (
+            'HOUVE TRÂNSITO EM JULGADO'
+            if ocorrido else 'NÃO HOUVE TRÂNSITO EM JULGADO'
+        ) + sufixo_conclusao
+
         linhas = []
         for p in alvo:
             def _data(valor):
@@ -516,10 +531,7 @@ class TransitoJulgadoCertidaoView(LoginRequiredMixin, View):
             'processo': resultado['processo'],
             'parte': rotulo,
             'titulo_certidao': titulo,
-            'conclusao_certidao': (
-                'HOUVE TRÂNSITO EM JULGADO'
-                if ocorrido else 'NÃO HOUVE TRÂNSITO EM JULGADO'
-            ),
+            'conclusao_certidao': conclusao_certidao,
             'conclusao_ok': ocorrido,
             'intro': intro,
             'detalhes': mark_safe(detalhes),

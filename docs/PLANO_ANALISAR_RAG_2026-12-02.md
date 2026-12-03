@@ -1297,3 +1297,39 @@ Testes locais:
 ```text
 50 testes OK
 ```
+
+## 31. Trânsito por escopo de parte
+
+Quando a certidão é emitida apenas para um polo, o título e a conclusão
+agora deixam isso explícito.
+
+### Parte ré
+
+```text
+CERTIDÃO DE TRÂNSITO EM JULGADO — PARTE RÉ
+CONCLUSÃO: HOUVE TRÂNSITO EM JULGADO PARA A PARTE RÉ
+```
+
+### Parte autora
+
+```text
+CERTIDÃO DE TRÂNSITO EM JULGADO — PARTE AUTORA
+CONCLUSÃO: HOUVE TRÂNSITO EM JULGADO PARA A PARTE AUTORA
+```
+
+### Todas as partes
+
+Continua:
+
+```text
+CERTIDÃO DE TRÂNSITO EM JULGADO
+CONCLUSÃO: HOUVE TRÂNSITO EM JULGADO
+```
+
+O mesmo sufixo é aplicado quando o trânsito ainda não ocorreu.
+
+Testes locais:
+
+```text
+50 testes OK
+```
