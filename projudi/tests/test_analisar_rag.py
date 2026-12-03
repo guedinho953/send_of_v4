@@ -663,3 +663,22 @@ class AnalisarRagTest(TestCase):
             ),
             'Divergência nos eventos 111/112 e 130.',
         )
+
+    def test_evento_da_peticao_para_manifestacao(self):
+        from expedir_rapido import (
+            _extrair_evento_peticao, _preencher_observacao_eventos,
+        )
+
+        texto = (
+            'Intime-se a parte autora para se manifestar sobre a petição '
+            'do evento 29, no prazo de 05 dias.'
+        )
+        self.assertEqual(_extrair_evento_peticao(texto), '29')
+        self.assertEqual(
+            _preencher_observacao_eventos(
+                'Manifeste-se sobre a petição do evento '
+                '{{evento_peticao_ou_retro}}.',
+                texto,
+            ),
+            'Manifeste-se sobre a petição do evento 29.',
+        )

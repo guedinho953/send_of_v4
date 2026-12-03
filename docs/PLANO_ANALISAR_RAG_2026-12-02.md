@@ -1157,3 +1157,40 @@ Testes locais:
 ```text
 47 testes OK
 ```
+
+## 27. RAG de intimação sobre petição
+
+Processo:
+
+```text
+0003769-05.2026.8.05.0191
+```
+
+RAG criada:
+
+```text
+RAG #2655
+tipo: intimacao_eletronica
+codigo_mov: 581
+polo: autores
+prazo: 2 (5 dias)
+motivo: 3
+fluxo: analisar (com fallback)
+```
+
+Observação:
+
+```text
+Intime-se a parte autora, através de sua defesa, para se manifestar sobre
+a petição do evento {{evento_peticao_ou_retro}}, no prazo de 05 dias.
+```
+
+O placeholder `{{evento_peticao_ou_retro}}` procura o evento ligado a
+“petição” ou “protocolo” no documento atual. Se não houver, usa `retro`.
+Não usa o primeiro evento do despacho.
+
+Testes locais:
+
+```text
+48 testes OK
+```

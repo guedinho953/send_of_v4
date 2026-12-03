@@ -148,6 +148,7 @@ RAG 2647 — intimação da parte autora com evento
 RAG 2648 — intimação do executado para cumprimento de sentença
 RAG 2650 — remessa à contadoria
 RAG 2651 — remessa à contadoria com vários eventos
+RAG 2655 — intimação da parte autora sobre petição (evento automático)
 ```
 
 Primeiro rode em modo de conferência:

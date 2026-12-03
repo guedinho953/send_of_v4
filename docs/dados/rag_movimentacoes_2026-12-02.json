@@ -1,5 +1,5 @@
 {
-  "exported_at": "2026-12-02T19:35:39",
+  "exported_at": "2026-12-03T14:29:59",
   "templates": [],
   "rags": [
     {
@@ -194,6 +194,52 @@
         }
       ],
       "processo": "0001186-47.2026.8.05.0191",
+      "suggested_templates": []
+    },
+    {
+      "oficio": "",
+      "despacho_ato": "INTIMAÇÃO DA PARTE AUTORA — MANIFESTAÇÃO SOBRE PETIÇÃO",
+      "despacho_observacao": "Intime-se a parte autora, através de sua defesa, para se manifestar sobre a petição do evento 29, no prazo de 05 dias.",
+      "despacho_data": "",
+      "despacho_autor": "",
+      "evento_despacho": "",
+      "evento_peticao": "",
+      "evento_intimacao": "",
+      "intimacoes": [],
+      "import_key": "send_of_v4:local:2655",
+      "cumprimentos": [],
+      "documentos": [],
+      "tipo_certidao": "",
+      "tipo_localizador": "",
+      "localizador": "",
+      "tipo_conclusao": "",
+      "juiz_conclusao": "",
+      "situacao_recurso": "",
+      "seguranca_juizo": "",
+      "similaridade_minima": 40,
+      "acoes_fluxo": [],
+      "prazo_dias": null,
+      "data_protocolo": "",
+      "modo_saida": "certidao",
+      "observacao_tempestiva": "",
+      "observacao_intempestiva": "",
+      "active": true,
+      "frases_bloqueio": [],
+      "exigir_todas_frases": false,
+      "sequencia_cumprimento": [
+        {
+          "polo": "autores",
+          "tipo": "intimacao_eletronica",
+          "fluxo": "analisar",
+          "codigo_mov": "581",
+          "observacao": "Intime-se a parte autora, através de sua defesa, para se manifestar sobre a petição do evento {{evento_peticao_ou_retro}}, no prazo de 05 dias.",
+          "descricao_mov": "Intimação",
+          "fluxo_fallback": true,
+          "prazo_intimacao": "2",
+          "motivo_intimacao": "3"
+        }
+      ],
+      "processo": "0003769-05.2026.8.05.0191",
       "suggested_templates": []
     }
   ],

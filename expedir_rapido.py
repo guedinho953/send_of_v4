@@ -1925,6 +1925,44 @@ def _extrair_evento_divergencia(texto: str) -> str:
     return melhor[0]
 
 
+def _extrair_evento_peticao(texto: str) -> str:
+    """Evento citado junto de petição/protocolo, para intimação da parte."""
+    if not texto:
+        return ''
+    termos = re.compile(
+        r'peti[çc][aã]o|peticao|protocolo', re.IGNORECASE)
+    direto = re.search(
+        r'(?:peti[çc][aã]o|peticao|protocolo)'
+        r'[^.\n;]{0,140}?eventos?\s*(?:n[ºo°]?\s*)?(\d+)',
+        texto, re.IGNORECASE,
+    )
+    if direto:
+        return direto.group(1)
+    reverso = re.search(
+        r'eventos?\s*(?:n[ºo°]?\s*)?(\d+)'
+        r'[^.\n;]{0,140}?(?:peti[çc][aã]o|peticao|protocolo)',
+        texto, re.IGNORECASE,
+    )
+    if reverso:
+        return reverso.group(1)
+    eventos = []
+    for match in re.finditer(
+            r'eventos?\s*(?:n[ºo°]?\s*)?([^.\n;,]{0,40})',
+            texto, re.IGNORECASE):
+        pos = match.start()
+        for numero in re.findall(r'\d+', match.group(1)):
+            eventos.append((numero, pos))
+            break
+    marcas = [m.start() for m in termos.finditer(texto)]
+    if not eventos or not marcas:
+        return ''
+    melhor = min(
+        eventos,
+        key=lambda item: min(abs(item[1] - marca) for marca in marcas),
+    )
+    return melhor[0]
+
+
 def _citacao_evento_divergencia(valor: str) -> str:
     valor = (valor or '').strip()
     if not valor:
@@ -1984,6 +2022,8 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
       {{evento_divergencia_ou_retro}} → idem, mas usa 'retro' se não achar
       {{evento_divergencia_citacao}} → 'no evento 19' ou 'nos eventos 19 e 20'
       {{evento_divergencia_condicional}} → frase com esse evento, se houver
+      {{evento_peticao}} → evento ligado à petição/protocolo
+      {{evento_peticao_ou_retro}} → idem, mas usa 'retro' se não achar
 
     Placeholders de prazo:
       {{prazo}}       → primeiro prazo em dias; sem prazo no texto usa 5
@@ -1994,6 +2034,7 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
         return obs
 
     evento_divergencia = _extrair_evento_divergencia(texto)
+    evento_peticao = _extrair_evento_peticao(texto)
     eventos = _extrair_eventos_despacho(texto)
     if not eventos:
         obs = (obs.replace('{{evento_autora}}', '')
@@ -2003,6 +2044,9 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
                   .replace('{{evento_divergencia_ou_retro}}', 'retro')
                   .replace('{{evento_divergencia_citacao}}', 'no evento retro')
                   .replace('{{evento_divergencia}}', '')
+                  .replace('{{evento_peticao_ou_retro}}',
+                           evento_peticao or 'retro')
+                  .replace('{{evento_peticao}}', evento_peticao or '')
                   .replace('{{evento}}', '')
                   .replace('{{eventos}}', ''))
     else:
@@ -2025,6 +2069,9 @@ def _preencher_observacao_eventos(obs: str, texto: str) -> str:
                            _citacao_evento_divergencia(evento_divergencia))
                   .replace('{{evento_divergencia}}',
                            evento_divergencia or '')
+                  .replace('{{evento_peticao_ou_retro}}',
+                           evento_peticao or 'retro')
+                  .replace('{{evento_peticao}}', evento_peticao or '')
                   .replace('{{evento}}', primeiro)
                   .replace('{{eventos}}', todos))
 
