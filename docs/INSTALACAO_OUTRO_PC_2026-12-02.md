@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-60572ed fix: esclarece certidao de objeto e pe e porte de remessa
+dfdc63b feat: relatorio identifica itens e permite selecao final
 ```
 
 Base usada para gerar o pacote:
