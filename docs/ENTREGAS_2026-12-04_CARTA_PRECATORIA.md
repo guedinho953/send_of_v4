@@ -49,6 +49,15 @@ Na tela **Expedir ofícios pendentes**, o destinatário pode ser:
 O e-mail e o endereço são passados ao modelo. Se faltarem, o sistema emite
 aviso no log da expedição.
 
+Ao informar/selecionar o destinatário, a expedição filtra a lista de
+ofícios pelo nome dele. Exemplo: se for informado
+`Vara Criminal de Serra Talhada`, somente as linhas desse juízo são
+processadas; ofícios de outro fórum/varas são ignorados.
+
+O campo Nome/Órgão também aceita o nome de uma parte (autora, réu,
+vítima, exequente, executado, autor do fato etc.), quando o ofício for
+dirigido a ela.
+
 ## Tipo de ofício
 
 O dashboard agora tem a opção:

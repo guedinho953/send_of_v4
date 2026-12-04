@@ -119,3 +119,38 @@ class OficioCartaPrecatoriaTest(TestCase):
         self.assertIn('vara.teste@tjba.jus.br', html)
         self.assertIn('Rua Teste, 28, Centro', html)
         self.assertIn('evento n. <strong>00</strong>', html)
+
+
+class FiltroDestinatarioPrecatoriaTest(TestCase):
+    def test_filtra_somente_o_forum_informado(self):
+        from expedir_oficios_por_tipo import (
+            DESTINATARIO_OVERRIDE,
+            _item_corresponde,
+        )
+
+        DESTINATARIO_OVERRIDE.update({
+            'nome': 'Vara Criminal de Serra Talhada',
+        })
+        try:
+            linha_certa = {
+                'rowText': (
+                    'Ofício de Carta Precatória — '
+                    'Vara Criminal de Serra Talhada'
+                ),
+                'selected': 'Ofício — Carta Precatória',
+            }
+            linha_errada = {
+                'rowText': (
+                    'Ofício de Carta Precatória — '
+                    'Fórum da Comarca de Paulo Afonso'
+                ),
+                'selected': 'Ofício — Carta Precatória',
+            }
+            self.assertTrue(
+                _item_corresponde(linha_certa, 'CARTA PRECATÓRIA')
+            )
+            self.assertFalse(
+                _item_corresponde(linha_errada, 'CARTA PRECATÓRIA')
+            )
+        finally:
+            DESTINATARIO_OVERRIDE.clear()

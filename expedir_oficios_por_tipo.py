@@ -266,6 +266,31 @@ def _chave_item(item):
     ])
 
 
+def _corresponde_destinatario(item):
+    """Confere se a linha do ofício é do destinatário informado.
+
+    Quando o usuário informa/Seleciona, por exemplo, "Vara Criminal de
+    Serra Talhada", a expedição não pode pegar outro fórum/varas.
+    """
+    nome = (DESTINATARIO_OVERRIDE or {}).get('nome', '').strip()
+    if not nome:
+        return True
+    alvo = _normalizar(nome)
+    if not alvo:
+        return True
+    texto = _normalizar(' '.join([
+        item.get('rowText') or '',
+        item.get('procText') or '',
+        item.get('selected') or '',
+    ]))
+    if alvo in texto:
+        return True
+    destino = _normalizar(
+        _destinatario_item(item, 'CARTA PRECATÓRIA') or ''
+    )
+    return bool(destino and (alvo in destino or destino in alvo))
+
+
 def _item_corresponde(item, tipo):
     """True se a linha pertence ao tipo pedido.
 
@@ -277,6 +302,11 @@ def _item_corresponde(item, tipo):
     termos = _termos_busca(tipo)
     if not termos:
         return True
+
+    # Carta Precatória: se o destinatário foi informado, filtra pelo nome
+    # dele na linha do ofício (Fórum/Vara/Comarca), evitando outro juízo.
+    if _eh_precatoria(tipo) and not _corresponde_destinatario(item):
+        return False
 
     # "Ofício comum" não pode casar com "Ofício CIAP"/"Ofício RPV" apenas
     # porque os três começam com "Ofício".
