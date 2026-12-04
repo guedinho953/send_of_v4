@@ -263,6 +263,46 @@ class CustasFasesTest(TestCase):
         self.assertNotContains(resposta, 'incluir_ato_')
         self.assertContains(resposta, 'O sistema sugere os atos')
 
+    def test_view_fases_importa_processo_ausente_do_projudi(self):
+        from unittest.mock import patch
+
+        from base.utils import normalize_process_number
+        from processes.models import Movement, Process
+
+        numero = '0001445-42.2026.8.05.0191'
+        processo = Process.objects.create(
+            number=numero,
+            number_normalized=normalize_process_number(numero),
+            tenant=self.tenant,
+            status='analyzing',
+            value=Decimal('10000'),
+            projudi_url=(
+                'https://projudi.tjba.jus.br/projudi/listagens/'
+                'DadosProcesso?numeroProcesso=41020262225304'
+            ),
+        )
+        Movement.objects.create(
+            process=processo,
+            tenant=self.tenant,
+            event_number='1',
+            act_description='RECURSO INOMINADO',
+            act_normalized='RECURSO INOMINADO',
+        )
+        with patch(
+            'projudi.custas_views._importar_processo_do_projudi',
+            return_value=(processo, ''),
+        ):
+            resposta = self.client.post(
+                reverse('projudi:custas_fases'),
+                {
+                    'acao': 'analisar',
+                    'processo': '00014454220268050191',
+                },
+            )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertTrue(resposta.context['detectado']['recurso'])
+        self.assertEqual(resposta.context['valor_causa'], '10000.00')
+
     def test_view_fases_relatorio_tem_checkboxes_pre_marcados(self):
         resposta = self.client.post(
             reverse('projudi:custas_fases'),

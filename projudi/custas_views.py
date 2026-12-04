@@ -80,6 +80,129 @@ def _parse_valor(texto):
         raise ValueError('Valor da causa inválido.') from exc
 
 
+def _valor_causa_do_html(html):
+    try:
+        from bs4 import BeautifulSoup
+        texto = BeautifulSoup(html or '', 'html.parser').get_text(' ', strip=True)
+    except Exception:
+        texto = html or ''
+    texto = re.sub(r'\s+', ' ', texto)
+    match = re.search(
+        r'Valor\s+da\s+Causa\s*:?\s*R?\$?\s*([\d.]+,\d{2})',
+        texto,
+        re.I,
+    )
+    if not match:
+        return None
+    try:
+        return Decimal(match.group(1).replace('.', '').replace(',', '.'))
+    except InvalidOperation:
+        return None
+
+
+def _importar_processo_do_projudi(user, numero):
+    """Localiza no Projudi, cadastra o processo e importa movimentações."""
+    from base.utils import normalize_process_number
+    from bs4 import BeautifulSoup
+    from processes.models import Movement, Process
+
+    from .processo_lookup import localizar_processo
+    from .services import ProjudiService
+    from .transito_julgado_service import TransitoJulgadoService
+
+    digitos = normalize_process_number(numero).zfill(20)
+    tenant = getattr(user, 'tenant', None)
+    if not tenant:
+        return None, 'Usuário sem unidade/tenant configurada.'
+
+    localizado = localizar_processo(user, digitos)
+    if not localizado:
+        return None, (
+            'Processo não localizado no Projudi. Confira o número e '
+            'sincronize a sessão do Projudi.'
+        )
+
+    processo = (
+        Process.objects.filter(number_normalized=digitos).first()
+        or Process.objects.filter(number=localizado['numero']).first()
+    )
+    if processo is None:
+        processo = Process.objects.create(
+            number=localizado['numero'],
+            number_normalized=normalize_process_number(localizado['numero']),
+            tenant=tenant,
+            status='analyzing',
+            projudi_url=localizado['url'],
+        )
+    else:
+        processo.number = localizado['numero']
+        processo.number_normalized = normalize_process_number(localizado['numero'])
+        processo.projudi_url = localizado['url']
+        processo.tenant = tenant
+        processo.save(update_fields=[
+            'number', 'number_normalized', 'projudi_url', 'tenant',
+        ])
+
+    resultado = ProjudiService(user)._get_session_from_cookies()
+    if not resultado:
+        return processo, (
+            'Processo cadastrado, mas a sessão do Projudi não está '
+            'disponível para importar as movimentações.'
+        )
+    session = resultado[0]
+
+    try:
+        resposta = session.get(localizado['url'], timeout=30)
+    except Exception as exc:
+        return processo, f'Erro ao abrir o processo no Projudi: {exc}'
+    if resposta.status_code != 200:
+        return processo, (
+            'Processo cadastrado, mas não foi possível abrir a página '
+            f'no Projudi (HTTP {resposta.status_code}).'
+        )
+
+    soup = BeautifulSoup(resposta.text, 'html.parser')
+    valor = _valor_causa_do_html(resposta.text)
+    if valor is not None:
+        processo.value = valor
+        processo.save(update_fields=['value'])
+
+    try:
+        movimentos = TransitoJulgadoService(user)._movimentacoes(soup)
+    except Exception:
+        movimentos = []
+
+    for mov in movimentos:
+        texto = (mov.get('texto') or '').strip()
+        if not texto:
+            continue
+        upper = texto.upper()
+        meio = ''
+        if (
+            'AVISO DE RECEBIMENTO' in upper
+            or 'JUNTADA DE AR' in upper
+            or re.search(r'\bAR\b', upper)
+        ):
+            meio = 'ar'
+        elif 'MANDADO' in upper:
+            meio = 'mandado'
+        links = mov.get('links') or []
+        Movement.objects.update_or_create(
+            process=processo,
+            event_number=str(mov.get('evento') or '')[:20],
+            defaults={
+                'tenant': tenant,
+                'act_description': texto,
+                'act_normalized': texto,
+                'act_date': mov.get('data'),
+                'communication_means': meio,
+                'document_url': (links[0] if links else '')[:500],
+            },
+        )
+
+    return processo, ''
+
+
 class CustasRecursoInominadoView(LoginRequiredMixin, View):
     template_name = 'projudi/custas_recurso_inominado.html'
 
@@ -164,21 +287,51 @@ class CustasFasesView(LoginRequiredMixin, View):
         acao = (request.POST.get('acao') or 'calcular').strip()
 
         if acao == 'analisar' and contexto['processo']:
-            numero = normalize_process_number(contexto['processo'])
+            numero = normalize_process_number(contexto['processo']).zfill(20)
             processo = (
                 Process.objects.filter(number_normalized=numero).first()
                 or Process.objects.filter(number__iexact=contexto['processo']).first()
             )
+
+            if (
+                processo is None
+                or not processo.movements.exists()
+                or processo.value is None
+            ):
+                importado, erro = _importar_processo_do_projudi(
+                    request.user, contexto['processo'])
+                if importado is not None:
+                    processo = importado
+                    if erro:
+                        messages.warning(request, erro)
+                    else:
+                        messages.success(
+                            request,
+                            f'Processo {processo.number} localizado no '
+                            f'Projudi e importado com '
+                            f'{processo.movements.count()} movimentação(ões).',
+                        )
+                elif erro:
+                    messages.warning(request, erro)
+
             if processo is None:
                 messages.warning(
                     request,
-                    'Processo não encontrado no banco local. Informe os '
-                    'dados manualmente.',
+                    'Processo não encontrado no banco local nem no Projudi. '
+                    'Confira o número, sincronize a sessão e tente novamente.',
                 )
             else:
+                if not processo.movements.exists():
+                    messages.warning(
+                        request,
+                        'O processo foi cadastrado, mas não há movimentações '
+                        'locais para a detecção automática. Ajuste os campos '
+                        'manualmente.',
+                    )
                 detectado = detectar_fases_processo(processo)
                 atos_detectados = detectado.get('atos') or {}
                 contexto.update({
+                    'processo': processo.number,
                     'valor_causa': (
                         str(detectado['valor_causa'])
                         if detectado['valor_causa'] else contexto['valor_causa']
@@ -197,7 +350,11 @@ class CustasFasesView(LoginRequiredMixin, View):
                     'atos_outros': _lista_atos(atos_detectados, 'outros'),
                     'detectado': detectado,
                 })
-                messages.info(request, 'Dados sugeridos pelas movimentações locais.')
+                if processo.movements.exists():
+                    messages.info(
+                        request,
+                        'Dados sugeridos pelas movimentações locais.',
+                    )
             return render(request, self.template_name, contexto)
 
         try:

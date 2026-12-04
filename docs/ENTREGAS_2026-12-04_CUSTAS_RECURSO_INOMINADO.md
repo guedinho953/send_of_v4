@@ -120,6 +120,11 @@ Na prévia por fases é possível informar o número do processo. O sistema
 tenta sugerir as fases pelas movimentações locais já sincronizadas, mas
 os campos podem ser ajustados manualmente.
 
+Se o processo ainda não estiver no banco local, a calculadora tenta
+localizá-lo automaticamente no Projudi, cadastra o processo, importa o
+valor da causa e as movimentações e faz a detecção. Isso exige que a
+sessão do Projudi esteja sincronizada.
+
 ## Relatório de cobrança
 
 As duas telas têm o botão **📄 Gerar relatório**:
@@ -166,7 +171,7 @@ está faltando.
 ## Testes
 
 ```text
-91 testes OK
+92 testes OK
 ```
 
 ## Migrações
