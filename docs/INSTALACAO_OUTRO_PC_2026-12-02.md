@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-b69343e fix: detalha contagem de AR e mandado
+881dcea fix: separa custas e taxa do recurso no relatorio
 ```
 
 Base usada para gerar o pacote:
