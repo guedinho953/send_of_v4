@@ -1,0 +1,306 @@
+"""Cálculo do preparo de Recurso Inominado — TJBA/Juizados (2026).
+
+Fonte:
+- Tabela de Custas TJBA 2026 (Decreto Judiciário nº 1075/2025), item I e
+  item VI, "c" (Recurso Inominado, código 40013).
+- Lei Estadual nº 12.373/2011, alterada pela Lei Estadual nº 14.806/2024.
+- Orientação COFIS/TJBA: no Recurso Inominado são devidos dois DAJEs:
+  um do recurso (item VI "c") e outro das custas do processo (item I,
+  calculadas sobre o valor da causa).
+
+Regra da nota I-12: as taxas devidas por cada recorrente são as do item
+VI "c" e as do item I, ressalvada a gratuidade da Justiça.
+"""
+from dataclasses import dataclass
+from decimal import Decimal, ROUND_HALF_UP
+
+CENTAVO = Decimal('0.01')
+
+
+@dataclass(frozen=True)
+class FaixaCustas:
+    limite_inferior: Decimal
+    limite_superior: Decimal | None
+    valor: Decimal
+    codigo: str
+
+    def contem(self, valor: Decimal) -> bool:
+        if valor < self.limite_inferior:
+            return False
+        return self.limite_superior is None or valor <= self.limite_superior
+
+
+FAIXAS_ITEM_I = (
+    FaixaCustas(Decimal('0'), Decimal('1500.00'), Decimal('211.02'), '32069'),
+    FaixaCustas(Decimal('1500.01'), Decimal('2500.00'), Decimal('363.98'), '32077'),
+    FaixaCustas(Decimal('2500.01'), Decimal('4000.00'), Decimal('567.78'), '32085'),
+    FaixaCustas(Decimal('4000.01'), Decimal('6000.00'), Decimal('844.40'), '32090'),
+    FaixaCustas(Decimal('6000.01'), Decimal('8000.00'), Decimal('1091.94'), '32093'),
+    FaixaCustas(Decimal('8000.01'), Decimal('11000.00'), Decimal('1310.32'), '32100'),
+    FaixaCustas(Decimal('11000.01'), Decimal('15000.00'), Decimal('1601.54'), '32107'),
+    FaixaCustas(Decimal('15000.01'), Decimal('19000.00'), Decimal('1892.70'), '32110'),
+    FaixaCustas(Decimal('19000.01'), Decimal('23000.00'), Decimal('2183.88'), '32115'),
+    FaixaCustas(Decimal('23000.01'), Decimal('28000.00'), Decimal('2475.06'), '32120'),
+    FaixaCustas(Decimal('28000.01'), Decimal('35000.00'), Decimal('2728.22'), '32123'),
+    FaixaCustas(Decimal('35000.01'), Decimal('45000.00'), Decimal('3288.56'), '32127'),
+    FaixaCustas(Decimal('45000.01'), Decimal('60000.00'), Decimal('3737.94'), '32131'),
+    FaixaCustas(Decimal('60000.01'), Decimal('70000.00'), Decimal('4393.16'), '32136'),
+    FaixaCustas(Decimal('70000.01'), Decimal('90000.00'), Decimal('5583.30'), '32140'),
+    FaixaCustas(Decimal('90000.01'), Decimal('120000.00'), Decimal('6784.46'), '32148'),
+    FaixaCustas(Decimal('120000.01'), Decimal('160000.00'), Decimal('8296.52'), '32158'),
+    FaixaCustas(Decimal('160000.01'), Decimal('210000.00'), Decimal('9227.06'), '32162'),
+    FaixaCustas(Decimal('210000.01'), Decimal('260000.00'), Decimal('10555.62'), '32166'),
+    FaixaCustas(Decimal('260000.01'), Decimal('350000.00'), Decimal('13558.50'), '32170'),
+    FaixaCustas(Decimal('350000.01'), Decimal('450000.00'), Decimal('16378.34'), '32180'),
+    FaixaCustas(Decimal('450000.01'), Decimal('550000.00'), Decimal('17361.06'), '32185'),
+    FaixaCustas(Decimal('550000.01'), Decimal('650000.00'), Decimal('18402.72'), '32230'),
+    FaixaCustas(Decimal('650000.01'), None, Decimal('19506.88'), '32222'),
+)
+
+RECURSO_INOMINADO = Decimal('616.30')
+CODIGO_RECURSO_INOMINADO = '40013'
+ANO_TABELA = 2026
+VIGENCIA_TABELA = '01/01/2026'
+
+
+def _moeda(valor: Decimal) -> Decimal:
+    return valor.quantize(CENTAVO, rounding=ROUND_HALF_UP)
+
+
+def faixa_por_valor_causa(valor_causa: Decimal) -> FaixaCustas:
+    for faixa in FAIXAS_ITEM_I:
+        if faixa.contem(valor_causa):
+            return faixa
+    raise ValueError('Valor da causa fora das faixas da Tabela I.')
+
+
+def _descricao_faixa(faixa: FaixaCustas) -> str:
+    if faixa.limite_superior is None:
+        return f'A partir de {formatar_brl(faixa.limite_inferior)}'
+    if faixa.limite_inferior == 0:
+        return f'Até {formatar_brl(faixa.limite_superior)}'
+    return (
+        f'De {formatar_brl(faixa.limite_inferior)} '
+        f'a {formatar_brl(faixa.limite_superior)}'
+    )
+
+
+def calcular_preparo_recurso_inominado(
+        valor_causa: Decimal, gratuidade: bool = False) -> dict:
+    """Calcula os dois DAJEs do preparo do Recurso Inominado.
+
+    Retorna valores em Decimal e também formatados para exibição.
+    """
+    valor_causa = _moeda(Decimal(valor_causa))
+    if valor_causa <= 0:
+        raise ValueError('O valor da causa deve ser maior que zero.')
+
+    if gratuidade:
+        return {
+            'valor_causa': valor_causa,
+            'gratuidade': True,
+            'custas_processo': Decimal('0.00'),
+            'codigo_custas': '',
+            'faixa': 'Gratuidade da Justiça',
+            'recurso': Decimal('0.00'),
+            'codigo_recurso': '',
+            'total': Decimal('0.00'),
+            'dois_dajes': False,
+            'observacao': (
+                'Beneficiário da gratuidade da Justiça: não há preparo '
+                'a recolher, ressalvada a revogação do benefício.'
+            ),
+        }
+
+    faixa = faixa_por_valor_causa(valor_causa)
+    custas = _moeda(faixa.valor)
+    recurso = _moeda(RECURSO_INOMINADO)
+    total = _moeda(custas + recurso)
+    return {
+        'valor_causa': valor_causa,
+        'gratuidade': False,
+        'custas_processo': custas,
+        'codigo_custas': faixa.codigo,
+        'faixa': _descricao_faixa(faixa),
+        'recurso': recurso,
+        'codigo_recurso': CODIGO_RECURSO_INOMINADO,
+        'total': total,
+        'dois_dajes': True,
+        'observacao': (
+            'Emitir dois DAJEs: um do Recurso Inominado (item VI "c") '
+            'e outro das custas do processo (item I), calculadas sobre '
+            'o valor da causa.'
+        ),
+    }
+
+
+def formatar_brl(valor: Decimal) -> str:
+    valor = _moeda(Decimal(valor))
+    return f'R$ {valor:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+ITEM_V_INCIDENTES = Decimal('421.22')
+CODIGO_ITEM_V = '49050'
+
+
+def _componente(nome, base, valor, codigo, observacao=''):
+    return {
+        'nome': nome,
+        'base': base,
+        'valor': _moeda(valor),
+        'codigo': codigo,
+        'observacao': observacao,
+    }
+
+
+def simular_custas_fases(
+        valor_causa: Decimal, *,
+        recurso: bool = False,
+        embargos: bool = False,
+        tipo_embargos: str = 'judicial',
+        resultado_embargos: str = '',
+        recurso_embargos: bool = False,
+        execucao: bool = False,
+        gratuidade: bool = False) -> dict:
+    """Simula custas por fases processuais dos Juizados.
+
+    A base legal é a Tabela I/2026 e as notas I-12, I-13 e I-14.
+    """
+    valor_causa = _moeda(Decimal(valor_causa))
+    if valor_causa <= 0:
+        raise ValueError('O valor da causa deve ser maior que zero.')
+
+    componentes = []
+    if gratuidade:
+        return {
+            'valor_causa': valor_causa,
+            'gratuidade': True,
+            'componentes': [],
+            'total': Decimal('0.00'),
+            'observacao': 'Gratuidade da Justiça: sem preparo a recolher.',
+        }
+
+    faixa = faixa_por_valor_causa(valor_causa)
+
+    if recurso:
+        componentes.append(_componente(
+            'Recurso Inominado',
+            f'Item I ({_descricao_faixa(faixa)}) + item VI "c"',
+            faixa.valor + RECURSO_INOMINADO,
+            f'{faixa.codigo} + {CODIGO_RECURSO_INOMINADO}',
+            'Emitir dois DAJEs: custas do processo e taxa do recurso.',
+        ))
+
+    if embargos:
+        if resultado_embargos == 'improcedente':
+            if tipo_embargos == 'extrajudicial':
+                componentes.append(_componente(
+                    'Embargos à execução — improcedentes',
+                    f'Item I ({_descricao_faixa(faixa)})',
+                    faixa.valor,
+                    faixa.codigo,
+                    'Embargos à execução de título extrajudicial: '
+                    'custas calculadas pelo item I.',
+                ))
+            else:
+                componentes.append(_componente(
+                    'Embargos à execução — improcedentes',
+                    'Item V — incidentes processuais',
+                    ITEM_V_INCIDENTES,
+                    CODIGO_ITEM_V,
+                    'Nota I-13: julgados improcedentes, item V.',
+                ))
+        elif resultado_embargos == 'parcial':
+            componentes.append(_componente(
+                'Embargos à execução — parcialmente procedentes',
+                'Item V — incidentes processuais',
+                ITEM_V_INCIDENTES,
+                CODIGO_ITEM_V,
+                'Conferir no caso concreto a fração de improcedência.',
+            ))
+        else:
+            componentes.append(_componente(
+                'Embargos à execução',
+                'Sem taxa própria',
+                Decimal('0.00'),
+                '',
+                'Nota I-13: não são devidas taxas dos embargos do '
+                'executado quando não julgados improcedentes.',
+            ))
+
+    if recurso_embargos:
+        componentes.append(_componente(
+            'Recurso Inominado contra decisão dos embargos',
+            f'Item I ({_descricao_faixa(faixa)}) + item VI "c"',
+            faixa.valor + RECURSO_INOMINADO,
+            f'{faixa.codigo} + {CODIGO_RECURSO_INOMINADO}',
+            'Nota I-14: além das taxas dos embargos, cabem as do recurso.',
+        ))
+
+    if execucao:
+        componentes.append(_componente(
+            'Execução/cumprimento após o recurso',
+            'Sem nova taxa inicial automática',
+            Decimal('0.00'),
+            '',
+            'Atos específicos de execução (penhora, avaliação etc.) são '
+            'cobrados conforme a Tabela I, se praticados.',
+        ))
+
+    total = _moeda(sum((c['valor'] for c in componentes), Decimal('0.00')))
+    return {
+        'valor_causa': valor_causa,
+        'gratuidade': False,
+        'componentes': componentes,
+        'total': total,
+        'observacao': (
+            'Prévia calculada pelos itens I, V e VI "c" da Tabela 2026. '
+            'Confira a situação processual e a gratuidade antes de emitir '
+            'os DAJEs.'
+        ),
+    }
+
+
+def detectar_fases_processo(process):
+    """Sugere fases de custas a partir das movimentações locais do processo."""
+    movimentos = list(process.movements.all())
+    textos = [
+        ' '.join(filter(None, [
+            m.act_description or '', m.act_normalized or '',
+            m.observation or '',
+        ])).upper()
+        for m in movimentos
+    ]
+    texto = ' '.join(textos)
+    recurso = any(
+        'RECURSO INOMINADO' in t
+        and 'INTIMA' not in t
+        and 'DISPONIBILIZ' not in t
+        for t in textos
+    )
+    embargos = any(
+        'EMBARGOS' in t and 'DECLARA' not in t for t in textos
+    )
+    execucao = any(
+        'EXECUCAO' in t or 'CUMPRIMENTO DE SENTENCA' in t for t in textos
+    )
+    resultado = ''
+    for t in textos:
+        if 'EMBARGOS' not in t or 'DECLARA' in t:
+            continue
+        if 'IMPROCEDENTE' in t:
+            resultado = 'improcedente'
+        elif 'PARCIAL' in t:
+            resultado = 'parcial'
+        elif 'PROCEDENTE' in t:
+            resultado = 'procedente'
+    return {
+        'processo': process.number,
+        'valor_causa': process.value,
+        'recurso': recurso,
+        'embargos': embargos,
+        'execucao': execucao,
+        'resultado_embargos': resultado,
+        'recurso_embargos': bool(recurso and embargos),
+        'gratuidade': 'GRATUIDADE' in texto or 'JUSTICA GRATUITA' in texto,
+    }

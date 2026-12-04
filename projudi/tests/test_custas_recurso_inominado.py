@@ -1,0 +1,132 @@
+"""Testes da calculadora de custas do Recurso Inominado."""
+
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from accounts.models import Tenant
+from projudi.custas_service import (
+    calcular_preparo_recurso_inominado, faixa_por_valor_causa,
+)
+
+
+class CustasRecursoInominadoServiceTest(TestCase):
+    def test_calcula_dois_dajes_para_causa_de_1000(self):
+        r = calcular_preparo_recurso_inominado(Decimal('1000'))
+        self.assertEqual(r['custas_processo'], Decimal('211.02'))
+        self.assertEqual(r['recurso'], Decimal('616.30'))
+        self.assertEqual(r['total'], Decimal('827.32'))
+        self.assertEqual(r['codigo_custas'], '32069')
+        self.assertEqual(r['codigo_recurso'], '40013')
+        self.assertTrue(r['dois_dajes'])
+
+    def test_calcula_causa_de_10000(self):
+        r = calcular_preparo_recurso_inominado(Decimal('10000'))
+        self.assertEqual(r['custas_processo'], Decimal('1310.32'))
+        self.assertEqual(r['total'], Decimal('1926.62'))
+        self.assertEqual(r['codigo_custas'], '32100')
+
+    def test_calcula_faixa_final(self):
+        r = calcular_preparo_recurso_inominado(Decimal('650000.01'))
+        self.assertEqual(r['custas_processo'], Decimal('19506.88'))
+        self.assertEqual(r['total'], Decimal('20123.18'))
+        self.assertEqual(r['codigo_custas'], '32222')
+
+    def test_gratuidade_zera_preparo(self):
+        r = calcular_preparo_recurso_inominado(
+            Decimal('10000'), gratuidade=True)
+        self.assertTrue(r['gratuidade'])
+        self.assertEqual(r['total'], Decimal('0.00'))
+        self.assertFalse(r['dois_dajes'])
+
+    def test_valor_invalido(self):
+        with self.assertRaises(ValueError):
+            calcular_preparo_recurso_inominado(Decimal('0'))
+
+    def test_faixa_por_valor_limite(self):
+        self.assertEqual(faixa_por_valor_causa(Decimal('1500.00')).codigo, '32069')
+        self.assertEqual(faixa_por_valor_causa(Decimal('1500.01')).codigo, '32077')
+
+
+class CustasRecursoInominadoViewTest(TestCase):
+    def setUp(self):
+        self.tenant = Tenant.objects.create(
+            name='Tenant Custas', cnpj='22.222.222/0001-22')
+        self.user = get_user_model().objects.create_user(
+            email='custas@local', password='x', tenant=self.tenant)
+        self.client.force_login(self.user)
+
+    def test_get_abre_calculadora(self):
+        resposta = self.client.get(reverse('projudi:custas_recurso_inominado'))
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, 'Custas do Recurso Inominado')
+
+    def test_post_calcula_valor_brasileiro(self):
+        resposta = self.client.post(
+            reverse('projudi:custas_recurso_inominado'),
+            {'valor_causa': '10.000,00'},
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(
+            resposta.context['resultado']['total'], Decimal('1926.62'))
+        self.assertContains(resposta, 'R$ 1.926,62')
+
+    def test_post_gratuidade(self):
+        resposta = self.client.post(
+            reverse('projudi:custas_recurso_inominado'),
+            {'valor_causa': '10.000,00', 'gratuidade': '1'},
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(
+            resposta.context['resultado']['total'], Decimal('0.00'))
+        self.assertContains(resposta, 'R$ 0,00')
+
+
+class CustasFasesTest(TestCase):
+    def test_recurso_e_embargos_judiciais_improcedentes(self):
+        from projudi.custas_service import simular_custas_fases
+
+        r = simular_custas_fases(
+            Decimal('10000'),
+            recurso=True,
+            embargos=True,
+            tipo_embargos='judicial',
+            resultado_embargos='improcedente',
+        )
+        self.assertEqual(r['total'], Decimal('2347.84'))
+        self.assertEqual(len(r['componentes']), 2)
+
+    def test_embargos_extrajudiciais_improcedentes_usam_item_i(self):
+        from projudi.custas_service import simular_custas_fases
+
+        r = simular_custas_fases(
+            Decimal('10000'),
+            embargos=True,
+            tipo_embargos='extrajudicial',
+            resultado_embargos='improcedente',
+        )
+        self.assertEqual(r['total'], Decimal('1310.32'))
+
+    def test_execucao_nao_acrescenta_taxa_inicial(self):
+        from projudi.custas_service import simular_custas_fases
+
+        r = simular_custas_fases(
+            Decimal('10000'), execucao=True)
+        self.assertEqual(r['total'], Decimal('0.00'))
+        self.assertEqual(len(r['componentes']), 1)
+
+    def test_view_fases_abre(self):
+        from django.urls import reverse
+        from django.contrib.auth import get_user_model
+        from accounts.models import Tenant
+
+        tenant = Tenant.objects.create(
+            name='Tenant Fases', cnpj='11.111.111/0001-11')
+        user = get_user_model().objects.create_user(
+            email='fases@local', password='x', tenant=tenant)
+        self.client.force_login(user)
+        resposta = self.client.get(reverse('projudi:custas_fases'))
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, 'Custas por fases')

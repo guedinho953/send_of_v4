@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Custas por fases — Juizados{% endblock %}
+
+{% block content %}
+<div style="max-width:960px; margin:0 auto;">
+    <div style="display:flex; justify-content:space-between; align-items:end; gap:12px; flex-wrap:wrap; margin-bottom:18px;">
+        <div>
+            <h1 class="section-title" style="font-size:24px; margin:0;">💰 Custas por fases — Juizados</h1>
+            <p style="font-size:13px; color:#6b7280; margin:6px 0 0;">
+                Prévia de recurso inominado, embargos e execução — Tabela TJBA {{ ano_tabela }}
+            </p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="{% url 'projudi:custas_recurso_inominado' %}" class="btn btn-outline">Calculadora simples</a>
+            <a href="{% url 'projudi:certidao_hub' %}" class="btn btn-outline">← Certidões</a>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+        <div style="background:#eff6ff; border-left:4px solid #2563eb; padding:12px 14px; border-radius:6px; font-size:13px; color:#1e3a8a; line-height:1.6;">
+            Informe o processo para o sistema sugerir as fases pelas movimentações
+            locais, ou preencha manualmente. As regras são as notas I-12, I-13 e I-14
+            da Tabela I/2026.
+        </div>
+
+        <form method="post" style="margin-top:18px;">
+            {% csrf_token %}
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px;">
+                <div>
+                    <label for="processo" style="display:block; font-size:13px; font-weight:600; color:#374151; margin-bottom:5px;">Processo (CNJ)</label>
+                    <input id="processo" name="processo" value="{{ processo|default:'' }}" placeholder="0000000-00.0000.8.05.0191" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:7px;">
+                </div>
+                <div>
+                    <label for="valor_causa" style="display:block; font-size:13px; font-weight:600; color:#374151; margin-bottom:5px;">Valor da causa</label>
+                    <input id="valor_causa" name="valor_causa" value="{{ valor_causa|default:'' }}" placeholder="Ex.: 15.000,00" inputmode="decimal" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:7px;">
+                </div>
+            </div>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
+                <button type="submit" name="acao" value="analisar" class="btn btn-outline">🔎 Analisar processo</button>
+                <button type="submit" name="acao" value="calcular" class="btn" style="background:#0f766e; border-color:#0f766e;">Calcular prévia</button>
+            </div>
+
+            <div style="margin-top:18px; padding-top:14px; border-top:1px solid #e5e7eb;">
+                <h3 style="font-size:15px; margin:0 0 10px; color:#111827;">Fases a considerar</h3>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:9px 16px; font-size:13px; color:#374151;">
+                    <label style="display:flex; gap:8px; align-items:center;">
+                        <input type="checkbox" name="recurso" value="1" {% if recurso %}checked{% endif %}>
+                        Recurso Inominado
+                    </label>
+                    <label style="display:flex; gap:8px; align-items:center;">
+                        <input type="checkbox" name="embargos" value="1" {% if embargos %}checked{% endif %}>
+                        Embargos à execução
+                    </label>
+                    <label style="display:flex; gap:8px; align-items:center;">
+                        <input type="checkbox" name="recurso_embargos" value="1" {% if recurso_embargos %}checked{% endif %}>
+                        Recurso contra a decisão dos embargos
+                    </label>
+                    <label style="display:flex; gap:8px; align-items:center;">
+                        <input type="checkbox" name="execucao" value="1" {% if execucao %}checked{% endif %}>
+                        Execução/cumprimento após o recurso
+                    </label>
+                    <label style="display:flex; gap:8px; align-items:center;">
+                        <input type="checkbox" name="gratuidade" value="1" {% if gratuidade %}checked{% endif %}>
+                        Justiça Gratuita
+                    </label>
+                </div>
+
+                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-top:14px;">
+                    <div>
+                        <label for="tipo_embargos" style="display:block; font-size:12px; font-weight:600; color:#374151; margin-bottom:5px;">Tipo dos embargos</label>
+                        <select id="tipo_embargos" name="tipo_embargos" style="width:100%; padding:9px 10px; border:1px solid #cbd5e1; border-radius:7px;">
+                            <option value="judicial" {% if tipo_embargos != 'extrajudicial' %}selected{% endif %}>Título judicial</option>
+                            <option value="extrajudicial" {% if tipo_embargos == 'extrajudicial' %}selected{% endif %}>Título extrajudicial</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="resultado_embargos" style="display:block; font-size:12px; font-weight:600; color:#374151; margin-bottom:5px;">Resultado dos embargos</label>
+                        <select id="resultado_embargos" name="resultado_embargos" style="width:100%; padding:9px 10px; border:1px solid #cbd5e1; border-radius:7px;">
+                            <option value="">Não julgados / procedentes</option>
+                            <option value="procedente" {% if resultado_embargos == 'procedente' %}selected{% endif %}>Procedentes</option>
+                            <option value="parcial" {% if resultado_embargos == 'parcial' %}selected{% endif %}>Parcialmente procedentes</option>
+                            <option value="improcedente" {% if resultado_embargos == 'improcedente' %}selected{% endif %}>Improcedentes</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    {% if detectado %}
+    <div class="alert alert-info">
+        <strong>Detectado nas movimentações locais:</strong>
+        recurso: {{ detectado.recurso|yesno:"sim,não" }};
+        embargos: {{ detectado.embargos|yesno:"sim,não" }};
+        execução: {{ detectado.execucao|yesno:"sim,não" }}.
+        Confira e ajuste antes de calcular.
+    </div>
+    {% endif %}
+
+    {% if resultado %}
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+            <div>
+                <h2 style="font-size:18px; margin:0; color:#111827;">Prévia</h2>
+                <p style="font-size:12px; color:#6b7280; margin:4px 0 0;">Valor da causa: <strong>{{ resultado.valor_causa_fmt }}</strong></p>
+            </div>
+            <div style="font-size:20px; font-weight:700; color:#0f766e;">{{ resultado.total_fmt }}</div>
+        </div>
+
+        <table>
+            <thead><tr><th>Fase</th><th>Base</th><th>Código</th><th style="text-align:right;">Valor</th></tr></thead>
+            <tbody>
+                {% for c in resultado.componentes %}
+                <tr>
+                    <td><strong>{{ c.nome }}</strong>{% if c.observacao %}<div style="font-size:11px; color:#6b7280; margin-top:3px;">{{ c.observacao }}</div>{% endif %}</td>
+                    <td>{{ c.base }}</td>
+                    <td>{{ c.codigo|default:"—" }}</td>
+                    <td style="text-align:right;">{{ c.valor_fmt }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="color:#6b7280;">Nenhuma fase selecionada ou gratuidade da Justiça.</td></tr>
+                {% endfor %}
+                <tr style="background:#f0fdf4;">
+                    <td colspan="3"><strong>Total</strong></td>
+                    <td style="text-align:right; font-weight:700; color:#166534;">{{ resultado.total_fmt }}</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="alert alert-info" style="margin-top:14px; margin-bottom:0;">{{ resultado.observacao }}</div>
+    </div>
+    {% endif %}
+
+    <div style="font-size:11px; color:#6b7280; margin-top:16px; line-height:1.6;">
+        Fonte: Tabela de Custas TJBA {{ ano_tabela }} (Decreto Judiciário nº 1075/2025),
+        itens I, V e VI “c”; Lei Estadual nº 12.373/2011, alterada pela Lei
+        Estadual nº 14.806/2024; orientações COFIS/TJBA.
+    </div>
+</div>
+{% endblock %}

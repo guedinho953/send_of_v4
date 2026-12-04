@@ -11,6 +11,7 @@ from . import certidao_modelo_views
 from . import calendario_views
 from . import transito_julgado_views
 from . import rag_certidao_views
+from . import custas_views
 
 app_name = 'projudi'
 
@@ -110,6 +111,8 @@ urlpatterns = [
     path('certidoes/rag/<int:pk>/executar/', certidao_views.CertidaoExecutarRagView.as_view(), name='certidao_executar_rag'),
     path('certidoes/rag/executar-pendentes/', certidao_views.CertidaoExecutarRagPendentesView.as_view(), name='certidao_executar_rag_pendentes'),
     path('certidoes/peticoes/', certidao_peticao_views.CertidaoPeticaoQueueView.as_view(), name='certidao_peticoes'),
+    path('custas/recurso-inominado/', custas_views.CustasRecursoInominadoView.as_view(), name='custas_recurso_inominado'),
+    path('custas/fases/', custas_views.CustasFasesView.as_view(), name='custas_fases'),
     path('certidoes/peticoes/certificadas/', certidao_views.CertidaoPeticaoTabelaView.as_view(), name='certidao_peticoes_tabela'),
     path('certidoes/movimentacoes/certificadas/', certidao_views.CertidaoMovimentacaoTabelaView.as_view(), name='certidao_movimentacoes_tabela'),
     path('certidoes/peticoes/gerar/', certidao_peticao_views.CertidaoPeticaoGerarView.as_view(), name='certidao_peticao_gerar'),

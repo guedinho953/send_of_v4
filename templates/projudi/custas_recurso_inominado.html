@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}Custas do Recurso Inominado{% endblock %}
+
+{% block content %}
+<div style="max-width:900px; margin:0 auto;">
+    <div style="display:flex; justify-content:space-between; align-items:end; gap:12px; flex-wrap:wrap; margin-bottom:18px;">
+        <div>
+            <h1 class="section-title" style="font-size:24px; margin:0;">💰 Custas do Recurso Inominado</h1>
+            <p style="font-size:13px; color:#6b7280; margin:6px 0 0;">
+                Juizados Especiais Cíveis — Tabela TJBA {{ ano_tabela }}
+                (vigência {{ vigencia }})
+            </p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="{% url 'projudi:custas_fases' %}" class="btn btn-outline">Prévia por fases</a>
+            <a href="{% url 'projudi:certidao_hub' %}" class="btn btn-outline">← Certidões</a>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+        <div style="background:#eff6ff; border-left:4px solid #2563eb; padding:12px 14px; border-radius:6px; font-size:13px; color:#1e3a8a; line-height:1.6;">
+            <strong>Regra do preparo:</strong> no Recurso Inominado devem ser
+            emitidos <strong>dois DAJEs</strong>: um do próprio recurso
+            (item VI “c”, código 40013) e outro das custas do processo
+            (item I), calculadas sobre o valor da causa.
+        </div>
+
+        <form method="post" style="margin-top:18px;">
+            {% csrf_token %}
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; align-items:end;">
+                <div>
+                    <label for="valor_causa" style="display:block; font-size:13px; font-weight:600; color:#374151; margin-bottom:5px;">
+                        Valor da causa
+                    </label>
+                    <input id="valor_causa" name="valor_causa"
+                           value="{{ valor_causa|default:'' }}"
+                           placeholder="Ex.: 15.000,00"
+                           inputmode="decimal" required
+                           style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:7px; font-size:15px;">
+                </div>
+                <div style="padding-bottom:9px;">
+                    <label style="display:flex; gap:8px; align-items:center; font-size:13px; color:#374151; cursor:pointer;">
+                        <input type="checkbox" name="gratuidade" value="1"
+                               {% if gratuidade %}checked{% endif %}>
+                        Beneficiário da Justiça Gratuita
+                    </label>
+                </div>
+                <div>
+                    <button type="submit" class="btn"
+                            style="width:100%; padding:10px 16px; background:#0f766e; border-color:#0f766e;">
+                        Calcular custas
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    {% if resultado %}
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+            <div>
+                <h2 style="font-size:18px; margin:0; color:#111827;">Resultado</h2>
+                <p style="font-size:12px; color:#6b7280; margin:4px 0 0;">
+                    Valor da causa: <strong>{{ resultado.valor_causa_fmt }}</strong>
+                    {% if not resultado.gratuidade %} · Faixa: {{ resultado.faixa }}{% endif %}
+                </p>
+            </div>
+            <div style="font-size:20px; font-weight:700; color:#0f766e;">
+                {{ resultado.total_fmt }}
+            </div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Documento</th>
+                    <th>Base</th>
+                    <th>Código</th>
+                    <th style="text-align:right;">Valor</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>DAJE 5 — Recurso Inominado</strong></td>
+                    <td>Item VI “c” — taxa fixa</td>
+                    <td>{{ resultado.codigo_recurso|default:"—" }}</td>
+                    <td style="text-align:right;">{{ resultado.recurso_fmt }}</td>
+                </tr>
+                <tr>
+                    <td><strong>DAJE 1.2 — Custas do processo</strong></td>
+                    <td>Item I — {{ resultado.faixa }}</td>
+                    <td>{{ resultado.codigo_custas|default:"—" }}</td>
+                    <td style="text-align:right;">{{ resultado.custas_processo_fmt }}</td>
+                </tr>
+                <tr style="background:#f0fdf4;">
+                    <td colspan="3"><strong>Total do preparo</strong></td>
+                    <td style="text-align:right; font-weight:700; color:#166534;">{{ resultado.total_fmt }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="alert alert-info" style="margin-top:16px; margin-bottom:0;">
+            {{ resultado.observacao }}
+        </div>
+    </div>
+    {% endif %}
+
+    <div style="font-size:11px; color:#6b7280; margin-top:16px; line-height:1.6;">
+        Fonte: Tabela de Custas TJBA {{ ano_tabela }} (Decreto Judiciário
+        nº 1075/2025), item I e item VI “c”; Lei Estadual nº 12.373/2011,
+        alterada pela Lei Estadual nº 14.806/2024; orientação COFIS/TJBA
+        para preparo de Recurso Inominado.
+    </div>
+</div>
+{% endblock %}
