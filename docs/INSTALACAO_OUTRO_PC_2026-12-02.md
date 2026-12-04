@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-eb8bf44 fix: separa penhora online, alvara e recurso dos embargos
+3f2666d fix: exige intimacao efetiva no prazo do recurso
 ```
 
 Base usada para gerar o pacote:
