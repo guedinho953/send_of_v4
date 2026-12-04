@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-881dcea fix: separa custas e taxa do recurso no relatorio
+d370e2a feat: inclui item I, ausencia do autor e restringe AR ao correio
 ```
 
 Base usada para gerar o pacote:
