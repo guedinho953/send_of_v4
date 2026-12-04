@@ -13,7 +13,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-fd8531c feat: cria modalidade ciap de acompanhamento da transacao
+f72c3f2 fix: busca qualificacao na capa e no dados parte
 ```
 
 Base usada para gerar o pacote:
@@ -133,7 +133,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-60 testes OK
+61 testes OK
 ```
 
 Depois reinicie o servidor Django:
