@@ -54,8 +54,13 @@ class CustasRecursoInominadoServiceTest(TestCase):
         from types import SimpleNamespace
 
         textos = [
-            ('AVISO DE RECEBIMENTO', 'ar'),
-            ('MANDADO DE CITAÇÃO', ''),
+            ('INTIMAÇÃO EXPEDIDO(A) PARA A PARTE', ''),
+            ('JUNTADA DE AR - AVISO DE RECEBIMENTO', 'ar'),
+            ('REMETIDOS OS AUTOS PARA VERIFICAR RETORNO DE AR', 'ar'),
+            ('SOLICITADA A EXPEDIÇÃO DE MANDADO', 'mandado'),
+            ('MANDADO EXPEDIDO(A) PENDENTE DE ASSINATURA', 'mandado'),
+            ('MANDADO ASSINADO(A)', 'mandado'),
+            ('MANDADO DEVOLVIDO - ENTREGUE AO DESTINATÁRIO', 'mandado'),
             ('AUTO DE PENHORA', ''),
             ('AVALIAÇÃO JUDICIAL', ''),
             ('CÁLCULO JUDICIAL', ''),

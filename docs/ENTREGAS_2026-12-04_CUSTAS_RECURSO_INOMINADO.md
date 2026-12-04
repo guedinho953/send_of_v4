@@ -100,6 +100,17 @@ Ao analisar o processo, o sistema tenta sugerir quantidades de AR,
 mandado, penhora, avaliação e cálculo a partir das movimentações locais;
 o usuário deve conferir antes de calcular.
 
+### Como o sistema conta AR e mandado
+
+- **AR:** conta uma vez por AR efetivamente expedido/juntado. A expedição
+  e o recebimento do mesmo AR não são dois atos. Movimentações internas
+  como “remetidos os autos para verificar retorno de AR” não contam.
+- **Mandado:** conta somente o **mandado assinado**. Solicitação,
+  expedição pendente de assinatura, entrega à central de mandados e
+  devolução são etapas do mesmo mandado e não geram nova cobrança.
+- **Citação/intimação eletrônica ou DJEN:** não conta como AR e não tem
+  cobrança adicional.
+
 ## Onde usar
 
 No menu:

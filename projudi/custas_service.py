@@ -439,14 +439,28 @@ def detectar_fases_processo(process):
         'registro_cessao': 0,
         'cvld': 0,
     }
+    ar_juntado = 0
+    ar_expedido = 0
     for mov in movimentos:
         t = ' '.join(filter(None, [
             mov.act_description or '', mov.act_normalized or '',
             mov.observation or '',
         ])).upper()
-        if mov.communication_means == 'ar' or 'AVISO DE RECEBIMENTO' in t:
-            atos['ar'] += 1
-        if mov.communication_means == 'mandado' or 'MANDADO' in t:
+        # AR: conta uma vez por aviso efetivamente juntado/expedido.
+        # Não conta "remetidos os autos para verificar retorno de AR",
+        # nem a expedição e o recebimento como dois atos.
+        if 'JUNTADA DE AR' in t:
+            if (
+                'VERIFICAR RETORNO' not in t
+                and 'REMETIDOS OS AUTOS' not in t
+            ):
+                ar_juntado += 1
+        elif 'AR EXPEDIDO' in t or 'AVISO DE RECEBIMENTO EXPEDIDO' in t:
+            ar_expedido += 1
+        # Mandado: conta somente o mandado assinado. Solicitação,
+        # expedição pendente, entrega à central e devolução são etapas
+        # do mesmo mandado e não geram cobrança separada.
+        if 'MANDADO ASSINADO' in t:
             atos['mandado'] += 1
         if 'PENHORA' in t:
             atos['penhora'] += 1
@@ -480,6 +494,7 @@ def detectar_fases_processo(process):
             atos['registro_cessao'] += 1
         if 'CVLD' in t:
             atos['cvld'] += 1
+    atos['ar'] = ar_juntado or ar_expedido
     resultado = ''
     for t in textos:
         if 'EMBARGOS' not in t or 'DECLARA' in t:
