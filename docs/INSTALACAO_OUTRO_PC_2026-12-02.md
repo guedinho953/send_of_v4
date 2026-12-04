@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-3f2666d fix: exige intimacao efetiva no prazo do recurso
+cf2d525 fix: importa oficios assinados no layout atual do projudi
 ```
 
 Base usada para gerar o pacote:
