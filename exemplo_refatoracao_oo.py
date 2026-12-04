@@ -561,7 +561,8 @@ class OficioExtractor:
     """Extrai dados de ofícios do HTML do Projudi"""
     
     PADRAO_NUMERO = re.compile(
-        r"Of[ií]cio\s*(n[ºo°.:]*)?\s*[:\-]?\s*([\d]{1,4}/[\d]{4}(?:\s*-\s*[A-Z]+)?)",
+        r"Of[ií]cio\s*(?:n[ºo°.:]*)?\s*[:\-]?\s*"
+        r"(\d{1,4})(?:\s*/\s*(\d{4}))?(?:\s*-\s*([A-Z]+))?",
         re.IGNORECASE
     )
     
@@ -583,26 +584,58 @@ class OficioExtractor:
             OficioData ou None se não conseguir extrair
         """
         soup = BeautifulSoup(html, 'html.parser')
-        
-        # Busca div do ofício
+
+        # Busca o bloco do ofício. O layout antigo usava 650px/Tahoma;
+        # o layout atual usa Times New Roman/max-width:750px.
         div_oficio = soup.find('div', attrs={
-            "style": re.compile(r"width:\s*650px.*font-family:\s*Tahoma", re.IGNORECASE)
+            "style": re.compile(
+                r"width:\s*650px.*font-family:\s*Tahoma",
+                re.IGNORECASE,
+            )
         })
-        
         if not div_oficio:
-            div_oficio = soup.find('div', style=lambda s: s and 'width: 650px' in s)
-        
+            div_oficio = soup.find(
+                'div',
+                style=lambda s: s and (
+                    'max-width:750px' in s.replace(' ', '')
+                    or 'Times New Roman' in s
+                ),
+            )
+        if not div_oficio:
+            # Fallback: menor div que contenha o ofício e a assinatura.
+            candidatos = []
+            for div in soup.find_all('div'):
+                texto_div = div.get_text(' ', strip=True)
+                if (
+                    'Ofício' in texto_div
+                    and 'Documento assinado eletronicamente' in texto_div
+                ):
+                    candidatos.append(div)
+            if candidatos:
+                div_oficio = min(
+                    candidatos,
+                    key=lambda d: len(d.get_text(' ', strip=True)),
+                )
+
         if not div_oficio:
             print(f"❌ Ofício do processo {processo} não encontrado.")
             return None
-        
+
         # Extrai texto
         texto = div_oficio.get_text(separator='\n', strip=True)
         texto_html = str(div_oficio)
         
-        # Extrai número do ofício
+        # Extrai número do ofício.
         match = self.PADRAO_NUMERO.search(texto)
-        numero_oficio = match.group(2).strip() if match else ""
+        if match:
+            numero = match.group(1)
+            ano = match.group(2) or str(datetime.now().year)
+            sufixo = (match.group(3) or '').strip()
+            numero_oficio = f'{numero}/{ano}'
+            if sufixo:
+                numero_oficio += f'- {sufixo}'
+        else:
+            numero_oficio = ""
         
         if not numero_oficio:
             print(f"❌ Número do ofício não encontrado para {processo}")

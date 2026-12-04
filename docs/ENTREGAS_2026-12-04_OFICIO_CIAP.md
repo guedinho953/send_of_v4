@@ -34,6 +34,20 @@ BAIRRO: CENTRO
 48.601-195 - PAULO AFONSO/BA
 ```
 
+## Importação de ofícios assinados
+
+O extrator reconhece tanto o layout antigo (`650px/Tahoma`) quanto o
+layout atual do Projudi (`Times New Roman/max-width:750px`).
+
+Também normaliza números como:
+
+```text
+Ofício nº 265 - SEC → 265/2026- SEC
+```
+
+Com isso, a sincronização consegue importar os ofícios recém-assinados e
+deixá-los como **pendentes**, disponíveis para envio.
+
 ## Como o fluxo identifica a pessoa
 
 O sistema usa o despacho mais recente do processo (normalmente o último
@@ -113,7 +127,7 @@ processes/0054_rag_ciap_cumprimento.py
 ## Testes
 
 ```text
-60 testes OK
+110 testes OK
 ```
 
 Inclui testes de:
