@@ -401,6 +401,33 @@ def _eh_embargos_declaracao(texto):
     return True
 
 
+def _intimacao_efetiva(texto):
+    """True quando a movimentação comprova a intimação, não só o pedido.
+
+    Solicitação de expedição, expedição pendente e juntada de documento
+    genérico não abrem prazo. Valem a leitura, a disponibilização no DJEN
+    e a juntada do AR.
+    """
+    up = _norm(texto)
+    if not up:
+        return False
+    if up.startswith(('SOLICITADA A EXPEDICAO', 'JUNTADA DE OUTROS TIPOS')):
+        return False
+    if 'AGUARDANDO DISPONIBILIZACAO' in up:
+        return False
+    if 'INTIMACAO LIDO' in up:
+        return True
+    if 'DISPONIBILIZACAO' in up and 'DJEN' in up:
+        return True
+    if 'JUNTADA DE AR' in up:
+        return True
+    if 'INTIMACAO REALIZADA' in up:
+        return True
+    if 'MANDADO DEVOLVIDO' in up:
+        return True
+    return False
+
+
 class PeticaoQueueService:
     def __init__(self, user):
         self.user = user
@@ -616,6 +643,33 @@ class PeticaoQueueService:
                 return {}
 
             soup = BeautifulSoup(resposta.text, 'html.parser')
+            ultima_decisao = 0
+            try:
+                from projudi.transito_julgado_service import (
+                    TransitoJulgadoService,
+                )
+                movs = TransitoJulgadoService(
+                    self.user
+                )._movimentacoes(soup)
+                decisoes = []
+                for mov in movs:
+                    texto_mov = _norm(mov.get('texto') or '')
+                    if any(chave in texto_mov for chave in (
+                        'SENTENCA', 'JULGADA', 'JULGADO',
+                        'EXTINTO', 'HOMOLOG', 'ACORDAO',
+                    )) and not any(chave in texto_mov for chave in (
+                        'INTIMA', 'DISPONIBILIZ', 'JUNTADA',
+                        'CERTIDAO', 'CONCLUSAO',
+                    )):
+                        try:
+                            decisoes.append(int(mov.get('evento')))
+                        except (TypeError, ValueError):
+                            pass
+                if decisoes:
+                    ultima_decisao = max(decisoes)
+            except Exception:
+                ultima_decisao = 0
+
             candidatos = []
             candidatos_genericos = []
             candidatos_recorrente = []
@@ -640,9 +694,14 @@ class PeticaoQueueService:
                 evento = tds[0].get_text(' ', strip=True)
                 if not evento.isdigit():
                     evento = ''
+                if (
+                    ultima_decisao and evento
+                    and int(evento) <= ultima_decisao
+                ):
+                    continue
 
                 eh_embargos = _eh_embargos_declaracao(texto)
-                eh_intimacao = ('INTIMA' in up or 'DISPONIBILIZ' in up)
+                eh_intimacao = _intimacao_efetiva(texto)
 
                 if 'RECURSO INOMINADO' in up and data_envio and evento:
                     eventos_recurso.append((
@@ -705,12 +764,16 @@ class PeticaoQueueService:
 
             # 1) Intimação que referencia diretamente os embargos: é o marco.
             if embargos_intimacoes:
-                lista_embargos = embargos_recorrente or embargos_intimacoes
-                lista_embargos.sort(
-                    key=lambda c: (c['data'], c['data_mov'])
+                lista_embargos = (
+                    embargos_recorrente
+                    if filtrar_recorrente else embargos_intimacoes
                 )
-                resultado = dict(lista_embargos[-1])
-                resultado['origem'] = 'embargos'
+                if lista_embargos:
+                    lista_embargos.sort(
+                        key=lambda c: (c['data'], c['data_mov'])
+                    )
+                    resultado = dict(lista_embargos[-1])
+                    resultado['origem'] = 'embargos'
             # 2) Há decisão de embargos, mas a intimação não veio rotulada:
             #    só usa quando existe UMA única intimação posterior à decisão
             #    (evita escolher intimação alheia aos embargos).
@@ -720,7 +783,8 @@ class PeticaoQueueService:
                 )
                 ultima_decisao = embargos_decisoes[-1]
                 base_genericos = (
-                    genericos_recorrente or candidatos_genericos
+                    genericos_recorrente
+                    if filtrar_recorrente else candidatos_genericos
                 )
                 posteriores = [
                     c for c in base_genericos
@@ -731,12 +795,14 @@ class PeticaoQueueService:
                     resultado['origem'] = 'embargos'
             # 3) Sem embargos: prevalece a intimação da sentença.
             else:
-                lista = (
-                    candidatos_recorrente
-                    or candidatos
-                    or genericos_recorrente
-                    or candidatos_genericos
-                )
+                if filtrar_recorrente:
+                    lista = candidatos_recorrente or genericos_recorrente
+                else:
+                    lista = (
+                        candidatos
+                        or genericos_recorrente
+                        or candidatos_genericos
+                    )
                 if lista:
                     lista.sort(key=lambda c: (c['data'], c['data_mov']))
                     resultado = dict(lista[-1])

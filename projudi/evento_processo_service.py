@@ -10,7 +10,7 @@ import re
 
 from bs4 import BeautifulSoup
 
-from .peticao_service import _norm, _nome_compacto
+from .peticao_service import _intimacao_efetiva, _norm, _nome_compacto
 from .transito_julgado_service import TransitoJulgadoService, _data_br
 
 
@@ -233,7 +233,7 @@ def localizar_intimacao_do_processo(user, processo_url, evento, parte=''):
     descricao_evento = _descricao_evento(
         _texto_proprio(mov_evento.get('texto') or '')
     )
-    if any(k in texto_evento for k in ('INTIMA', 'DISPONIBILIZ')):
+    if _intimacao_efetiva(_texto_proprio(mov_evento.get('texto') or '')):
         achado = item(mov_evento, 'evento')
         if achado:
             return achado
@@ -258,7 +258,7 @@ def localizar_intimacao_do_processo(user, processo_url, evento, parte=''):
         )):
             continue
         up = _norm(texto)
-        if not any(k in up for k in ('INTIMA', 'DISPONIBILIZ')):
+        if not _intimacao_efetiva(texto):
             continue
         if alvo_parte and alvo_parte not in _nome_compacto(texto):
             continue

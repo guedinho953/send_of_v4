@@ -142,7 +142,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-104 testes OK
+108 testes OK
 ```
 
 Depois reinicie o servidor Django:

@@ -264,7 +264,7 @@ está faltando.
 ## Testes
 
 ```text
-104 testes OK
+108 testes OK
 ```
 
 ## Migrações

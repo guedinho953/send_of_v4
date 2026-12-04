@@ -49,6 +49,28 @@ Juntada da Certidão de Recurso Inominado.
 A observação começa diretamente pelo conteúdo da certidão, liberando
 caracteres do campo limitado do Projudi.
 
+## Intimação efetiva
+
+Nem toda movimentação com a palavra “intimação” abre prazo. O sistema
+agora ignora:
+
+- “Solicitada a Expedição de Intimação”;
+- intimação expedida aguardando disponibilização no DJEN;
+- “Juntada de Outros Tipos de Documentos” sem comprovante de leitura;
+- intimação de outra parte.
+
+Só considera intimação efetiva:
+
+- “Intimação lido(a)”;
+- disponibilização efetiva no DJEN;
+- juntada de AR;
+- intimação realizada;
+- mandado devolvido.
+
+Se não houver intimação efetiva antes do recurso, a fila usa a data de
+envio como referência e não marca intempestividade baseada em pedido ou
+expedição sem recebimento.
+
 ## Polo do recorrido
 
 A prévia agora identifica o polo do recorrente também pelo cabeçalho do
@@ -71,7 +93,7 @@ processes/0059_certidao_recurso_fonte_maior.py
 ## Testes
 
 ```text
-104 testes OK
+108 testes OK
 ```
 
 A certidão antiga precisa ser gerada novamente para receber o layout novo.
