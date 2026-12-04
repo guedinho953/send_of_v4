@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-223e7af feat: busca processo no projudi ao analisar custas
+250c4da fix: conta AR e mandado uma vez por expedicao
 ```
 
 Base usada para gerar o pacote:
