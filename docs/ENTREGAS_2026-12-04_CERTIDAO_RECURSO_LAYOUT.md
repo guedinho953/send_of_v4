@@ -22,6 +22,13 @@ PROCESSO N.º  0002286-37.2026.8.05.0191
 RECORRENTE    BANCO PAN S A
 ```
 
+Depois da primeira melhoria, os tamanhos de fonte foram aumentados:
+
+- corpo: 13pt;
+- título: 17pt;
+- dados do processo: 12pt;
+- rodapé: 9pt.
+
 Também foram ajustados:
 
 - tamanho das fontes;
@@ -34,6 +41,7 @@ Também foram ajustados:
 
 ```text
 processes/0058_certidao_recurso_inominado_layout.py
+processes/0059_certidao_recurso_fonte_maior.py
 ```
 
 ## Testes
