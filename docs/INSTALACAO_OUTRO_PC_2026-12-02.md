@@ -15,7 +15,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-4b6c3db style: ajusta nomes e remove duplicidade dos oficios
+ec4699e fix: remove nome do modelo da observacao da juntada
 ```
 
 Base usada para gerar o pacote:
@@ -141,7 +141,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-68 testes OK
+69 testes OK
 ```
 
 Depois reinicie o servidor Django:
