@@ -1,8 +1,9 @@
 # Instalação no outro PC — pacote de 02/12/2026
 
 > Atualizado em 04/12/2026. Registros das entregas em
-> `docs/ENTREGAS_2026-12-03.md` e
-> `docs/ENTREGAS_2026-12-04_OFICIO_CIAP.md`.
+> `docs/ENTREGAS_2026-12-03.md`,
+> `docs/ENTREGAS_2026-12-04_OFICIO_CIAP.md` e
+> `docs/ENTREGAS_2026-12-04_CARTA_PRECATORIA.md`.
 
 Branch:
 
@@ -13,7 +14,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-f72c3f2 fix: busca qualificacao na capa e no dados parte
+04f41d9 feat: adiciona oficio de carta precatoria e destinatarios
 ```
 
 Base usada para gerar o pacote:
@@ -32,7 +33,7 @@ python manage.py dumpdata > backup_antes_instalacao.json
 
 Se possível, copie também o banco PostgreSQL ou faça um dump completo.
 
-> Atenção: as migrações `processes 0044` a `0054` criam/atualizam
+> Atenção: as migrações `processes 0044` a `0055` criam/atualizam
 > modelos de certidão pelo nome. Se o outro PC tiver modelos com os mesmos
 > nomes e conteúdo personalizado, faça backup antes.
 
@@ -111,7 +112,9 @@ processes/0051_transito_apenas_partes.py
 processes/0052_embargos_parte_embargante.py
 processes/0053_oficio_ciap_cumprimento_transacao.py
 processes/0054_rag_ciap_cumprimento.py
+processes/0055_oficio_carta_precatoria.py
 projudi/0030_movimentacaorecord_enviar_contador.py
+projudi/0031_oficio_destinatario.py
 ```
 
 Conferir:
@@ -133,7 +136,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-61 testes OK
+64 testes OK
 ```
 
 Depois reinicie o servidor Django:
