@@ -48,6 +48,24 @@ Ofício nº 265 - SEC → 265/2026- SEC
 Com isso, a sincronização consegue importar os ofícios recém-assinados e
 deixá-los como **pendentes**, disponíveis para envio.
 
+## Juntada de retorno e sessão expirada
+
+A verificação da juntada não presume mais sucesso quando a página não tem
+formulário nem mensagem de erro.
+
+Agora só confirma a juntada quando há:
+
+- redirecionamento para `DadosProcesso`/`Historico`;
+- mensagem de movimentação incluída ou operação realizada.
+
+Se a página informar sessão expirada, login ou não tiver confirmação
+positiva, o retorno permanece pendente e o erro fica registrado no log.
+
+Também foi feita uma auditoria nos retornos recentes: os ofícios
+249/2026 e 252/2026 estavam como processados, mas não tinham a juntada
+no Projudi. Voltaram para **recebido**, disponíveis para nova juntada.
+O 251/2026 foi confirmado como realmente juntado.
+
 ## Como o fluxo identifica a pessoa
 
 O sistema usa o despacho mais recente do processo (normalmente o último
@@ -127,7 +145,7 @@ processes/0054_rag_ciap_cumprimento.py
 ## Testes
 
 ```text
-110 testes OK
+114 testes OK
 ```
 
 Inclui testes de:

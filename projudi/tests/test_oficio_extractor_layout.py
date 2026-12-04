@@ -1,8 +1,11 @@
 """Testes do extrator de ofícios nos layouts antigo e atual do Projudi."""
 
+from types import SimpleNamespace
+
 from django.test import SimpleTestCase
 
 from exemplo_refatoracao_oo import OficioExtractor
+from projudi.oficio_service import OficioService
 
 
 class OficioExtractorLayoutTest(SimpleTestCase):
@@ -46,3 +49,41 @@ class OficioExtractorLayoutTest(SimpleTestCase):
         self.assertEqual(oficio.numero_oficio, '242/2026- SEC')
         self.assertEqual(
             oficio.email_destino, 'ciap.pauloafonso@seap.ba.gov.br')
+
+
+class VerificacaoJuntadaTest(SimpleTestCase):
+    def _verificar(self, url, texto, status=200):
+        resposta = SimpleNamespace(
+            url=url, text=texto, status_code=status)
+        return OficioService._verificar_sucesso_juntada(None, resposta)
+
+    def test_sessao_expirada_nao_e_sucesso(self):
+        ok, motivo, _ = self._verificar(
+            'https://projudi/acoes/VerCumprimento',
+            '<html>Sua sessão expirou. Faça login novamente.</html>',
+        )
+        self.assertFalse(ok)
+        self.assertIn('sessao expirada', motivo.lower())
+
+    def test_pagina_neutra_sem_confirmacao_nao_e_sucesso(self):
+        ok, motivo, _ = self._verificar(
+            'https://projudi/acoes/VerCumprimento',
+            '<html><body>Página sem formulário e sem mensagem.</body></html>',
+        )
+        self.assertFalse(ok)
+        self.assertIn('não foi possível confirmar', motivo.lower())
+
+    def test_confirmacao_positiva_e_sucesso(self):
+        ok, motivo, _ = self._verificar(
+            'https://projudi/acoes/VerCumprimento',
+            '<html>Movimentação incluída com sucesso.</html>',
+        )
+        self.assertTrue(ok)
+        self.assertIn('movimentação incluída', motivo.lower())
+
+    def test_redirect_para_processo_e_sucesso(self):
+        ok, _, _ = self._verificar(
+            'https://projudi/listagens/DadosProcesso?numeroProcesso=1',
+            '<html></html>',
+        )
+        self.assertTrue(ok)

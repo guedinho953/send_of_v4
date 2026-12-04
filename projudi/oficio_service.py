@@ -424,12 +424,19 @@ class OficioService:
         if resp_post.status_code != 200:
             return False, f"HTTP {resp_post.status_code}", snippet
 
-        # 2. Redirecionado para login
+        # 2. Redirecionado para login ou pagina de sessao expirada
+        texto_lower = resp_post.text.lower()
         if 'login' in resp_post.url.lower():
             return False, "Redirecionado para login (sessao expirada)", snippet
+        if any(sinal in texto_lower for sinal in (
+            'sessão expirou', 'sessao expirou',
+            'sessão expirada', 'sessao expirada',
+            'faça login', 'faca login',
+            'efetue o login', 'entre com seu usuário',
+        )):
+            return False, "Pagina informa sessao expirada", snippet
 
         # 3. Mensagem de erro explicita no HTML
-        texto_lower = resp_post.text.lower()
         if 'ocorreu um erro' in texto_lower:
             return False, "Pagina contem 'ocorreu um erro'", snippet
         if 'erro não definido' in texto_lower or 'erro nao definido' in texto_lower:
@@ -465,9 +472,13 @@ class OficioService:
             if conf in texto_lower:
                 return True, f"Mensagem de confirmacao encontrada: '{conf}'", snippet
 
-        # 7. Se nao achou formulario e nao achou erro -> assume sucesso (redirect ou pagina de confirmacao)
-        # mas loga pra gente poder melhorar depois
-        return True, "Nenhum formulario nem erro detectado (assumindo sucesso)", snippet
+        # 7. Sem confirmação positiva, não presume sucesso. Isso evita
+        # marcar juntada quando a sessão caiu ou o Projudi devolveu uma
+        # página neutra sem gravar a movimentação.
+        return False, (
+            "Não foi possível confirmar a juntada: sem formulário, "
+            "redirecionamento ou mensagem de sucesso"
+        ), snippet
 
     def juntar_resposta_impossibilidade(self, record: OficioRecord, motivo: str = "") -> bool:
         """
