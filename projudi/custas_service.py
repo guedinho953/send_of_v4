@@ -143,6 +143,109 @@ ITEM_V_INCIDENTES = Decimal('421.22')
 CODIGO_ITEM_V = '49050'
 
 
+
+ATOS_DESPESAS = {
+    'mandado': {
+        'nome': 'Mandado/citação/intimação/notificação/entrega de ofício',
+        'valor': Decimal('158.06'),
+        'codigo': '41018',
+    },
+    'ar': {
+        'nome': 'Citação/intimação por via postal (AR)',
+        'valor': Decimal('19.84'),
+        'codigo': '91135',
+    },
+    'penhora': {
+        'nome': 'Auto de penhora (incluída a avaliação)',
+        'valor': Decimal('357.56'),
+        'codigo': '43015',
+    },
+    'avaliacao': {
+        'nome': 'Avaliação judicial por mandado',
+        'valor': Decimal('238.38'),
+        'codigo': '39060',
+    },
+    'calculo': {
+        'nome': 'Cálculo judicial',
+        'valor': Decimal('468.06'),
+        'codigo': '91145',
+    },
+    'pesquisa': {
+        'nome': 'Pesquisa/restrição (SISBAJUD, RENAJUD, INFOJUD etc.)',
+        'valor': Decimal('32.86'),
+        'codigo': '91100',
+    },
+    'edital': {
+        'nome': 'Publicação de edital',
+        'valor': Decimal('48.12'),
+        'codigo': '91140',
+    },
+    'alvara': {
+        'nome': 'Alvará/carta de sentença/arrematação/adjudicação',
+        'valor': Decimal('47.72'),
+        'codigo': '91130',
+    },
+    'desarquivamento': {
+        'nome': 'Desarquivamento de processo',
+        'valor': Decimal('66.12'),
+        'codigo': '40050',
+    },
+    'restauracao': {
+        'nome': 'Restauração de autos',
+        'valor': Decimal('273.04'),
+        'codigo': '39049',
+    },
+    'copia_audiencia': {
+        'nome': 'Cópia digital de audiência/sessão',
+        'valor': Decimal('46.72'),
+        'codigo': '91110',
+    },
+    'transcricao': {
+        'nome': 'Transcrição de declaração de audiência',
+        'valor': Decimal('46.72'),
+        'codigo': '91115',
+    },
+    'copia_digital': {
+        'nome': 'Cópia digital de processo eletrônico',
+        'valor': Decimal('15.56'),
+        'codigo': '91120',
+    },
+    'carta_precatoria': {
+        'nome': 'Carta precatória/de ordem/rogatória',
+        'valor': Decimal('233.98'),
+        'codigo': '37015',
+    },
+}
+
+
+def calcular_despesas_atos(quantidades=None, outras=Decimal('0.00')):
+    """Calcula despesas por atos processuais, uma linha por ato."""
+    quantidades = quantidades or {}
+    componentes = []
+    for chave, ato in ATOS_DESPESAS.items():
+        try:
+            qtd = int(quantidades.get(chave) or 0)
+        except (TypeError, ValueError):
+            qtd = 0
+        if qtd <= 0:
+            continue
+        componentes.append(_componente(
+            f'{ato["nome"]} (x{qtd})',
+            f'{qtd} x {formatar_brl(ato["valor"])}',
+            ato['valor'] * qtd,
+            ato['codigo'],
+        ))
+    if outras and Decimal(outras) > 0:
+        componentes.append(_componente(
+            'Outras despesas processuais (porte, correios etc.)',
+            'Valor informado',
+            Decimal(outras),
+            '',
+        ))
+    return componentes
+
+
+
 def _componente(nome, base, valor, codigo, observacao=''):
     return {
         'nome': nome,
@@ -161,7 +264,9 @@ def simular_custas_fases(
         resultado_embargos: str = '',
         recurso_embargos: bool = False,
         execucao: bool = False,
-        gratuidade: bool = False) -> dict:
+        gratuidade: bool = False,
+        atos=None,
+        outras_despesas=Decimal('0.00')) -> dict:
     """Simula custas por fases processuais dos Juizados.
 
     A base legal é a Tabela I/2026 e as notas I-12, I-13 e I-14.
@@ -247,6 +352,8 @@ def simular_custas_fases(
             'cobrados conforme a Tabela I, se praticados.',
         ))
 
+    componentes.extend(calcular_despesas_atos(atos, outras_despesas))
+
     total = _moeda(sum((c['valor'] for c in componentes), Decimal('0.00')))
     return {
         'valor_causa': valor_causa,
@@ -284,6 +391,22 @@ def detectar_fases_processo(process):
     execucao = any(
         'EXECUCAO' in t or 'CUMPRIMENTO DE SENTENCA' in t for t in textos
     )
+    atos = {'mandado': 0, 'ar': 0, 'penhora': 0, 'avaliacao': 0, 'calculo': 0}
+    for mov in movimentos:
+        t = ' '.join(filter(None, [
+            mov.act_description or '', mov.act_normalized or '',
+            mov.observation or '',
+        ])).upper()
+        if mov.communication_means == 'ar' or 'AVISO DE RECEBIMENTO' in t:
+            atos['ar'] += 1
+        if mov.communication_means == 'mandado' or 'MANDADO' in t:
+            atos['mandado'] += 1
+        if 'PENHORA' in t:
+            atos['penhora'] += 1
+        if 'AVALIA' in t:
+            atos['avaliacao'] += 1
+        if 'CALCULO' in t or 'CÁLCULO' in t:
+            atos['calculo'] += 1
     resultado = ''
     for t in textos:
         if 'EMBARGOS' not in t or 'DECLARA' in t:
@@ -303,4 +426,5 @@ def detectar_fases_processo(process):
         'resultado_embargos': resultado,
         'recurso_embargos': bool(recurso and embargos),
         'gratuidade': 'GRATUIDADE' in texto or 'JUSTICA GRATUITA' in texto,
+        'atos': atos,
     }

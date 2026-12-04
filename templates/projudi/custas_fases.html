@@ -86,6 +86,22 @@
                     </div>
                 </div>
             </div>
+            <div style="margin-top:18px; padding-top:14px; border-top:1px solid #e5e7eb;">
+                <h3 style="font-size:15px; margin:0 0 5px; color:#111827;">Despesas por ato</h3>
+                <p style="font-size:11px; color:#6b7280; margin:0 0 10px;">Informe as quantidades dos atos efetivamente praticados. Cada unidade é cobrada separadamente.</p>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:9px 14px;">
+                    {% for ato in atos_disponiveis %}
+                    <label style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:#374151; border-bottom:1px dashed #e5e7eb; padding-bottom:5px;">
+                        <span>{{ ato.nome }}<br><small style="color:#6b7280;">{{ ato.valor_fmt }} · {{ ato.codigo }}</small></span>
+                        <input type="number" min="0" max="999" name="ato_{{ ato.chave }}" value="{{ ato.quantidade }}" style="width:64px; padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; text-align:center;">
+                    </label>
+                    {% endfor %}
+                </div>
+                <div style="margin-top:10px; max-width:280px;">
+                    <label for="outras_despesas" style="display:block; font-size:12px; font-weight:600; color:#374151; margin-bottom:5px;">Outras despesas (porte/correios etc.)</label>
+                    <input id="outras_despesas" name="outras_despesas" value="{{ outras_despesas|default:'' }}" placeholder="R$ 0,00" inputmode="decimal" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px;">
+                </div>
+            </div>
         </form>
     </div>
 

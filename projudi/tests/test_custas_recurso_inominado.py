@@ -85,6 +85,16 @@ class CustasRecursoInominadoViewTest(TestCase):
 
 
 class CustasFasesTest(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from accounts.models import Tenant
+
+        self.tenant = Tenant.objects.create(
+            name='Tenant Fases', cnpj='11.111.111/0001-11')
+        self.user = get_user_model().objects.create_user(
+            email='fases@local', password='x', tenant=self.tenant)
+        self.client.force_login(self.user)
+
     def test_recurso_e_embargos_judiciais_improcedentes(self):
         from projudi.custas_service import simular_custas_fases
 
@@ -117,16 +127,39 @@ class CustasFasesTest(TestCase):
         self.assertEqual(r['total'], Decimal('0.00'))
         self.assertEqual(len(r['componentes']), 1)
 
-    def test_view_fases_abre(self):
-        from django.urls import reverse
-        from django.contrib.auth import get_user_model
-        from accounts.models import Tenant
+    def test_despesas_por_ato_ar_penhora_avaliacao(self):
+        from projudi.custas_service import simular_custas_fases
 
-        tenant = Tenant.objects.create(
-            name='Tenant Fases', cnpj='11.111.111/0001-11')
-        user = get_user_model().objects.create_user(
-            email='fases@local', password='x', tenant=tenant)
-        self.client.force_login(user)
+        r = simular_custas_fases(
+            Decimal('10000'),
+            recurso=True,
+            atos={'ar': 2, 'penhora': 1, 'avaliacao': 1},
+        )
+        # 1926.62 + 2*19.84 + 357.56 + 238.38
+        self.assertEqual(r['total'], Decimal('2562.24'))
+        nomes = [c['nome'] for c in r['componentes']]
+        self.assertTrue(any('via postal' in n for n in nomes))
+        self.assertTrue(any('penhora' in n for n in nomes))
+        self.assertTrue(any('Avaliação' in n for n in nomes))
+
+    def test_view_fases_abre(self):
         resposta = self.client.get(reverse('projudi:custas_fases'))
         self.assertEqual(resposta.status_code, 200)
         self.assertContains(resposta, 'Custas por fases')
+
+    def test_view_fases_calcula_ato_ar(self):
+        resposta = self.client.post(
+            reverse('projudi:custas_fases'),
+            {
+                'acao': 'calcular',
+                'valor_causa': '10.000,00',
+                'recurso': '1',
+                'ato_ar': '2',
+                'ato_penhora': '1',
+            },
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(
+            resposta.context['resultado']['total'],
+            Decimal('2323.86'),
+        )

@@ -61,6 +61,35 @@ A calculadora não cria automaticamente uma nova taxa inicial de execução.
 Ela mostra que atos específicos de execução — penhora, avaliação, etc. —
 são cobrados conforme a Tabela I, se praticados.
 
+## Despesas por ato
+
+Além das custas de fase, a prévia permite informar a quantidade de atos
+praticados. Cada unidade é cobrada separadamente:
+
+```text
+Mandado/citação/intimação/notificação/entrega de ofício ... R$ 158,06
+AR / citação ou intimação por via postal ............... R$  19,84
+Auto de penhora (incluída a avaliação) ................. R$ 357,56
+Avaliação judicial por mandado ......................... R$ 238,38
+Cálculo judicial ....................................... R$ 468,06
+Pesquisa/restrição SISBAJUD/RENAJUD etc. ............... R$  32,86
+Publicação de edital ................................... R$  48,12
+Alvará/carta de sentença ............................... R$  47,72
+Desarquivamento ........................................ R$  66,12
+Restauração de autos ................................... R$ 273,04
+Cópia digital de audiência ............................. R$  46,72
+Transcrição de audiência ............................... R$  46,72
+Cópia digital de processo .............................. R$  15,56
+Carta precatória ....................................... R$ 233,98
+```
+
+Também há campo para outras despesas, como porte de remessa e retorno
+conforme tarifas dos Correios.
+
+Ao analisar o processo, o sistema tenta sugerir quantidades de AR,
+mandado, penhora, avaliação e cálculo a partir das movimentações locais;
+o usuário deve conferir antes de calcular.
+
 ## Onde usar
 
 No menu:
@@ -84,7 +113,7 @@ os campos podem ser ajustados manualmente.
 ## Testes
 
 ```text
-82 testes OK
+84 testes OK
 ```
 
 ## Migrações

@@ -9,8 +9,23 @@ from django.views import View
 
 from .custas_service import (
     ANO_TABELA, VIGENCIA_TABELA, calcular_preparo_recurso_inominado,
-    detectar_fases_processo, formatar_brl, simular_custas_fases,
+    ATOS_DESPESAS, detectar_fases_processo, formatar_brl,
+    simular_custas_fases,
 )
+
+
+def _lista_atos(quantidades=None):
+    quantidades = quantidades or {}
+    return [
+        {
+            'chave': chave,
+            'nome': ato['nome'],
+            'valor_fmt': formatar_brl(ato['valor']),
+            'codigo': ato['codigo'],
+            'quantidade': quantidades.get(chave, ''),
+        }
+        for chave, ato in ATOS_DESPESAS.items()
+    ]
 
 
 def _parse_valor(texto):
@@ -68,15 +83,26 @@ class CustasFasesView(LoginRequiredMixin, View):
         return render(request, self.template_name, {
             'ano_tabela': ANO_TABELA,
             'vigencia': VIGENCIA_TABELA,
+            'atos_disponiveis': _lista_atos({}),
+            'atos': {},
         })
 
     def post(self, request):
         from base.utils import normalize_process_number
         from processes.models import Process
 
+        atos = {
+            chave: (request.POST.get(f'ato_{chave}') or '').strip()
+            for chave in ATOS_DESPESAS
+        }
         contexto = {
             'ano_tabela': ANO_TABELA,
             'vigencia': VIGENCIA_TABELA,
+            'atos_disponiveis': _lista_atos(atos),
+            'atos': atos,
+            'outras_despesas': (
+                request.POST.get('outras_despesas') or ''
+            ).strip(),
             'processo': (request.POST.get('processo') or '').strip(),
             'valor_causa': (request.POST.get('valor_causa') or '').strip(),
             'gratuidade': request.POST.get('gratuidade') == '1',
@@ -114,6 +140,15 @@ class CustasFasesView(LoginRequiredMixin, View):
                     'resultado_embargos': detectado['resultado_embargos'],
                     'recurso_embargos': detectado['recurso_embargos'],
                     'gratuidade': detectado['gratuidade'],
+                    'atos': {
+                        chave: (valor or '')
+                        for chave, valor in (
+                            detectado.get('atos') or {}
+                        ).items()
+                    },
+                    'atos_disponiveis': _lista_atos(
+                        detectado.get('atos') or {}
+                    ),
                     'detectado': detectado,
                 })
                 messages.info(request, 'Dados sugeridos pelas movimentações locais.')
@@ -121,6 +156,10 @@ class CustasFasesView(LoginRequiredMixin, View):
 
         try:
             valor = _parse_valor(contexto['valor_causa'])
+            outras = (
+                _parse_valor(contexto['outras_despesas'])
+                if contexto['outras_despesas'] else Decimal('0.00')
+            )
             resultado = simular_custas_fases(
                 valor,
                 recurso=contexto['recurso'],
@@ -130,6 +169,8 @@ class CustasFasesView(LoginRequiredMixin, View):
                 recurso_embargos=contexto['recurso_embargos'],
                 execucao=contexto['execucao'],
                 gratuidade=contexto['gratuidade'],
+                atos=contexto['atos'],
+                outras_despesas=outras,
             )
         except ValueError as exc:
             messages.error(request, str(exc))
