@@ -1467,8 +1467,47 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                         tmpl and tmpl.template_type == 'oficio'
                         and 'ciap' in tmpl.name.lower()
                     )
+                    texto_ciap = ' '.join([
+                        texto or '',
+                        getattr(rag, 'despacho_observacao', '') or '',
+                    ])
+                    from projudi.oficio_ciap import (
+                        eh_cumprimento_transacao,
+                        extrair_cumpridor,
+                        template_cumprimento,
+                    )
+                    eh_ciap_cumprimento = (
+                        eh_oficio_ciap
+                        and (
+                            eh_cumprimento_transacao(texto_ciap)
+                            or 'cumprimento' in (tmpl.name or '').lower()
+                        )
+                    )
+                    if eh_ciap_cumprimento:
+                        novo_template = template_cumprimento()
+                        if novo_template is not None:
+                            tmpl = novo_template
+                            eh_oficio_ciap = True
+                            print(
+                                '   🔄 Ofício CIAP de acompanhamento: '
+                                f'{novo_template.name}'
+                            )
                     if eh_oficio_ciap:
-                        dados_ata = _extrair_dados_ata(session, proc, mov)
+                        nome_cumpridor = (
+                            extrair_cumpridor(texto_ciap)
+                            if eh_ciap_cumprimento else ''
+                        )
+                        if nome_cumpridor:
+                            print(
+                                '   👤 Cumpridor identificado no despacho: '
+                                f'{nome_cumpridor}'
+                            )
+                            dados_ata = {
+                                'autores_do_fato': [nome_cumpridor],
+                            }
+                        else:
+                            dados_ata = _extrair_dados_ata(
+                                session, proc, mov)
                         if dados_ata and dados_ata.get('autores_do_fato'):
                             nomes_ata = [n.upper().strip() for n in dados_ata['autores_do_fato']]
                             from types import SimpleNamespace

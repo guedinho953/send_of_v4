@@ -720,19 +720,43 @@ class OficioExpedirCiapView(LoginRequiredMixin, View):
     def post(self, request):
         import subprocess, os, json, sys
 
-        # Coletar CNJs dos processos com RAG CIAP do tenant do usuario
-        from processes.models import RAGExample
-        rags = RAGExample.objects.filter(
-            suggested_templates=5,
-            process__isnull=False,
-            tenant=request.user.tenant,
-            active=True,
-        ).select_related('process')
+        # Coletar CNJs dos processos com RAG CIAP do tenant do usuario.
+        # Inclui tanto o modelo inicial (id 5) quanto o de acompanhamento
+        # (Ofício CIAP — Informações sobre Cumprimento).
+        from processes.models import DocumentTemplate, RAGExample
 
-        cnjs = sorted(set(
-            rag.process.number for rag in rags
-            if rag.process and rag.process.number
-        ))
+        ids_ciap = list(
+            DocumentTemplate.objects.filter(
+                template_type='oficio',
+                active=True,
+                name__icontains='CIAP',
+            ).values_list('id', flat=True)
+        )
+        rags = (
+            RAGExample.objects
+            .filter(
+                process__isnull=False,
+                tenant=request.user.tenant,
+                active=True,
+            )
+            .select_related('process')
+            .prefetch_related('suggested_templates')
+        )
+
+        cnjs = set()
+        for rag in rags:
+            tem_sugerido = any(
+                template.id in ids_ciap
+                for template in rag.suggested_templates.all()
+            )
+            tem_sequencia = any(
+                passo.get('tipo') == 'oficio'
+                and passo.get('template_id') in ids_ciap
+                for passo in (rag.sequencia_cumprimento or [])
+            )
+            if (tem_sugerido or tem_sequencia) and rag.process.number:
+                cnjs.add(rag.process.number)
+        cnjs = sorted(cnjs)
 
         if not cnjs:
             messages.warning(request, 'Nenhum processo com RAG CIAP encontrado para este usuário.')

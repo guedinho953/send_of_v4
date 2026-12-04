@@ -244,6 +244,10 @@
         {% csrf_token %}
         <div class="tipos-grid">
             <label><input type="checkbox" name="tipos" value="CIAP"> CIAP</label>
+            <label title="Modalidade CIAP para pedir informações sobre o efetivo cumprimento da transação penal">
+                <input type="checkbox" name="tipos" value="CIAP - SOLICITAÇÃO DE INFORMAÇÕES SOBRE CUMPRIMENTO">
+                CIAP — Solicitação de informações sobre cumprimento
+            </label>
             <label><input type="checkbox" name="tipos" value="RPV"> RPV</label>
             <label><input type="checkbox" name="tipos" value="DEPOL"> DEPOL</label>
             <label><input type="checkbox" name="tipos" value="OFICIO COMUM"> Ofício comum</label>

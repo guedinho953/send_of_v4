@@ -136,6 +136,11 @@ def _eh_ciap(texto):
     return any(_normalizar(alias) in alvo for alias in CIAP_ALIASES)
 
 
+def _eh_ciap_cumprimento(tipo):
+    """Modalidade CIAP de acompanhamento do cumprimento da transação."""
+    return _eh_ciap(tipo) and 'CUMPRIMENTO' in _normalizar(tipo)
+
+
 def _eh_rpv(texto):
     alvo = _normalizar(texto)
     return any(_normalizar(alias) in alvo for alias in RPV_ALIASES)
@@ -1272,21 +1277,65 @@ def _gerar_conteudo(item, tipo_efetivo, user, http_session,
 
     template = _resolver_template(tipo_efetivo)
     dados_ata = {}
+    eh_ciap_cumprimento = False
 
     if _eh_ciap(tipo_efetivo):
-        try:
-            dados_ata = _extrair_dados_ata(
-                http_session,
-                proc,
-                {'link_processo': item.get('procHref') or proc.projudi_url},
-            ) or {}
-        except Exception as e:
-            print(f'   ⚠️ Erro ao ler a ata de audiência: {e}')
-            dados_ata = {}
+        from projudi.oficio_ciap import (
+            eh_cumprimento_transacao,
+            extrair_cumpridor,
+            template_cumprimento,
+        )
+        rag_ciap = RAGExample.objects.filter(
+            process=proc, active=True
+        ).order_by('-id').first()
+        texto_ciap = ' '.join([
+            item.get('rowText') or '',
+            item.get('procText') or '',
+            getattr(rag_ciap, 'despacho_ato', '') or '',
+            getattr(rag_ciap, 'despacho_observacao', '') or '',
+        ])
+        if (
+            eh_cumprimento_transacao(texto_ciap)
+            or _eh_ciap_cumprimento(tipo_efetivo)
+        ):
+            eh_ciap_cumprimento = True
+            novo_template = template_cumprimento()
+            if novo_template is not None:
+                template = novo_template
+                print(
+                    '   🔄 Ofício CIAP de acompanhamento: '
+                    f'{novo_template.name}'
+                )
+            nome_cumpridor = extrair_cumpridor(texto_ciap)
+            if not nome_cumpridor:
+                print(
+                    '   ⏭️ Modalidade de cumprimento sem cumpridor '
+                    'identificado no despacho — pulando.'
+                )
+                return '', template, proc, dados_ata, ''
+            dados_ata = {
+                'autores_do_fato': [nome_cumpridor],
+                'cumprimento_transacao': True,
+            }
+            print(
+                '   👤 Cumpridor identificado no despacho: '
+                f'{nome_cumpridor}'
+            )
 
-        if not dados_ata.get('prestacao_tipo'):
-            print('   ⚠️ Ata encontrada, mas sem prestação de serviços/pecuniária.')
-            return '', template, proc, dados_ata, ''
+        if not eh_ciap_cumprimento:
+            try:
+                dados_ata = _extrair_dados_ata(
+                    http_session,
+                    proc,
+                    {'link_processo': item.get('procHref') or proc.projudi_url},
+                ) or {}
+            except Exception as e:
+                print(f'   ⚠️ Erro ao ler a ata de audiência: {e}')
+                dados_ata = {}
+
+            if not dados_ata.get('prestacao_tipo'):
+                print('   ⚠️ Ata encontrada, mas sem prestação de serviços/pecuniária.')
+                return '', template, proc, dados_ata, ''
 
     nome = ''
     autores = dados_ata.get('autores_do_fato') or []
@@ -1336,6 +1385,15 @@ def _gerar_conteudo(item, tipo_efetivo, user, http_session,
     else:
         print('   ⚠️ Ata sem autor do fato identificado.')
         return '', template, proc, dados_ata, ''
+
+    if eh_ciap_cumprimento:
+        from projudi.oficio_ciap import parte_por_cumpridor
+
+        parte_cumprimento = parte_por_cumpridor(
+            proc, nome, http_session
+        )
+        if parte_cumprimento is not None:
+            parte = parte_cumprimento
 
     rag = RAGExample.objects.filter(
         process=proc, active=True
@@ -1611,11 +1669,14 @@ def _processar_item(page, item, tipo, user, http_session,
         return False
 
     if _eh_ciap(tipo_efetivo):
-        preferir = _preferencia_ciap(dados_ata)
-        if not preferir:
-            print('   ⏭️ Ata não informou prestação de serviços/pecuniária — '
-                  'pulando para não usar o modelo CIAP errado.')
-            return False
+        if dados_ata.get('cumprimento_transacao'):
+            preferir = []
+        else:
+            preferir = _preferencia_ciap(dados_ata)
+            if not preferir:
+                print('   ⏭️ Ata não informou prestação de serviços/pecuniária — '
+                      'pulando para não usar o modelo CIAP errado.')
+                return False
         if not html_gerado:
             print('   ⏭️ Não foi possível montar o ofício CIAP a partir da ata — '
                   'pulando.')

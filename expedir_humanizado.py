@@ -138,11 +138,43 @@ def expedir_processo(proc, session, cookies_dict):
     dados_cump = parser.buscar_dados_cumprimento(movs_raw)
     
     autor = parser.buscar_autor_vitima(partes_raw)
+    rag_ciap = RAGExample.objects.filter(
+        process=proc, active=True
+    ).order_by('-id').first()
+    texto_ciap = ' '.join([
+        getattr(rag_ciap, 'despacho_ato', '') or '',
+        getattr(rag_ciap, 'despacho_observacao', '') or '',
+    ])
+    from projudi.oficio_ciap import (
+        eh_cumprimento_transacao,
+        extrair_cumpridor,
+        parte_por_cumpridor,
+        template_cumprimento,
+    )
+    eh_ciap_cumprimento = eh_cumprimento_transacao(texto_ciap)
+    template_obj = DocumentTemplate.objects.get(id=TEMPLATE_ID)
     party = Party.objects.filter(process=proc).last()
+    if eh_ciap_cumprimento:
+        novo_template = template_cumprimento()
+        if novo_template is not None:
+            template_obj = novo_template
+            print(
+                '   🔄 Ofício CIAP de acompanhamento: '
+                f'{novo_template.name}'
+            )
+        nome_cumpridor = extrair_cumpridor(texto_ciap)
+        if nome_cumpridor:
+            party_cumpridor = parte_por_cumpridor(
+                proc, nome_cumpridor, session
+            )
+            if party_cumpridor is not None:
+                party = party_cumpridor
+                print(f'   👤 Cumpridor: {nome_cumpridor}')
+
     if not party:
         print('   ❌ ERRO: parte não encontrada no banco!')
         return False
-    
+
     print(f'   👤 Parte: {party.name}')
     
     # Determinar tipo de cumprimento
@@ -178,8 +210,9 @@ def expedir_processo(proc, session, cookies_dict):
         'autor_vitima': None,
         'descricao_cumprimento': descricao_cumprimento,
         'secretario': 'MAURO EMILIO VIANA DA SILVA MOREIRA',
+        'assinante_nome': 'IVAN GUEDES DA SILVA',
+        'assinante_cargo': 'SECRETÁRIO EM SUBSTITUIÇÃO',
     }
-    template_obj = DocumentTemplate.objects.get(id=TEMPLATE_ID)
     html_full = Template(template_obj.html_template).render(Context(ctx))
     try:
         from expedir_rapido import _aplicar_assinatura, _remover_rpa_numero

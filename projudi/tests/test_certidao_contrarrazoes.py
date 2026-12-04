@@ -13,6 +13,12 @@ from processes.models import DocumentTemplate, GeneratedDocument, Process
 from projudi.models import CertidaoRegistro, MovimentacaoRecord
 
 
+class DataFixa(date):
+    @classmethod
+    def today(cls):
+        return cls(2026, 12, 3)
+
+
 class CertidaoContrarrazoesTest(TestCase):
     def setUp(self):
         self.tenant = Tenant.objects.create(
@@ -73,6 +79,9 @@ class CertidaoContrarrazoesTest(TestCase):
             'recorrido': 'BANCO BRADESCO S A',
         }
         with patch(
+            'projudi.certidao_peticao_views.date',
+            DataFixa,
+        ), patch(
             'projudi.evento_processo_service.'
             'localizar_intimacao_do_processo',
             return_value=intimacao,
@@ -155,6 +164,9 @@ class CertidaoContrarrazoesTest(TestCase):
             'recorrido': 'BANCO BRADESCO S A',
         }
         with patch(
+            'projudi.certidao_peticao_views.date',
+            DataFixa,
+        ), patch(
             'projudi.evento_processo_service.'
             'localizar_intimacao_do_processo',
             return_value=intimacao,
@@ -201,6 +213,9 @@ class CertidaoContrarrazoesTest(TestCase):
             'recorrido': 'BANCO BRADESCO S A',
         }
         with patch(
+            'projudi.certidao_peticao_views.date',
+            DataFixa,
+        ), patch(
             'projudi.evento_processo_service.'
             'localizar_intimacao_do_processo',
             return_value=intimacao,
