@@ -174,6 +174,43 @@ class CertidaoCreditoFlowTest(TestCase):
         self.assertEqual(len(fake.intimar_calls), 1)
         self.assertEqual(fake.intimar_calls[0]['prazo_intimacao'], '2')
 
+    def test_juntada_recurso_nao_prefixa_nome_do_modelo(self):
+        modelo = DocumentTemplate.objects.create(
+            name='Certidão de Recurso Inominado',
+            template_type='certidao',
+            html_template='<div>Certidão de Recurso Inominado</div>',
+            active=True,
+        )
+        doc = GeneratedDocument.objects.create(
+            tenant=self.tenant,
+            process=self.processo,
+            template=modelo,
+            sequential_number=1,
+            year=2026,
+            recipient_name='Petição: Recurso Inominado',
+            html_content=(
+                '<div>Certifico que o recurso inominado é tempestivo.</div>'
+            ),
+        )
+        with patch(
+            'projudi.movimentacao_service.MovimentacaoService',
+            FakeMovimentacaoService,
+        ):
+            resposta = self.client.post(
+                reverse('projudi:certidao_peticao_juntar_intimar'),
+                {
+                    'documento_id': doc.id,
+                    'acao': 'juntar',
+                    'processo_url': self.processo.projudi_url,
+                },
+            )
+
+        self.assertEqual(resposta.status_code, 302)
+        fake = FakeMovimentacaoService.last
+        observacao = fake.importar_calls[0]['observacao']
+        self.assertTrue(observacao.startswith('Certifico'))
+        self.assertNotIn('Juntada da Certidão de Recurso Inominado', observacao)
+
 
 class CertidaoTransitoCienciaFlowTest(TestCase):
     """Juntada de certidão genérica com intimação eletrônica de ciência."""

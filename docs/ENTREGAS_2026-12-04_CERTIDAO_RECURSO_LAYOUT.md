@@ -37,6 +37,18 @@ Também foram ajustados:
 - bloco de assinatura e rodapé;
 - exibição do recorrente apenas quando houver valor.
 
+## Observação da juntada
+
+Na observação do Mov581 da certidão de recurso inominado, foi removido o
+prefixo:
+
+```text
+Juntada da Certidão de Recurso Inominado.
+```
+
+A observação começa diretamente pelo conteúdo da certidão, liberando
+caracteres do campo limitado do Projudi.
+
 ## Migração
 
 ```text
@@ -47,7 +59,7 @@ processes/0059_certidao_recurso_fonte_maior.py
 ## Testes
 
 ```text
-68 testes OK
+69 testes OK
 ```
 
 A certidão antiga precisa ser gerada novamente para receber o layout novo.

@@ -1704,11 +1704,18 @@ class CertidaoPeticaoJuntarIntimarView(LoginRequiredMixin, View):
                 if not observacao:
                     observacao = (
                         _texto_observacao_certidao(doc.html_content)
-                        or f'Juntada da {rotulo_certidao}.'
+                        or (
+                            'Juntada da certidão.'
+                            if eh_recurso
+                            else f'Juntada da {rotulo_certidao}.'
+                        )
                     )
+                # O nome do modelo não precisa poluir a observação do
+                # recurso inominado; o texto da certidão já identifica.
                 observacao_mov = (
                     observacao
-                    if (eh_embargos or origem_certidao == 'movimentacao')
+                    if (eh_embargos or eh_recurso
+                        or origem_certidao == 'movimentacao')
                     else f'Juntada da {rotulo_certidao}. {observacao}'
                 ).strip()
                 record = service.importar(
@@ -2191,10 +2198,15 @@ class CertidaoAcoesView(LoginRequiredMixin, View):
 
         service = MovimentacaoService(request.user)
         try:
+            observacao_acao = (
+                'Juntada da certidão.'
+                if rotulo == 'Certidão de Recurso Inominado'
+                else f'Juntada da {rotulo}.'
+            )
             record = service.importar(
                 processo_numero=processo,
                 act_verb='certifique-se',
-                observacao=f'Juntada da {rotulo}.',
+                observacao=observacao_acao,
                 categoria='certidao',
                 origem=origem,
                 processo_cnj=processo,
