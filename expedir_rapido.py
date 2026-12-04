@@ -3341,7 +3341,12 @@ def _expedir_oficio(proc, session, cookies_dict, html_oficio, part, template):
             # Busca o nome da parte no dropdown (igual mandados faz)
             nome_dest = part.name if part else ''
             if eh_ciap:
-                # CIAP: destinatário é o autor do fato (parte passada)
+                # Na lista de destinatários do Projudi, o CIAP aparece com
+                # o nome completo — não com o nome do autor do fato.
+                nome_dest = (
+                    'CENTRAL INTEGRADA DE ALTERNATIVAS PENAIS '
+                    'PAULO AFONSO'
+                )
                 print(f'   🔍 Buscando destinatário: {nome_dest[:50]}')
             else:
                 # RPV: destinatário é o ente devedor (réu)

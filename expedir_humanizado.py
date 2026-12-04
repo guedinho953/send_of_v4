@@ -138,9 +138,8 @@ def expedir_processo(proc, session, cookies_dict):
     dados_cump = parser.buscar_dados_cumprimento(movs_raw)
     
     autor = parser.buscar_autor_vitima(partes_raw)
-    rag_ciap = RAGExample.objects.filter(
-        process=proc, active=True
-    ).order_by('-id').first()
+    from projudi.oficio_ciap import rag_mais_recente
+    rag_ciap = rag_mais_recente(proc)
     texto_ciap = ' '.join([
         getattr(rag_ciap, 'despacho_ato', '') or '',
         getattr(rag_ciap, 'despacho_observacao', '') or '',

@@ -36,7 +36,8 @@ BAIRRO: CENTRO
 
 ## Como o fluxo identifica a pessoa
 
-O sistema reconhece a modalidade pelo despacho, especialmente pelos
+O sistema usa o despacho mais recente do processo (normalmente o último
+despacho, que gerou a pendência do ofício) e reconhece a modalidade pelos
 trechos:
 
 ```text
@@ -44,7 +45,15 @@ efetivo cumprimento da transação penal
 cumpridor(a) NOME
 ```
 
-Também é possível forçar a modalidade na expedição por tipo:
+Na lista de ofícios do Projudi, o CIAP é procurado pelo nome completo:
+
+```text
+CENTRAL INTEGRADA DE ALTERNATIVAS PENAIS PAULO AFONSO
+```
+
+Isso vale tanto para o encaminhamento inicial quanto para a solicitação
+de informações. Também é possível forçar a modalidade na expedição por
+tipo:
 
 ```text
 CIAP - SOLICITAÇÃO DE INFORMAÇÕES SOBRE CUMPRIMENTO

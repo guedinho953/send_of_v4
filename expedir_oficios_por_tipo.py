@@ -77,6 +77,7 @@ URL_CUMPRIMENTO = (
 
 # No Projudi o CIAP pode aparecer pela sigla ou pelo nome completo.
 CIAP_ALIASES = (
+    'CENTRAL INTEGRADA DE ALTERNATIVAS PENAIS PAULO AFONSO',
     'CIAP',
     'CENTRAL INTEGRADA',
     'ALTERNATIVAS PENAIS',
@@ -1283,11 +1284,10 @@ def _gerar_conteudo(item, tipo_efetivo, user, http_session,
         from projudi.oficio_ciap import (
             eh_cumprimento_transacao,
             extrair_cumpridor,
+            rag_mais_recente,
             template_cumprimento,
         )
-        rag_ciap = RAGExample.objects.filter(
-            process=proc, active=True
-        ).order_by('-id').first()
+        rag_ciap = rag_mais_recente(proc)
         texto_ciap = ' '.join([
             item.get('rowText') or '',
             item.get('procText') or '',
@@ -1395,9 +1395,8 @@ def _gerar_conteudo(item, tipo_efetivo, user, http_session,
         if parte_cumprimento is not None:
             parte = parte_cumprimento
 
-    rag = RAGExample.objects.filter(
-        process=proc, active=True
-    ).order_by('-id').first()
+    from projudi.oficio_ciap import rag_mais_recente
+    rag = rag_mais_recente(proc)
     if not rag:
         rag = SimpleNamespace(
             despacho_ato='',

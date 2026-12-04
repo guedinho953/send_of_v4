@@ -52,6 +52,40 @@ def extrair_cumpridor(texto):
     return ''
 
 
+def rag_mais_recente(proc):
+    """RAG correspondente ao despacho mais recente do processo.
+
+    Em regra, a pendência de ofício nasce do último despacho. Quando a data
+    do despacho está preenchida, ela prevalece; caso contrário, usa a data
+    de criação da RAG e, por fim, o id.
+    """
+    from datetime import date, datetime
+
+    from processes.models import RAGExample
+
+    rags = list(
+        RAGExample.objects.filter(process=proc, active=True)
+    )
+    if not rags:
+        return None
+
+    def chave(rag):
+        data = None
+        bruto = (getattr(rag, 'despacho_data', '') or '').strip()
+        for fmt in ('%d/%m/%Y', '%d/%m/%y'):
+            try:
+                data = datetime.strptime(bruto, fmt).date()
+                break
+            except ValueError:
+                continue
+        if data is None:
+            criado = getattr(rag, 'created_at', None)
+            data = criado.date() if criado else date.min
+        return (data, getattr(rag, 'created_at', None), rag.id)
+
+    return max(rags, key=chave)
+
+
 def template_cumprimento():
     """Retorna o modelo de acompanhamento, se instalado."""
     from processes.models import DocumentTemplate
