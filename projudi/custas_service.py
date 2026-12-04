@@ -295,6 +295,26 @@ def _componente(nome, base, valor, codigo, observacao=''):
     }
 
 
+def _componentes_recurso_inominado(faixa, rotulo='Recurso Inominado'):
+    """Separa os dois DAJEs para permitir conferência individual."""
+    return [
+        _componente(
+            f'{rotulo} — custas do processo',
+            f'Item I ({_descricao_faixa(faixa)})',
+            faixa.valor,
+            faixa.codigo,
+            'Custas do processo calculadas sobre o valor da causa.',
+        ),
+        _componente(
+            f'{rotulo} — taxa do recurso',
+            'Item VI "c" — taxa fixa',
+            RECURSO_INOMINADO,
+            CODIGO_RECURSO_INOMINADO,
+            'Taxa do Recurso Inominado, além das custas do processo.',
+        ),
+    ]
+
+
 def simular_custas_fases(
         valor_causa: Decimal, *,
         recurso: bool = False,
@@ -327,13 +347,8 @@ def simular_custas_fases(
     faixa = faixa_por_valor_causa(valor_causa)
 
     if recurso:
-        componentes.append(_componente(
-            'Recurso Inominado',
-            f'Item I ({_descricao_faixa(faixa)}) + item VI "c"',
-            faixa.valor + RECURSO_INOMINADO,
-            f'{faixa.codigo} + {CODIGO_RECURSO_INOMINADO}',
-            'Emitir dois DAJEs: custas do processo e taxa do recurso.',
-        ))
+        componentes.extend(_componentes_recurso_inominado(faixa))
+
 
     if embargos:
         if resultado_embargos == 'improcedente':
@@ -373,13 +388,14 @@ def simular_custas_fases(
             ))
 
     if recurso_embargos:
-        componentes.append(_componente(
-            'Recurso Inominado contra decisão dos embargos',
-            f'Item I ({_descricao_faixa(faixa)}) + item VI "c"',
-            faixa.valor + RECURSO_INOMINADO,
-            f'{faixa.codigo} + {CODIGO_RECURSO_INOMINADO}',
-            'Nota I-14: além das taxas dos embargos, cabem as do recurso.',
-        ))
+        componentes.extend(_componentes_recurso_inominado(
+            faixa, 'Recurso contra a decisão dos embargos'))
+        componentes[-2]['observacao'] = (
+            'Nota I-14: além das taxas dos embargos, cabem as do recurso.'
+        )
+        componentes[-1]['observacao'] = (
+            'Nota I-14: além das taxas dos embargos, cabem as do recurso.'
+        )
 
     if execucao:
         componentes.append(_componente(

@@ -31,6 +31,18 @@ Recurso Inominado (item VI "c") ... R$   616,30
 Total ............................. R$ 1.926,62
 ```
 
+Exemplo para causa de R$ 1.699,48 — faixa de R$ 1.500,01 a
+R$ 2.500,00:
+
+```text
+Custas do processo (item I) ....... R$   363,98  (código 32077)
+Recurso Inominado (item VI "c") ... R$   616,30  (código 40013)
+Total do preparo .................. R$   980,28
+```
+
+Na prévia por fases, os dois DAJEs aparecem em linhas separadas no
+relatório, para permitir desmarcar apenas o que já foi recolhido.
+
 ## Gratuidade
 
 Se o recorrente for beneficiário da Justiça Gratuita, o preparo é zerado,
@@ -184,7 +196,7 @@ está faltando.
 ## Testes
 
 ```text
-92 testes OK
+93 testes OK
 ```
 
 ## Migrações

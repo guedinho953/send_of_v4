@@ -172,7 +172,18 @@ class CustasFasesTest(TestCase):
             resultado_embargos='improcedente',
         )
         self.assertEqual(r['total'], Decimal('2347.84'))
-        self.assertEqual(len(r['componentes']), 2)
+        self.assertEqual(len(r['componentes']), 3)
+
+    def test_recurso_separa_custas_e_taxa_do_recurso(self):
+        from projudi.custas_service import simular_custas_fases
+
+        r = simular_custas_fases(
+            Decimal('1699.48'), recurso=True)
+        self.assertEqual(r['total'], Decimal('980.28'))
+        self.assertEqual(r['componentes'][0]['valor'], Decimal('363.98'))
+        self.assertEqual(r['componentes'][0]['codigo'], '32077')
+        self.assertEqual(r['componentes'][1]['valor'], Decimal('616.30'))
+        self.assertEqual(r['componentes'][1]['codigo'], '40013')
 
     def test_embargos_extrajudiciais_improcedentes_usam_item_i(self):
         from projudi.custas_service import simular_custas_fases
@@ -319,5 +330,5 @@ class CustasFasesTest(TestCase):
             },
         )
         self.assertEqual(resposta.status_code, 200)
-        self.assertContains(resposta, 'class="report-check" checked', count=2)
+        self.assertContains(resposta, 'class="report-check" checked', count=3)
         self.assertContains(resposta, 'desmarque o que não deve entrar')
