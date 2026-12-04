@@ -29,7 +29,61 @@ TIPOS_EMBARGOS_EXECUCAO = (
 )
 from .peticao_service import (
     GRUPOS_TIPOS, MEIO_LABEL, TIPOS, TIPOS_PETICAO, PeticaoQueueService,
+    _nome_compacto,
 )
+
+
+def _polo_da_parte_projudi(user, processo_url, nome):
+    """Descobre se a parte está no polo ativo ou passivo pelo Projudi."""
+    if not processo_url or not nome:
+        return ''
+    try:
+        service = PeticaoQueueService(user)
+        partes = service._partes_do_processo(
+            service._session(), processo_url)
+    except Exception:
+        return ''
+
+    alvo = _nome_compacto(nome)
+    if not alvo:
+        return ''
+    for parte in partes:
+        nome_parte = _nome_compacto(parte.get('nome') or '')
+        if not nome_parte:
+            continue
+        if alvo not in nome_parte and nome_parte not in alvo:
+            continue
+        tipo = ' '.join(filter(None, [
+            parte.get('tipo') or '', parte.get('papel') or '',
+        ])).upper()
+        if any(chave in tipo for chave in (
+            'PROMOVENTE', 'EXEQUENTE', 'AUTOR', 'AUTORA',
+        )):
+            return 'autores'
+        if any(chave in tipo for chave in (
+            'PROMOVIDO', 'EXECUTADO', 'EXECUTADA', 'REU', 'RÉU',
+        )):
+            return 'res'
+    return ''
+
+
+def _polo_recorrente_processo(user, proc, recorrente):
+    """Polo do recorrente: usa o cadastro local e, se preciso, o Projudi."""
+    if not recorrente or proc is None:
+        return ''
+    from processes.models import Party
+
+    parte = (
+        Party.objects
+        .filter(process=proc, name__icontains=recorrente[:40])
+        .first()
+    )
+    if parte and parte.is_author_side:
+        return 'autores'
+    if parte and parte.is_defendant_side:
+        return 'res'
+    return _polo_da_parte_projudi(
+        user, proc.projudi_url or '', recorrente)
 
 
 def _parse_data_br(valor):
@@ -1294,18 +1348,10 @@ class CertidaoPeticaoGerarView(LoginRequiredMixin, View):
         # - preparo integral e gratuidade: intima-se a parte contrária
         #   (recorrido) para contrarrazões;
         # - intempestivo: intima-se o próprio recorrente para ciência.
-        polo_recorrente = ''
-        if eh_recurso and recorrente:
-            from processes.models import Party
-            parte = (
-                Party.objects
-                .filter(process=proc, name__icontains=recorrente[:40])
-                .first()
-            )
-            if parte and parte.is_author_side:
-                polo_recorrente = 'autores'
-            elif parte and parte.is_defendant_side:
-                polo_recorrente = 'res'
+        polo_recorrente = (
+            _polo_recorrente_processo(request.user, proc, recorrente)
+            if eh_recurso else ''
+        )
 
         if situacao_recurso in ('preparo', 'gratuidade'):
             polo_sugerido = (
@@ -1450,6 +1496,35 @@ class CertidaoPeticaoPreviewView(LoginRequiredMixin, TemplateView):
                 )
                 if m_evento:
                     evento_impugnacao = m_evento.group(1)
+        recorrente = ''
+        polo_recorrente = ''
+        polo_sugerido = 'autores'
+        if eh_recurso:
+            from .models import CertidaoRegistro
+            registro = (
+                CertidaoRegistro.objects
+                .filter(generated_document=doc)
+                .order_by('-created_at')
+                .first()
+            )
+            if registro:
+                recorrente = (registro.parte or '').strip()
+            if not recorrente:
+                match = re.search(
+                    r'RECORRENTE\s+(.+?)\s+Certifico',
+                    doc.html_content or '', re.I | re.S,
+                )
+                if match:
+                    recorrente = ' '.join(match.group(1).split())
+            polo_recorrente = _polo_recorrente_processo(
+                self.request.user, doc.process, recorrente)
+            if situacao in ('preparo', 'gratuidade'):
+                polo_sugerido = (
+                    'res' if polo_recorrente == 'autores' else 'autores'
+                )
+            else:
+                polo_sugerido = polo_recorrente or 'autores'
+
         situacao_label = ''
         if eh_embargos and situacao_embargos == 'tempestivo':
             situacao_label = 'Embargos tempestivos'
@@ -1492,10 +1567,10 @@ class CertidaoPeticaoPreviewView(LoginRequiredMixin, TemplateView):
                 'pode_intimar_ciencia': not (
                     eh_recurso or eh_embargos or eh_credito
                 ),
-                'polo_recorrente': '',
+                'polo_recorrente': polo_recorrente,
                 'tipo_label': rotulo,
                 'situacao_label': situacao_label,
-                'recorrente': '',
+                'recorrente': recorrente,
                 'evento_recurso': '',
                 'evento_recurso_numero': (
                     _evento_recurso_certidao(doc.html_content)
@@ -1505,7 +1580,7 @@ class CertidaoPeticaoPreviewView(LoginRequiredMixin, TemplateView):
                 'origem_intimacao': '',
                 'origem_intimacao_label': '',
                 'observacao_juntada': '',
-                'polo_sugerido': 'autores',
+                'polo_sugerido': polo_sugerido,
                 'dias': '',
                 'data_envio': None,
                 'data_inicio': None,

@@ -49,6 +49,18 @@ Juntada da Certidão de Recurso Inominado.
 A observação começa diretamente pelo conteúdo da certidão, liberando
 caracteres do campo limitado do Projudi.
 
+## Polo do recorrido
+
+A prévia agora identifica o polo do recorrente também pelo cabeçalho do
+Projudi, quando o processo ainda não tem partes no banco local.
+
+Exemplo: se a recorrente é **LUCIDELMA**, cadastrada como promovente, o
+sistema sugere o polo **Réus/Rés** para a intimação do recorrido, em vez
+de sugerir autores e intimar a própria recorrente.
+
+A correção vale tanto para a prévia recém-gerada quanto para a tela de
+reabertura da certidão.
+
 ## Migração
 
 ```text
@@ -59,7 +71,7 @@ processes/0059_certidao_recurso_fonte_maior.py
 ## Testes
 
 ```text
-69 testes OK
+100 testes OK
 ```
 
 A certidão antiga precisa ser gerada novamente para receber o layout novo.

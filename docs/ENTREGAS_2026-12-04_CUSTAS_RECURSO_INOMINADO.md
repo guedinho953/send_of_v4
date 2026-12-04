@@ -230,7 +230,7 @@ está faltando.
 ## Testes
 
 ```text
-98 testes OK
+100 testes OK
 ```
 
 ## Migrações
