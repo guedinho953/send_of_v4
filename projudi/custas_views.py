@@ -23,6 +23,7 @@ def _lista_atos(quantidades=None, grupo=None):
             'valor_fmt': formatar_brl(ato['valor']),
             'codigo': ato['codigo'],
             'grupo': ato.get('grupo', 'outros'),
+            'observacao': ato.get('observacao', ''),
             'quantidade': quantidades.get(chave, ''),
         }
         for chave, ato in ATOS_DESPESAS.items()

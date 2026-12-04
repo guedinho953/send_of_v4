@@ -226,6 +226,9 @@ ATOS_DESPESAS = {
     'certidao_objeto_pe': {
         'nome': 'Certidão de objeto e pé / teor de decisão',
         'valor': Decimal('23.82'), 'codigo': '47040', 'grupo': 'outros',
+        'observacao': (
+            'Rara em recurso; costuma aparecer no início de ações criminais.'
+        ),
     },
     'acao_penal': {
         'nome': 'Ação penal',
@@ -264,10 +267,12 @@ def calcular_despesas_atos(quantidades=None, outras=Decimal('0.00')):
         ))
     if outras and Decimal(outras) > 0:
         componentes.append(_componente(
-            'Outras despesas processuais (porte, correios etc.)',
-            'Valor informado',
+            'Porte de remessa e retorno / outras despesas do recurso',
+            'Valor informado — processo físico/Correios',
             Decimal(outras),
             '',
+            'Este campo é típico de recurso em processo físico; '
+            'confira as tarifas dos Correios.',
         ))
     return componentes
 

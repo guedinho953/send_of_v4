@@ -67,13 +67,14 @@ Além das custas de fase, a prévia permite informar a quantidade de atos
 praticados. Cada unidade é cobrada separadamente:
 
 ```text
-Mandado/citação/intimação/notificação/entrega de ofício ... R$ 158,06
+Mandado/citação/intimação/notificação/entrega de ofício
+  — por oficial de justiça ............................. R$ 158,06
 AR / citação ou intimação por via postal ............... R$  19,84
 Auto de penhora (incluída a avaliação) ................. R$ 357,56
 Avaliação judicial por mandado ......................... R$ 238,38
 Cálculo judicial ....................................... R$ 468,06
 Pesquisa/restrição SISBAJUD/RENAJUD etc. ............... R$  32,86
-Publicação de edital ................................... R$  48,12
+Publicação de edital no Diário da Justiça .............. R$  48,12
 Alvará/carta de sentença ............................... R$  47,72
 Desarquivamento ........................................ R$  66,12
 Restauração de autos ................................... R$ 273,04
@@ -81,10 +82,15 @@ Cópia digital de audiência ............................. R$  46,72
 Transcrição de audiência ............................... R$  46,72
 Cópia digital de processo .............................. R$  15,56
 Carta precatória ....................................... R$ 233,98
+Certidão de objeto e pé ................................ R$  23,82
 ```
 
-Também há campo para outras despesas, como porte de remessa e retorno
-conforme tarifas dos Correios.
+A **certidão de objeto e pé** é rara em recurso. Em geral aparece no
+início de ações criminais/ação penal, por isso fica no grupo das demais
+hipóteses e com essa observação na tela.
+
+O campo **Porte de remessa e retorno / outras despesas do recurso** é
+típico de recurso em processo físico, conforme as tarifas dos Correios.
 
 **Intimação eletrônica / DJEN:** é considerada publicação e não tem
 cobrança adicional. A taxa de “publicação de edital” é somente para
