@@ -3,7 +3,8 @@
 > Atualizado em 04/12/2026. Registros das entregas em
 > `docs/ENTREGAS_2026-12-03.md`,
 > `docs/ENTREGAS_2026-12-04_OFICIO_CIAP.md` e
-> `docs/ENTREGAS_2026-12-04_CARTA_PRECATORIA.md`.
+> `docs/ENTREGAS_2026-12-04_CARTA_PRECATORIA.md` e
+> `docs/ENTREGAS_2026-12-04_CERTIDAO_RECURSO_LAYOUT.md`.
 
 Branch:
 
@@ -14,7 +15,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-088ece8 fix: aceita variacao do nome do forum na carta precatoria
+ead9792 feat: separa oficio de precatoria e melhora certidao de recurso
 ```
 
 Base usada para gerar o pacote:
@@ -33,7 +34,7 @@ python manage.py dumpdata > backup_antes_instalacao.json
 
 Se possível, copie também o banco PostgreSQL ou faça um dump completo.
 
-> Atenção: as migrações `processes 0044` a `0055` criam/atualizam
+> Atenção: as migrações `processes 0044` a `0058` criam/atualizam
 > modelos de certidão pelo nome. Se o outro PC tiver modelos com os mesmos
 > nomes e conteúdo personalizado, faça backup antes.
 
@@ -113,6 +114,9 @@ processes/0052_embargos_parte_embargante.py
 processes/0053_oficio_ciap_cumprimento_transacao.py
 processes/0054_rag_ciap_cumprimento.py
 processes/0055_oficio_carta_precatoria.py
+processes/0056_oficio_carta_precatoria_modalidades.py
+processes/0057_oficio_carta_precatoria_informacoes.py
+processes/0058_certidao_recurso_inominado_layout.py
 projudi/0030_movimentacaorecord_enviar_contador.py
 projudi/0031_oficio_destinatario.py
 ```
@@ -136,7 +140,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-65 testes OK
+68 testes OK
 ```
 
 Depois reinicie o servidor Django:
