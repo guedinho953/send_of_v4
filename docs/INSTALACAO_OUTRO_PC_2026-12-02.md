@@ -4,7 +4,8 @@
 > `docs/ENTREGAS_2026-12-03.md`,
 > `docs/ENTREGAS_2026-12-04_OFICIO_CIAP.md` e
 > `docs/ENTREGAS_2026-12-04_CARTA_PRECATORIA.md` e
-> `docs/ENTREGAS_2026-12-04_CERTIDAO_RECURSO_LAYOUT.md`.
+> `docs/ENTREGAS_2026-12-04_CERTIDAO_RECURSO_LAYOUT.md` e
+> `docs/ENTREGAS_2026-12-04_CUSTAS_RECURSO_INOMINADO.md`.
 
 Branch:
 
@@ -15,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-ec4699e fix: remove nome do modelo da observacao da juntada
+be5dbbf feat: calcula custas do recurso inominado e fases
 ```
 
 Base usada para gerar o pacote:
@@ -141,7 +142,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-69 testes OK
+82 testes OK
 ```
 
 Depois reinicie o servidor Django:
