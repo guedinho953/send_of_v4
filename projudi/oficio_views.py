@@ -13,7 +13,7 @@ from django.db.models import Q
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 
-from .models import OficioRecord, OficioLog
+from .models import OficioDestinatario, OficioRecord, OficioLog
 from .oficio_service import OficioService
 from .services import ProjudiService
 from .assinantes import ASSINANTE_PADRAO, ASSINANTES
@@ -74,6 +74,15 @@ class OficioDashboardView(LoginRequiredMixin, TemplateView):
             )
         except Exception:
             context['tipos_oficio'] = []
+
+        try:
+            context['destinatarios'] = list(
+                OficioDestinatario.objects.filter(
+                    tenant=user.tenant, ativo=True
+                ).order_by('nome')
+            )
+        except Exception:
+            context['destinatarios'] = []
 
         context['assinante_padrao'] = ASSINANTE_PADRAO
         context['assinantes'] = [
@@ -864,6 +873,47 @@ class OficioExpedirPorTipoView(LoginRequiredMixin, View):
         if depol_copia not in ('auto', 'com', 'sem'):
             depol_copia = 'auto'
 
+        # Destinatário salvo/manual (Carta Precatória e afins)
+        dest_id = (request.POST.get('destinatario_id') or '').strip()
+        dest = None
+        if dest_id:
+            try:
+                dest = OficioDestinatario.objects.get(
+                    pk=int(dest_id), tenant=request.user.tenant)
+            except (ValueError, OficioDestinatario.DoesNotExist):
+                dest = None
+        dest_nome = (request.POST.get('destinatario_nome') or '').strip()
+        if not dest_nome and dest:
+            dest_nome = dest.nome
+        dest_cargo = (request.POST.get('destinatario_cargo') or '').strip()
+        if not dest_cargo and dest:
+            dest_cargo = dest.cargo
+        dest_email = (request.POST.get('destinatario_email') or '').strip()
+        if not dest_email and dest:
+            dest_email = dest.email
+        dest_endereco = (
+            request.POST.get('destinatario_endereco') or ''
+        ).strip()
+        if not dest_endereco and dest:
+            dest_endereco = dest.endereco
+
+        salvar_dest = request.POST.get('salvar_destinatario') == '1'
+        if salvar_dest and dest_nome:
+            OficioDestinatario.objects.update_or_create(
+                tenant=request.user.tenant,
+                nome=dest_nome,
+                defaults={
+                    'cargo': dest_cargo,
+                    'email': dest_email,
+                    'endereco': dest_endereco,
+                    'ativo': True,
+                },
+            )
+
+        prec_numero = (request.POST.get('numero_precatoria') or '').strip()
+        prec_processo = (request.POST.get('processo_vosso') or '').strip()
+        prec_evento = (request.POST.get('evento_cumprimento') or '').strip()
+
         script_path = os.path.join(
             settings.BASE_DIR, 'expedir_oficios_por_tipo.py')
         env = {**os.environ, 'DJANGO_ALLOW_ASYNC_UNSAFE': 'true'}
@@ -876,6 +926,20 @@ class OficioExpedirPorTipoView(LoginRequiredMixin, View):
         ]
         if usar_planilha:
             cmd_base += ['--planilha']
+        if dest_nome:
+            cmd_base += ['--destinatario-nome', dest_nome]
+        if dest_cargo:
+            cmd_base += ['--destinatario-cargo', dest_cargo]
+        if dest_email:
+            cmd_base += ['--destinatario-email', dest_email]
+        if dest_endereco:
+            cmd_base += ['--destinatario-endereco', dest_endereco]
+        if prec_numero:
+            cmd_base += ['--numero-precatoria', prec_numero]
+        if prec_processo:
+            cmd_base += ['--processo-vosso', prec_processo]
+        if prec_evento:
+            cmd_base += ['--evento-cumprimento', prec_evento]
 
         for tipo in tipos:
             rotulo = tipo or 'Todos os modelos'

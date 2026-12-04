@@ -3,7 +3,7 @@ from datetime import date
 
 from .models import (
     ProjudiSession, Court, Vara, Judge,
-    OficioRecord, OficioLog,
+    OficioRecord, OficioLog, OficioDestinatario,
     MandadoRecord, MandadoLog,
     CumprimentoRecord, CumprimentoLog,
     MovimentacaoRecord, MovimentacaoLog,
@@ -47,6 +47,13 @@ class OficioRecordAdmin(admin.ModelAdmin):
     list_filter = ['status', 'status_retorno', 'baixado_em', 'data_envio', 'created_at']
     search_fields = ['numero_oficio', 'processo', 'email_destino', 'assunto_retorno']
     readonly_fields = ['created_at', 'updated_at']
+
+
+@admin.register(OficioDestinatario)
+class OficioDestinatarioAdmin(admin.ModelAdmin):
+    list_display = ['nome', 'cargo', 'email', 'ativo', 'tenant']
+    list_filter = ['ativo', 'tenant']
+    search_fields = ['nome', 'cargo', 'email', 'endereco']
 
 
 @admin.register(OficioLog)

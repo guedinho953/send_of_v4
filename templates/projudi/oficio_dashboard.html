@@ -249,6 +249,9 @@
                 CIAP — Solicitação de informações sobre cumprimento
             </label>
             <label><input type="checkbox" name="tipos" value="RPV"> RPV</label>
+            <label title="Devolução de carta precatória cumprida">
+                <input type="checkbox" name="tipos" value="CARTA PRECATÓRIA"> Carta Precatória
+            </label>
             <label><input type="checkbox" name="tipos" value="DEPOL"> DEPOL</label>
             <label><input type="checkbox" name="tipos" value="OFICIO COMUM"> Ofício comum</label>
             <label title="Ofício ao 20º BPM para apresentação de policiais/testemunhas em audiência">
@@ -277,6 +280,57 @@
                 {% endfor %}
             </select>
         </div>
+        <details style="width:100%; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin:4px 0;">
+            <summary style="cursor:pointer; font-size:13px; font-weight:600; color:#374151;">
+                Destinatário e Carta Precatória (opcional)
+            </summary>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; margin-top:10px;">
+                <div class="campo" style="margin:0;">
+                    <label for="destinatario_id">Destinatário salvo</label>
+                    <select id="destinatario_id" name="destinatario_id">
+                        <option value="">— selecionar —</option>
+                        {% for d in destinatarios %}
+                        <option value="{{ d.id }}" data-nome="{{ d.nome }}" data-cargo="{{ d.cargo }}" data-email="{{ d.email }}" data-endereco="{{ d.endereco }}">{{ d.nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="campo" style="margin:0;">
+                    <label for="destinatario_nome">Nome / Órgão</label>
+                    <input id="destinatario_nome" name="destinatario_nome" placeholder="Fórum, Vara, Comarca...">
+                </div>
+                <div class="campo" style="margin:0;">
+                    <label for="destinatario_cargo">Cargo / Tratamento</label>
+                    <input id="destinatario_cargo" name="destinatario_cargo" placeholder="Juiz de Direito">
+                </div>
+                <div class="campo" style="margin:0;">
+                    <label for="destinatario_email">E-mail do destinatário</label>
+                    <input id="destinatario_email" name="destinatario_email" type="email" placeholder="vara@tjba.jus.br">
+                </div>
+                <div class="campo" style="margin:0; grid-column:1/-1;">
+                    <label for="destinatario_endereco">Endereço do destinatário</label>
+                    <textarea id="destinatario_endereco" name="destinatario_endereco" rows="2" placeholder="Rua, número, bairro, CEP, cidade/UF"></textarea>
+                </div>
+                <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#374151;">
+                    <input type="checkbox" name="salvar_destinatario" value="1" checked>
+                    Salvar este destinatário para reutilizar
+                </label>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin-top:12px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+                <div class="campo" style="margin:0;">
+                    <label for="numero_precatoria">Nº/Tombo da precatória (opcional)</label>
+                    <input id="numero_precatoria" name="numero_precatoria" placeholder="0000428-68.2026...">
+                </div>
+                <div class="campo" style="margin:0;">
+                    <label for="processo_vosso">Processo de origem — vosso (opcional)</label>
+                    <input id="processo_vosso" name="processo_vosso" placeholder="0000000-00.0000...">
+                </div>
+                <div class="campo" style="margin:0;">
+                    <label for="evento_cumprimento">Evento da certidão (opcional)</label>
+                    <input id="evento_cumprimento" name="evento_cumprimento" placeholder="00">
+                </div>
+            </div>
+        </details>
+
         <div class="campo">
             <label for="depol_copia">Ofício DEPOL</label>
             <select id="depol_copia" name="depol_copia">
@@ -315,6 +369,27 @@
             </button>
         </div>
     </form>
+<script>
+(function () {
+    const sel = document.getElementById('destinatario_id');
+    if (!sel) return;
+    sel.addEventListener('change', function () {
+        const opt = sel.options[sel.selectedIndex];
+        if (!opt || !opt.value) return;
+        const map = {
+            destinatario_nome: 'nome',
+            destinatario_cargo: 'cargo',
+            destinatario_email: 'email',
+            destinatario_endereco: 'endereco',
+        };
+        Object.entries(map).forEach(function ([id, key]) {
+            const campo = document.getElementById(id);
+            if (campo) campo.value = opt.dataset[key] || '';
+        });
+    });
+})();
+</script>
+
 </div>
 
 <!-- Filtros -->

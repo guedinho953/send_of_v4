@@ -75,6 +75,9 @@ URL_CUMPRIMENTO = (
     'CumprimentoCartorio?tipo=oficio&acao=expedir'
 )
 
+DESTINATARIO_OVERRIDE = {}
+PRECATORIA_OVERRIDE = {}
+
 # No Projudi o CIAP pode aparecer pela sigla ou pelo nome completo.
 CIAP_ALIASES = (
     'CENTRAL INTEGRADA DE ALTERNATIVAS PENAIS PAULO AFONSO',
@@ -86,6 +89,12 @@ RPV_ALIASES = (
     'RPV',
     'REQUISICAO DE PEQUENO VALOR',
     'REQUISIÇÃO DE PEQUENO VALOR',
+)
+PRECATORIA_ALIASES = (
+    'CARTA PRECATÓRIA',
+    'CARTA PRECATORIA',
+    'PRECATÓRIA',
+    'PRECATORIA',
 )
 
 from projudi.assinantes import ASSINANTE_PADRAO, ASSINANTES
@@ -147,6 +156,11 @@ def _eh_rpv(texto):
     return any(_normalizar(alias) in alvo for alias in RPV_ALIASES)
 
 
+def _eh_precatoria(texto):
+    alvo = _normalizar(texto)
+    return any(_normalizar(alias) in alvo for alias in PRECATORIA_ALIASES)
+
+
 def _eh_20bpm(texto):
     alvo = _normalizar(texto)
     return any(x in alvo for x in (
@@ -187,6 +201,8 @@ def _termos_busca(tipo):
         return [_normalizar(alias) for alias in CIAP_ALIASES]
     if _eh_rpv(alvo):
         return [_normalizar(alias) for alias in RPV_ALIASES]
+    if _eh_precatoria(alvo):
+        return [_normalizar(alias) for alias in PRECATORIA_ALIASES]
     if 'COMUM' in alvo or 'OFICIO' in alvo:
         # RPA aqui é apenas o rótulo do modelo genérico no Projudi.
         return ['RPA', 'OFICIO', 'COMUM']
@@ -370,6 +386,8 @@ def _tipo_efetivo(item, tipo):
         return 'CIAP'
     if _eh_rpv(texto):
         return 'RPV'
+    if _eh_precatoria(texto):
+        return 'CARTA PRECATÓRIA'
     alvo = _normalizar(texto)
     if 'RPA' in alvo or 'COMUM' in alvo:
         return 'Ofício comum'
@@ -469,6 +487,8 @@ def _resolver_template(tipo):
         template = qs.filter(pk=5).first() or qs.filter(name__icontains='ciap').first()
     elif _eh_rpv(alvo):
         template = qs.filter(pk=7).first() or qs.filter(name__icontains='rpv').first()
+    elif _eh_precatoria(alvo):
+        template = qs.filter(name__icontains='Carta Precatória').first()
     elif 'COMUM' in alvo or 'OFICIO' in alvo or alvo == 'RPA':
         template = (
             qs.filter(pk=3).first()
@@ -1286,6 +1306,14 @@ def _gerar_conteudo(item, tipo_efetivo, user, http_session,
     dados_ata = {}
     eh_ciap_cumprimento = False
 
+    if _eh_precatoria(tipo_efetivo):
+        return _gerar_conteudo_precatoria(
+            item, template, proc, user, http_session,
+            assinante_nome=assinante_nome,
+            assinante_cargo=assinante_cargo,
+            numero_documento=numero_documento,
+        )
+
     if _eh_ciap(tipo_efetivo):
         from projudi.oficio_ciap import (
             eh_cumprimento_transacao,
@@ -1424,6 +1452,84 @@ def _gerar_conteudo(item, tipo_efetivo, user, http_session,
 
     return html, template, proc, dados_ata, nome
 
+
+
+def _gerar_conteudo_precatoria(
+        item, template, proc, user, http_session,
+        assinante_nome=None, assinante_cargo=None,
+        numero_documento=None):
+    """Monta o ofício de devolução de Carta Precatória."""
+    from expedir_rapido import _gerar_html
+    from projudi.oficio_ciap import rag_mais_recente
+
+    if template is None:
+        print('   ⚠️ Modelo de Carta Precatória não encontrado.')
+        return '', None, proc, {}, ''
+
+    dest = dict(DESTINATARIO_OVERRIDE or {})
+    if not dest.get('nome'):
+        dest['nome'] = _destinatario_item(
+            item, 'CARTA PRECATÓRIA'
+        ).strip()
+    if not dest.get('nome'):
+        print('   ⏭️ Destinatário da carta precatória não identificado.')
+        return '', template, proc, {}, ''
+
+    if not dest.get('cargo'):
+        dest['cargo'] = 'Juiz de Direito'
+    if not dest.get('email'):
+        print('   ⚠️ E-mail do destinatário não informado.')
+    if not dest.get('endereco'):
+        print('   ⚠️ Endereço do destinatário não informado.')
+
+    parte = SimpleNamespace(
+        name=dest['nome'],
+        address=dest.get('endereco', ''),
+        email=dest.get('email', ''),
+        phone='',
+        cpf_cnpj='',
+        rg='',
+        nome_pai='',
+        nome_mae='',
+    )
+    rag = rag_mais_recente(proc)
+    if not rag:
+        rag = SimpleNamespace(
+            despacho_ato='',
+            despacho_observacao='',
+            despacho_data='',
+            despacho_autor='MARTINHO FERRAZ DA NOBREGA JUNIOR',
+        )
+    extra = {
+        'destinatario_nome': dest['nome'],
+        'destinatario_cargo': dest.get('cargo', ''),
+        'destinatario_email': dest.get('email', ''),
+        'destinatario_endereco': dest.get('endereco', ''),
+        'carta_precatoria_numero': (
+            (PRECATORIA_OVERRIDE or {}).get('numero')
+            or proc.number
+        ),
+        'processo_vosso': (
+            (PRECATORIA_OVERRIDE or {}).get('processo_vosso')
+            or ''
+        ),
+        'evento_cumprimento': (
+            (PRECATORIA_OVERRIDE or {}).get('evento_cumprimento')
+            or ''
+        ),
+    }
+    try:
+        html = _gerar_html(
+            proc, parte, rag, template,
+            assinante_nome=assinante_nome,
+            assinante_cargo=assinante_cargo,
+            numero_documento=numero_documento,
+            extra_context=extra,
+        ) or ''
+    except Exception as e:
+        print(f'   ⚠️ Erro ao gerar Carta Precatória: {e}')
+        html = ''
+    return html, template, proc, extra, dest['nome']
 
 JS_SCAN = r'''() => {
     const forms = Array.from(document.querySelectorAll('form[name^="formCumprimento"]'));
@@ -1825,7 +1931,27 @@ def main():
             'integral do MP, "sem" lista apenas as diligências.'
         ),
     )
+    parser.add_argument('--destinatario-nome', default='')
+    parser.add_argument('--destinatario-cargo', default='')
+    parser.add_argument('--destinatario-email', default='')
+    parser.add_argument('--destinatario-endereco', default='')
+    parser.add_argument('--numero-precatoria', default='')
+    parser.add_argument('--processo-vosso', default='')
+    parser.add_argument('--evento-cumprimento', default='')
     args = parser.parse_args()
+
+    global DESTINATARIO_OVERRIDE, PRECATORIA_OVERRIDE
+    DESTINATARIO_OVERRIDE = {
+        'nome': (args.destinatario_nome or '').strip(),
+        'cargo': (args.destinatario_cargo or '').strip(),
+        'email': (args.destinatario_email or '').strip(),
+        'endereco': (args.destinatario_endereco or '').strip(),
+    }
+    PRECATORIA_OVERRIDE = {
+        'numero': (args.numero_precatoria or '').strip(),
+        'processo_vosso': (args.processo_vosso or '').strip(),
+        'evento_cumprimento': (args.evento_cumprimento or '').strip(),
+    }
 
     tipo = (args.tipo or '').strip()
     depol_com_copia = {

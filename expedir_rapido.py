@@ -2852,7 +2852,7 @@ def _aplicar_assinatura(html, nome=None, cargo=None):
 
 def _gerar_html(proc, part, rag, template, dados_ata=None, prazo_dias=None,
                 servidor=None, assinante_nome=None, assinante_cargo=None,
-                numero_documento=None):
+                numero_documento=None, extra_context=None):
     """Gera o HTML do documento com os dados corretos."""
     ctx = {
         'processo': proc.number,
@@ -2886,6 +2886,8 @@ def _gerar_html(proc, part, rag, template, dados_ata=None, prazo_dias=None,
         seq = (last['sequential_number__max'] or 0) + 1
         num_doc = f'{seq:03d}/{date.today().year}'
     ctx['numero_documento'] = num_doc
+    if extra_context:
+        ctx.update(extra_context)
 
     if template.template_type == 'oficio':
         ente = Party.objects.filter(process=proc, role='reu').first()

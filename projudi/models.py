@@ -97,6 +97,25 @@ class Judge(TenantModel, TimeStampedModel, ActiveModel):
         return self.name
 
 
+class OficioDestinatario(TenantModel, TimeStampedModel):
+    """Cadastro de destinatários de ofícios (Fórum, Vara, Comarca etc.)."""
+
+    nome = models.CharField('Nome / Órgão', max_length=250)
+    cargo = models.CharField('Cargo / Tratamento', max_length=200, blank=True)
+    email = models.EmailField('E-mail', blank=True)
+    endereco = models.TextField('Endereço', blank=True)
+    ativo = models.BooleanField('Ativo', default=True)
+
+    class Meta:
+        verbose_name = 'Destinatário de Ofício'
+        verbose_name_plural = 'Destinatários de Ofícios'
+        ordering = ['nome']
+        unique_together = [('tenant', 'nome')]
+
+    def __str__(self):
+        return self.nome
+
+
 class OficioRecord(TimeStampedModel):
     STATUS_CHOICES = [
         ('pendente', 'Pendente'),
