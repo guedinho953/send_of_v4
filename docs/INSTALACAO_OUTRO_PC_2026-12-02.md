@@ -14,7 +14,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-baf62ae fix: filtra oficio pelo destinatario informado
+088ece8 fix: aceita variacao do nome do forum na carta precatoria
 ```
 
 Base usada para gerar o pacote:
