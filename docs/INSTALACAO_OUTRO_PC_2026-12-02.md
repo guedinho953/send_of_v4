@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-3bec091 feat: inclui despesas por ato nas custas
+3b4cee6 feat: inclui todos os atos e publicacao no calculo
 ```
 
 Base usada para gerar o pacote:
