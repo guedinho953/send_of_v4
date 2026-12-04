@@ -102,12 +102,14 @@ o usuário deve conferir antes de calcular.
 
 ### Como o sistema conta AR e mandado
 
-- **AR:** conta uma vez por AR efetivamente expedido/juntado. A expedição
-  e o recebimento do mesmo AR não são dois atos. Movimentações internas
-  como “remetidos os autos para verificar retorno de AR” não contam.
-- **Mandado:** conta somente o **mandado assinado**. Solicitação,
-  expedição pendente de assinatura, entrega à central de mandados e
-  devolução são etapas do mesmo mandado e não geram nova cobrança.
+- **AR:** conta uma vez por AR expedido. A juntada do aviso de
+  recebimento é apenas a comprovação da mesma expedição; expedição e
+  recebimento não são dois atos. Movimentações internas como “remetidos
+  os autos para verificar retorno de AR” não contam.
+- **Mandado:** conta a partir da assinatura, uma vez por **mandado
+  assinado**. Solicitação, expedição pendente de assinatura, entrega à
+  central de mandados e devolução são etapas do mesmo mandado e não
+  geram nova cobrança.
 - **Citação/intimação eletrônica ou DJEN:** não conta como AR e não tem
   cobrança adicional.
 

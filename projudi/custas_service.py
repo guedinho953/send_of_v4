@@ -149,10 +149,18 @@ ATOS_DESPESAS = {
     'mandado': {
         'nome': 'Mandado/citação/intimação/notificação/entrega de ofício — por oficial de justiça',
         'valor': Decimal('158.06'), 'codigo': '41018', 'grupo': 'juizado',
+        'observacao': (
+            'Conta uma vez por mandado assinado. Solicitação, expedição '
+            'e devolução são etapas do mesmo mandado.'
+        ),
     },
     'ar': {
         'nome': 'Citação/intimação por via postal (AR)',
         'valor': Decimal('19.84'), 'codigo': '91135', 'grupo': 'juizado',
+        'observacao': (
+            'Conta uma vez por AR expedido. A expedição e o recebimento '
+            'não são dois atos.'
+        ),
     },
     'penhora': {
         'nome': 'Auto de penhora (incluída a avaliação)',
