@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-630a74c fix: corrige polo do recorrido na certidao de recurso
+eb8bf44 fix: separa penhora online, alvara e recurso dos embargos
 ```
 
 Base usada para gerar o pacote:
