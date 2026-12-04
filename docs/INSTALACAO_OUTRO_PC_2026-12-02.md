@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-01b6eb9 feat: alerta expedicoes sem AR sem cobrar automaticamente
+630a74c fix: corrige polo do recorrido na certidao de recurso
 ```
 
 Base usada para gerar o pacote:
