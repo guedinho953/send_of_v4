@@ -6,6 +6,7 @@ pede informações sobre o efetivo cumprimento da transação penal.
 """
 import re
 from types import SimpleNamespace
+from urllib.parse import urljoin
 
 
 def _limpar_nome(nome):
@@ -86,6 +87,78 @@ def rag_mais_recente(proc):
     return max(rags, key=chave)
 
 
+
+def consultar_dados_parte(session, proc, nome):
+    """Lê a capa/DadosParte do Projudi e devolve qualificação disponível.
+
+    A página DadosProcesso mostra poucos campos. O link "DadosParte" abre a
+    capa cadastral completa (identidade, CPF, filiação etc.).
+    """
+    from bs4 import BeautifulSoup
+
+    if session is None or not getattr(proc, 'projudi_url', ''):
+        return {}
+    alvo = _nome_compacto(nome)
+    if not alvo:
+        return {}
+    try:
+        resposta = session.get(proc.projudi_url, timeout=30)
+        if resposta.status_code != 200:
+            return {}
+        soup = BeautifulSoup(resposta.text, 'html.parser')
+        links = []
+        vistos = set()
+        for a in soup.find_all('a', href=True):
+            href = a['href']
+            if 'DadosParte' not in href:
+                continue
+            if href in vistos:
+                continue
+            vistos.add(href)
+            pai = a.find_parent('tr') or a.parent
+            texto_pai = _nome_compacto(
+                pai.get_text(' ', strip=True) if pai else ''
+            )
+            prioridade = 0 if (alvo in texto_pai) else 1
+            links.append((prioridade, urljoin(proc.projudi_url, href)))
+        links.sort(key=lambda item: item[0])
+        for _, url_parte in links[:10]:
+            r = session.get(url_parte, timeout=30)
+            if r.status_code != 200:
+                continue
+            texto = BeautifulSoup(
+                r.text, 'html.parser'
+            ).get_text(' ', strip=True)
+            m_nome = re.search(
+                r'Nome:\s*(.*?)\s*Nome Social:', texto, re.I
+            )
+            nome_pagina = m_nome.group(1).strip() if m_nome else ''
+            if not nome_pagina or _nome_compacto(nome_pagina) != alvo:
+                continue
+
+            def campo(rotulo, proximo):
+                m = re.search(
+                    rf'{rotulo}\s*:\s*(.*?)\s*{proximo}\s*:',
+                    texto,
+                    re.I,
+                )
+                valor = m.group(1).strip() if m else ''
+                if valor.upper().startswith('NÃO CADASTRADO'):
+                    return ''
+                return re.sub(r'\s+', ' ', valor).strip(' .,-')
+
+            return {
+                'name': nome_pagina,
+                'cpf': campo('CPF/CNPJ', 'Nome'),
+                'rg': campo('Identidade', 'CTPS'),
+                'nome_mae': campo('Nome da Mãe', 'Nome do Pai'),
+                'nome_pai': campo('Nome do Pai', 'Data de Nascimento'),
+            }
+    except Exception:
+        return {}
+    return {}
+
+
 def template_cumprimento():
     """Retorna o modelo de acompanhamento, se instalado."""
     from processes.models import DocumentTemplate
@@ -150,6 +223,13 @@ def parte_por_cumpridor(proc, nome, session=None):
         'nome_pai': getattr(party, 'nome_pai', '') or '',
         'nome_mae': getattr(party, 'nome_mae', '') or '',
     }
+
+    dados_parte = consultar_dados_parte(session, proc, dados['name'])
+    for chave in ('cpf_cnpj', 'rg', 'nome_pai', 'nome_mae'):
+        chave_dados = 'cpf' if chave == 'cpf_cnpj' else chave
+        valor = dados_parte.get(chave_dados) or ''
+        if valor:
+            dados[chave] = valor
 
     faltando = not (
         dados['cpf_cnpj']

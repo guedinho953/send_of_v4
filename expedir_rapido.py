@@ -273,6 +273,10 @@ def rastrear_e_expedir(tipo=None):
                     print(' falhou')
                     continue
                 print(' ✅')
+            elif not proc.projudi_url and (mov or {}).get('link_processo'):
+                # Necessário para consultar a qualificação do evento 1.
+                proc.projudi_url = mov['link_processo']
+                proc.save(update_fields=['projudi_url'])
 
             # ── ComunicacaoTracker: pre-check antes de expedir ──
             from projudi.comunicacao_tracker import ComunicacaoTracker
@@ -1397,6 +1401,9 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                 if not proc:
                     print('processo não encontrado')
                     continue
+                if not proc.projudi_url and (mov or {}).get('link_processo'):
+                    proc.projudi_url = mov['link_processo']
+                    proc.save(update_fields=['projudi_url'])
 
                 # Filtra partes: mandado → réu; ofício → role-based (exceto CIAP)
                 dados_ata = None
@@ -1574,6 +1581,16 @@ def _executar_sequencia_rapido(sequencia, mov, proc_num, texto,
                         ))
                         if not partes:
                             partes = [Party.objects.filter(process=proc).first()]
+
+                    if eh_ciap_cumprimento and nome_cumpridor:
+                        from projudi.oficio_ciap import (
+                            parte_por_cumpridor,
+                        )
+                        parte_cumpridor = parte_por_cumpridor(
+                            proc, nome_cumpridor, session
+                        )
+                        if parte_cumpridor is not None:
+                            partes = [parte_cumpridor]
 
                 # Prazo do mandado: 'prazo' no JSON (conforme o modelo) →
                 # senão extrai da movimentação (ex: "prazo de 15 dias") →
@@ -2302,10 +2319,11 @@ def _extrair_qualificacao_evento1(session, proc, nome):
         f2 = _re.search(r'Filia[çc][ãa]o\s*2\s*:\s*([A-ZÀ-Ú][^\n;]{2,60})', bloco, _re.I)
         rg = _re.search(r'\bRG\s*:\s*([A-Z0-9.-]{4,20})', bloco, _re.I)
         cpf = _re.search(r'\bCPF\s*:\s*([\d./-]{8,20})', bloco, _re.I)
+        # No TCO/Projudi, Filiação 1 é a mãe e Filiação 2 é o pai.
         if f1:
-            out['nome_pai'] = _re.sub(r'\s+', ' ', f1.group(1)).strip()
+            out['nome_mae'] = _re.sub(r'\s+', ' ', f1.group(1)).strip()
         if f2:
-            out['nome_mae'] = _re.sub(r'\s+', ' ', f2.group(1)).strip()
+            out['nome_pai'] = _re.sub(r'\s+', ' ', f2.group(1)).strip()
         if rg:
             out['rg'] = rg.group(1).strip()
         if cpf:

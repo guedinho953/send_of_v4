@@ -60,8 +60,15 @@ CIAP - SOLICITAÇÃO DE INFORMAÇÕES SOBRE CUMPRIMENTO
 ```
 
 O nome extraído é usado para localizar a `Party` do processo. Se faltarem
-RG, CPF ou filiação, o fluxo consulta a qualificação do evento 1
-(TCO/boletim), como já fazia o Ofício CIAP existente.
+RG, CPF ou filiação, o fluxo consulta a capa cadastral (`DadosParte`)
+e, como fallback, a qualificação do evento 1 (TCO/boletim).
+
+No processo de exemplo, o cadastro do cumpridor ITALO possui apenas
+CPF e nome da mãe; RG e nome do pai estão em branco no Projudi. Nesses
+casos, o ofício preenche somente os campos disponíveis.
+
+Também foi corrigido o caso de processos importados sem `projudi_url`:
+a URL da lista é gravada no processo antes de consultar a capa/evento 1.
 
 ## Fluxos adaptados
 

@@ -2,6 +2,7 @@
 
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from accounts.models import Tenant
@@ -30,6 +31,12 @@ class OficioCiapCumprimentoTest(TestCase):
         self.tenant = Tenant.objects.create(
             name='Tenant Ofício CIAP',
             cnpj='55.555.555/0001-55',
+        )
+        self.user = get_user_model().objects.create_user(
+            email='oficio-ciap@local',
+            password='x',
+            first_name='Servidor',
+            tenant=self.tenant,
         )
         self.numero = '0001065-19.2026.8.05.0191'
         self.processo = Process.objects.create(
@@ -141,3 +148,22 @@ class OficioCiapCumprimentoTest(TestCase):
         self.assertEqual(nome, 'ITALO MAURICIO VIDAL MARQUES')
         self.assertIn('ITALO MAURICIO VIDAL MARQUES', html)
         self.assertTrue(dados.get('cumprimento_transacao'))
+
+    def test_processo_importado_recebe_url_da_lista(self):
+        from expedir_oficios_por_tipo import _obter_processo
+
+        self.processo.projudi_url = ''
+        self.processo.save(update_fields=['projudi_url'])
+        item = {
+            'rowText': self.numero,
+            'procHref': (
+                'https://projudi.tjba.jus.br/projudi/listagens/'
+                'DadosProcesso?numeroProcesso=41020261652912'
+            ),
+        }
+        proc = _obter_processo(item, self.user, None)
+        self.assertIsNotNone(proc)
+        self.assertIn(
+            'numeroProcesso=41020261652912',
+            proc.projudi_url,
+        )

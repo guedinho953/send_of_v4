@@ -127,6 +127,9 @@ def expedir_processo(proc, session, cookies_dict):
     
     # Extrair dados do processo
     proc_url = f'https://projudi.tjba.jus.br/projudi/listagens/DadosProcesso?numeroProcesso={PROC_PROJUDI}'
+    if not getattr(proc, 'projudi_url', ''):
+        proc.projudi_url = proc_url
+        proc.save(update_fields=['projudi_url'])
     r_proc = session.get(proc_url, timeout=30)
     if r_proc.status_code != 200:
         print(f'   ❌ ERRO acessando processo: {r_proc.status_code}')

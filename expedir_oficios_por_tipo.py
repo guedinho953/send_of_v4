@@ -511,6 +511,12 @@ def _obter_processo(item, user, http_session):
     """Process do banco ou criado a partir do DadosProcesso do Projudi."""
     proc = _resolver_processo(item)
     if proc:
+        # Processos importados de RAG podem estar sem a URL interna do
+        # Projudi. Sem ela, o evento 1 (qualificação) não é consultado.
+        href = (item.get('procHref') or '').strip()
+        if href and not proc.projudi_url:
+            proc.projudi_url = href
+            proc.save(update_fields=['projudi_url'])
         return proc
 
     texto = ' '.join([
