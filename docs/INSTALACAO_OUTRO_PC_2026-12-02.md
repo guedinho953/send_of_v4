@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-be5dbbf feat: calcula custas do recurso inominado e fases
+3bec091 feat: inclui despesas por ato nas custas
 ```
 
 Base usada para gerar o pacote:
@@ -142,7 +142,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-82 testes OK
+84 testes OK
 ```
 
 Depois reinicie o servidor Django:
