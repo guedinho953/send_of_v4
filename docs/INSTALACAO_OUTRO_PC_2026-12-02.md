@@ -14,7 +14,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-04f41d9 feat: adiciona oficio de carta precatoria e destinatarios
+baf62ae fix: filtra oficio pelo destinatario informado
 ```
 
 Base usada para gerar o pacote:
@@ -136,7 +136,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-64 testes OK
+65 testes OK
 ```
 
 Depois reinicie o servidor Django:
