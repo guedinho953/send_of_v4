@@ -1,7 +1,8 @@
 # Instalação no outro PC — pacote de 02/12/2026
 
-> Atualizado em 03/12/2026. Registro das entregas em
-> `docs/ENTREGAS_2026-12-03.md`.
+> Atualizado em 04/12/2026. Registros das entregas em
+> `docs/ENTREGAS_2026-12-03.md` e
+> `docs/ENTREGAS_2026-12-04_OFICIO_CIAP.md`.
 
 Branch:
 
@@ -12,7 +13,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-ae535f8 docs: registra embargante e migracao 0052
+fd8531c feat: cria modalidade ciap de acompanhamento da transacao
 ```
 
 Base usada para gerar o pacote:
@@ -31,7 +32,7 @@ python manage.py dumpdata > backup_antes_instalacao.json
 
 Se possível, copie também o banco PostgreSQL ou faça um dump completo.
 
-> Atenção: as migrações `processes 0044` a `0052` criam/atualizam
+> Atenção: as migrações `processes 0044` a `0054` criam/atualizam
 > modelos de certidão pelo nome. Se o outro PC tiver modelos com os mesmos
 > nomes e conteúdo personalizado, faça backup antes.
 
@@ -108,6 +109,8 @@ processes/0049_transito_sem_conclusao.py
 processes/0050_transito_partes_cabecalho.py
 processes/0051_transito_apenas_partes.py
 processes/0052_embargos_parte_embargante.py
+processes/0053_oficio_ciap_cumprimento_transacao.py
+processes/0054_rag_ciap_cumprimento.py
 projudi/0030_movimentacaorecord_enviar_contador.py
 ```
 
@@ -130,7 +133,7 @@ python manage.py test projudi.tests
 Resultado esperado:
 
 ```text
-55 testes OK
+60 testes OK
 ```
 
 Depois reinicie o servidor Django:
