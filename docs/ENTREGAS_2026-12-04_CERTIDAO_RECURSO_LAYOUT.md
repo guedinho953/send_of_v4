@@ -71,7 +71,7 @@ processes/0059_certidao_recurso_fonte_maior.py
 ## Testes
 
 ```text
-100 testes OK
+104 testes OK
 ```
 
 A certidão antiga precisa ser gerada novamente para receber o layout novo.

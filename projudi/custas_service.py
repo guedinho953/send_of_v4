@@ -166,6 +166,10 @@ ATOS_DESPESAS = {
     'penhora': {
         'nome': 'Auto de penhora (incluída a avaliação)',
         'valor': Decimal('357.56'), 'codigo': '43015', 'grupo': 'juizado',
+        'observacao': (
+            'Auto de penhora por mandado. Penhora/bloqueio online '
+            '(SISBAJUD etc.) não é cobrado aqui.'
+        ),
     },
     'avaliacao': {
         'nome': 'Avaliação judicial por mandado',
@@ -178,6 +182,10 @@ ATOS_DESPESAS = {
     'pesquisa': {
         'nome': 'Pesquisa/restrição (SISBAJUD, RENAJUD, INFOJUD etc.)',
         'valor': Decimal('32.86'), 'codigo': '91100', 'grupo': 'juizado',
+        'observacao': (
+            'Item XIII: R$ 32,86 por consulta em cada sistema. Inclui '
+            'cancelamento e reiterações automáticas. Não é auto de penhora.'
+        ),
     },
     'desarquivamento': {
         'nome': 'Desarquivamento de processo',
@@ -527,8 +535,12 @@ def detectar_fases_processo(process):
     }
     ar_juntado = 0
     ar_expedido = 0
+    penhora_online_ordenada = 0
+    penhora_online_realizada = 0
     eventos_ar = []
     eventos_expedidos = []
+    eventos_recurso = []
+    eventos_decisao_embargos = []
     for mov in movimentos:
         t = ' '.join(filter(None, [
             mov.act_description or '', mov.act_normalized or '',
@@ -560,27 +572,64 @@ def detectar_fases_processo(process):
         ):
             eventos_expedidos.append(mov.event_number)
 
+        if (
+            'RECURSO INOMINADO' in t
+            and 'INTIMA' not in t
+            and 'DISPONIBILIZ' not in t
+        ):
+            eventos_recurso.append(mov.event_number)
+
+        if (
+            'EMBARGOS' in t and 'DECLARA' not in t
+            and any(chave in t for chave in (
+                'JULGAD', 'PROCEDENTE', 'IMPROCEDENTE',
+                'ACOLHID', 'REJEITAD', 'HOMOLOG',
+            ))
+        ):
+            eventos_decisao_embargos.append(mov.event_number)
+
         # Mandado: conta somente o mandado assinado. Solicitação,
         # expedição pendente, entrega à central e devolução são etapas
         # do mesmo mandado e não geram cobrança separada.
         if 'MANDADO ASSINADO' in t:
             atos['mandado'] += 1
-        if 'PENHORA' in t:
+        # Penhora online não é auto de penhora por mandado: entra como
+        # pesquisa/restrição no item XIII. Ordenada + realizada do mesmo
+        # bloqueio contam uma única consulta.
+        if 'PENHORA ONLINE' in t or 'BLOQUEIO ONLINE' in t:
+            if 'ORDENADA' in t:
+                penhora_online_ordenada += 1
+            elif 'REALIZADA' in t:
+                penhora_online_realizada += 1
+        elif 'PENHORA' in t:
             atos['penhora'] += 1
+
         if 'AVALIA' in t:
             atos['avaliacao'] += 1
         if 'CALCULO' in t or 'CÁLCULO' in t:
             atos['calculo'] += 1
-        if (
-            'SISBAJUD' in t or 'RENAJUD' in t or 'INFOJUD' in t
-            or 'PESQUISA' in t or 'RESTRICAO' in t or 'RESTRIÇÃO' in t
+
+        sistemas = [
+            nome for nome in (
+                'SISBAJUD', 'RENAJUD', 'INFOJUD', 'SERASAJUD',
+            )
+            if nome in t
+        ]
+        if sistemas:
+            atos['pesquisa'] += len(sistemas)
+        elif (
+            'PESQUISA' in t or 'RESTRICAO' in t or 'RESTRIÇÃO' in t
         ):
             atos['pesquisa'] += 1
+
         if 'DESARQUIV' in t:
             atos['desarquivamento'] += 1
         if 'PRECATORIA' in t or 'PRECATÓRIA' in t:
             atos['carta_precatoria'] += 1
-        if 'ALVARA' in t or 'ALVARÁ' in t:
+        if (
+            'ALVARÁ EXPEDIDO' in t or 'ALVARA EXPEDIDO' in t
+            or 'JUNTADA DE ALVARÁ' in t or 'JUNTADA DE ALVARA' in t
+        ):
             atos['alvara'] += 1
         if 'EDITAL' in t:
             atos['edital'] += 1
@@ -598,7 +647,20 @@ def detectar_fases_processo(process):
         if 'CVLD' in t:
             atos['cvld'] += 1
     atos['ar'] = ar_juntado or ar_expedido
+    atos['pesquisa'] += (
+        penhora_online_ordenada or penhora_online_realizada
+    )
     eventos_sem_ar = _eventos_sem_ar(eventos_expedidos, eventos_ar)
+    recurso_embargos = False
+    try:
+        recurso_embargos = bool(
+            eventos_recurso
+            and eventos_decisao_embargos
+            and max(map(int, eventos_recurso))
+            > max(map(int, eventos_decisao_embargos))
+        )
+    except (TypeError, ValueError):
+        recurso_embargos = False
     resultado = ''
     for t in textos:
         if 'EMBARGOS' not in t or 'DECLARA' in t:
@@ -619,7 +681,7 @@ def detectar_fases_processo(process):
         'eventos_sem_ar': eventos_sem_ar,
         'ar_sem_retorno': len(eventos_sem_ar),
         'resultado_embargos': resultado,
-        'recurso_embargos': bool(recurso and embargos),
+        'recurso_embargos': recurso_embargos,
         'gratuidade': 'GRATUIDADE' in texto or 'JUSTICA GRATUITA' in texto,
         'atos': atos,
     }

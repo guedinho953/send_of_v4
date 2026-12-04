@@ -67,6 +67,10 @@ com aviso para conferência no caso concreto.
 Conforme a nota I-14, além das taxas dos embargos, são devidas as taxas
 relativas ao Recurso Inominado (item I + item VI “c”).
 
+A detecção só marca **recurso contra a decisão dos embargos** quando
+existe uma decisão de embargos antes do recurso. A mera existência de
+embargos no processo não duplica a taxa recursal.
+
 ## Execução após o recurso
 
 A calculadora não cria automaticamente uma nova taxa inicial de execução.
@@ -118,6 +122,36 @@ Certidão de objeto e pé ................................ R$  23,82
 A **certidão de objeto e pé** é rara em recurso. Em geral aparece no
 início de ações criminais/ação penal, por isso fica no grupo das demais
 hipóteses e com essa observação na tela.
+
+### Pesquisa/restrição e penhora online
+
+**SISBAJUD, RENAJUD, INFOJUD, SERASAJUD e assemelhados** são cobrados
+pelo item XIII: **R$ 32,86 por consulta em cada sistema**, código
+**91100**, já incluídos o cancelamento e as reiterações automáticas.
+
+**Penhora/bloqueio online** não é auto de penhora por mandado. Ele entra
+como pesquisa/restrição. A ordem e o resultado da mesma consulta contam
+uma única vez.
+
+O auto de penhora por mandado é outro ato: **R$ 357,56**, item IX,
+código **43015**.
+
+### Alvará
+
+A cobrança do alvará é pela **expedição**, não pela solicitação:
+
+- **R$ 47,72** por alvará expedido, item XVIII, código **91130**;
+- pedido, juntada de petição de solicitação ou determinação para expedir
+  ainda não gera a taxa;
+- a nota I-28 alcança alvará de qualquer natureza, inclusive precatório
+  e requisição de pequeno valor.
+
+### Contadoria/cálculo judicial
+
+O cálculo judicial é o item XXII: **R$ 468,06**, código **91145**, por
+cálculo realizado. A quantidade detectada deve ser conferida, pois um
+mesmo processo pode ter remessas e retornos de contadoria que não
+correspondem a novos cálculos cobráveis.
 
 O campo **Porte de remessa e retorno / outras despesas do recurso** é
 típico de recurso em processo físico, conforme as tarifas dos Correios.
@@ -230,7 +264,7 @@ está faltando.
 ## Testes
 
 ```text
-100 testes OK
+104 testes OK
 ```
 
 ## Migrações

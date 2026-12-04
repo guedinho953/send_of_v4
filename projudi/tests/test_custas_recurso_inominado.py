@@ -98,6 +98,117 @@ class CustasRecursoInominadoServiceTest(TestCase):
             self.assertEqual(atos[chave], 1, chave)
         self.assertTrue(detectado['ausencia_autor'])
 
+    def test_penhora_online_conta_como_pesquisa_e_nao_auto_penhora(self):
+        from types import SimpleNamespace
+
+        dados = [
+            ('179', 'JUNTADA DE PENHORA ONLINE ORDENADA'),
+            ('181', 'JUNTADA DE PENHORA ONLINE REALIZADA TOTAL'),
+        ]
+        movimentos = [
+            SimpleNamespace(
+                event_number=evento,
+                act_description=texto,
+                act_normalized='',
+                observation='',
+                communication_means='',
+            )
+            for evento, texto in dados
+        ]
+        processo = SimpleNamespace(
+            number='0000000-00.0000.8.05.0191',
+            value=Decimal('60720'),
+            movements=SimpleNamespace(all=lambda: movimentos),
+        )
+
+        detectado = detectar_fases_processo(processo)
+        self.assertEqual(detectado['atos']['penhora'], 0)
+        self.assertEqual(detectado['atos']['pesquisa'], 1)
+
+    def test_solicitacao_de_alvara_nao_cobra_expedicao(self):
+        from types import SimpleNamespace
+
+        dados = [
+            ('214', 'DETERMINADA A EXPEDIÇÃO DO ALVARÁ DE LEVANTAMENTO'),
+            ('219', 'DISPONIBILIZAÇÃO DJEN REFERENTE AO ALVARÁ'),
+            ('243', 'JUNTADA DE PETIÇÃO DE SOLICITAÇÃO DE ALVARÁ'),
+        ]
+        movimentos = [
+            SimpleNamespace(
+                event_number=evento,
+                act_description=texto,
+                act_normalized='',
+                observation='',
+                communication_means='',
+            )
+            for evento, texto in dados
+        ]
+        processo = SimpleNamespace(
+            number='0000000-00.0000.8.05.0191',
+            value=Decimal('60720'),
+            movements=SimpleNamespace(all=lambda: movimentos),
+        )
+
+        detectado = detectar_fases_processo(processo)
+        self.assertEqual(detectado['atos']['alvara'], 0)
+
+    def test_recurso_contra_decisao_dos_embargos_exige_decisao(self):
+        from types import SimpleNamespace
+
+        dados = [
+            ('1', 'EMBARGOS DE EXECUÇÃO JULGADOS IMPROCEDENTES'),
+            ('2', 'JUNTADA DE PETIÇÃO DE RECURSO INOMINADO'),
+        ]
+        movimentos = [
+            SimpleNamespace(
+                event_number=evento,
+                act_description=texto,
+                act_normalized='',
+                observation='',
+                communication_means='',
+            )
+            for evento, texto in dados
+        ]
+        processo = SimpleNamespace(
+            number='0000000-00.0000.8.05.0191',
+            value=Decimal('60720'),
+            movements=SimpleNamespace(all=lambda: movimentos),
+        )
+
+        detectado = detectar_fases_processo(processo)
+        self.assertTrue(detectado['recurso'])
+        self.assertTrue(detectado['embargos'])
+        self.assertTrue(detectado['recurso_embargos'])
+        self.assertEqual(detectado['resultado_embargos'], 'improcedente')
+
+    def test_recurso_sem_decisao_de_embargos_nao_e_recurso_dos_embargos(self):
+        from types import SimpleNamespace
+
+        dados = [
+            ('1', 'CONCLUSOS PARA EMBARGOS DE EXECUÇÃO'),
+            ('2', 'JUNTADA DE PETIÇÃO DE RECURSO INOMINADO'),
+        ]
+        movimentos = [
+            SimpleNamespace(
+                event_number=evento,
+                act_description=texto,
+                act_normalized='',
+                observation='',
+                communication_means='',
+            )
+            for evento, texto in dados
+        ]
+        processo = SimpleNamespace(
+            number='0000000-00.0000.8.05.0191',
+            value=Decimal('60720'),
+            movements=SimpleNamespace(all=lambda: movimentos),
+        )
+
+        detectado = detectar_fases_processo(processo)
+        self.assertTrue(detectado['recurso'])
+        self.assertTrue(detectado['embargos'])
+        self.assertFalse(detectado['recurso_embargos'])
+
     def test_deteccao_aponta_expedicoes_sem_ar_sem_cobrar(self):
         from types import SimpleNamespace
 
