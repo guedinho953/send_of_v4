@@ -15,7 +15,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-ead9792 feat: separa oficio de precatoria e melhora certidao de recurso
+3890981 style: aumenta fonte da certidao de recurso inominado
 ```
 
 Base usada para gerar o pacote:
@@ -117,6 +117,7 @@ processes/0055_oficio_carta_precatoria.py
 processes/0056_oficio_carta_precatoria_modalidades.py
 processes/0057_oficio_carta_precatoria_informacoes.py
 processes/0058_certidao_recurso_inominado_layout.py
+processes/0059_certidao_recurso_fonte_maior.py
 projudi/0030_movimentacaorecord_enviar_contador.py
 projudi/0031_oficio_destinatario.py
 ```
