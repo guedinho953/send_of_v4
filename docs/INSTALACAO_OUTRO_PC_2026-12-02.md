@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-dfdc63b feat: relatorio identifica itens e permite selecao final
+223e7af feat: busca processo no projudi ao analisar custas
 ```
 
 Base usada para gerar o pacote:
