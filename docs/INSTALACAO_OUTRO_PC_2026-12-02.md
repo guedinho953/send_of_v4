@@ -15,7 +15,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-3890981 style: aumenta fonte da certidao de recurso inominado
+4b6c3db style: ajusta nomes e remove duplicidade dos oficios
 ```
 
 Base usada para gerar o pacote:
