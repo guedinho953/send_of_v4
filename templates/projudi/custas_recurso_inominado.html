@@ -26,7 +26,7 @@
             (item I), calculadas sobre o valor da causa.
         </div>
 
-        <form method="post" style="margin-top:18px;">
+        <form id="form-custas-recurso" method="post" style="margin-top:18px;">
             {% csrf_token %}
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; align-items:end;">
                 <div>
@@ -46,10 +46,14 @@
                         Beneficiário da Justiça Gratuita
                     </label>
                 </div>
-                <div>
-                    <button type="submit" class="btn"
-                            style="width:100%; padding:10px 16px; background:#0f766e; border-color:#0f766e;">
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="submit" name="acao" value="calcular" class="btn"
+                            style="flex:1; min-width:140px; padding:10px 16px; background:#0f766e; border-color:#0f766e;">
                         Calcular custas
+                    </button>
+                    <button type="submit" name="acao" value="relatorio" class="btn btn-outline"
+                            style="flex:1; min-width:140px; padding:10px 16px;">
+                        📄 Gerar relatório
                     </button>
                 </div>
             </div>
@@ -99,6 +103,13 @@
                 </tr>
             </tbody>
         </table>
+
+        <div style="display:flex; justify-content:flex-end; margin-top:12px;">
+            <button type="button" class="btn btn-outline"
+                    onclick="document.getElementById('form-custas-recurso').querySelector('button[name=&quot;acao&quot;][value=&quot;relatorio&quot;]').click();">
+                📄 Gerar relatório de cobrança
+            </button>
+        </div>
 
         <div class="alert alert-info" style="margin-top:16px; margin-bottom:0;">
             {{ resultado.observacao }}

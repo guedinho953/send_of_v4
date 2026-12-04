@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+
+{% block title %}Relatório de custas — {{ modo_titulo }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .report-card {
+        max-width: 960px;
+        margin: 0 auto;
+    }
+    .report-table th,
+    .report-table td {
+        padding: 8px 9px;
+        font-size: 12px;
+        vertical-align: top;
+    }
+    .report-table th {
+        font-size: 10px;
+    }
+    .report-info th {
+        width: 180px;
+    }
+    .report-check-col {
+        width: 48px;
+        text-align: center;
+    }
+    .report-item.item-excluded {
+        background: #f9fafb;
+        opacity: .55;
+    }
+    .report-item.item-excluded td {
+        text-decoration: line-through;
+    }
+    .report-total {
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: 7px;
+        padding: 12px 14px;
+    }
+    .report-note {
+        font-size: 11px;
+        color: #6b7280;
+        line-height: 1.6;
+    }
+    @media print {
+        header, footer, .no-print {
+            display: none !important;
+        }
+        body {
+            background: #fff !important;
+        }
+        main.container {
+            max-width: none;
+            margin: 0;
+            padding: 0;
+        }
+        .report-card {
+            max-width: none;
+            box-shadow: none !important;
+            border: 0;
+            border-radius: 0;
+            padding: 0 !important;
+        }
+        .report-check-col {
+            display: none !important;
+        }
+        .report-item.item-excluded {
+            display: none !important;
+        }
+        .report-table {
+            page-break-inside: auto;
+        }
+        .report-table tr {
+            page-break-inside: avoid;
+        }
+        .report-total {
+            page-break-inside: avoid;
+        }
+        @page {
+            size: A4;
+            margin: 14mm;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="no-print" style="max-width:960px; margin:0 auto 14px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+    <a href="javascript:history.back()" class="btn btn-outline">← Voltar</a>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline" onclick="selecionarTodos(true)">Marcar todos</button>
+        <button type="button" class="btn btn-outline" onclick="selecionarTodos(false)">Desmarcar todos</button>
+        <button type="button" class="btn" onclick="window.print()">🖨 Imprimir / Salvar PDF</button>
+    </div>
+</div>
+
+<div class="card report-card">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; border-bottom:2px solid #1e3a5f; padding-bottom:12px; margin-bottom:16px;">
+        <div>
+            <h1 style="font-size:20px; margin:0; color:#1e3a5f;">Relatório de custas</h1>
+            <p style="font-size:13px; color:#374151; margin:4px 0 0;">{{ modo_titulo }}</p>
+        </div>
+        <div style="text-align:right; font-size:11px; color:#6b7280;">
+            Emitido em<br><strong>{% now "d/m/Y H:i" %}</strong>
+        </div>
+    </div>
+
+    <div style="background:#fef3c7; border-left:4px solid #f59e0b; padding:9px 11px; border-radius:5px; font-size:11px; color:#92400e; line-height:1.5; margin-bottom:14px;">
+        <strong>Prévia de cobrança.</strong> Este relatório é uma simulação interna e
+        não substitui a guia oficial do TJBA nem dispensa a conferência dos autos.
+    </div>
+
+    <div class="no-print" style="background:#eff6ff; border-left:4px solid #2563eb; padding:9px 11px; border-radius:5px; font-size:11px; color:#1e3a8a; line-height:1.5; margin-bottom:14px;">
+        O sistema já incluiu os itens que identificou como cobráveis. Agora
+        desmarque o que não deve entrar no relatório ou marque novamente o que
+        precisa voltar. O total é atualizado na hora. Para preparo insuficiente,
+        deixe marcado apenas o que está faltando.
+    </div>
+
+    <div id="report-parcial" style="display:none; background:#fffbeb; border-left:4px solid #f59e0b; padding:9px 11px; border-radius:5px; font-size:11px; color:#92400e; line-height:1.5; margin-bottom:14px;">
+        <strong>Cobrança parcial:</strong> há itens desmarcados. O valor total
+        abaixo considera somente os itens marcados.
+    </div>
+
+    <table class="report-table report-info" style="margin-bottom:16px;">
+        <tbody>
+            <tr>
+                <th>Tipo de cobrança</th>
+                <td>{{ modo_titulo }}</td>
+            </tr>
+            <tr>
+                <th>Processo</th>
+                <td>{{ processo|default:"Não informado" }}</td>
+            </tr>
+            <tr>
+                <th>Valor da causa</th>
+                <td><strong>{{ resultado.valor_causa_fmt }}</strong></td>
+            </tr>
+            {% if modo == 'recurso' %}
+            <tr>
+                <th>Faixa / enquadramento</th>
+                <td>{{ resultado.faixa }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <th>Fases consideradas</th>
+                <td>
+                    {% if fases_selecionadas %}
+                        {{ fases_selecionadas|join:"; " }}
+                    {% else %}
+                        Nenhuma fase marcada
+                    {% endif %}
+                </td>
+            </tr>
+            {% endif %}
+            <tr>
+                <th>Gratuidade da Justiça</th>
+                <td>{% if gratuidade %}Sim — sem preparo a recolher{% else %}Não{% endif %}</td>
+            </tr>
+            <tr>
+                <th>Emitido por</th>
+                <td>{{ request.user.get_full_name|default:request.user.email|default:"Usuário local" }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    {% if modo == 'recurso' %}
+    <h2 style="font-size:14px; color:#111827; margin:0 0 8px;">Documentos e valores</h2>
+    <table class="report-table">
+        <thead>
+            <tr>
+                <th class="report-check-col">Incluir</th>
+                <th>Documento</th>
+                <th>Base</th>
+                <th>Código</th>
+                <th style="text-align:right;">Valor</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr class="report-item" data-valor="{{ resultado.recurso_num }}">
+                <td class="report-check-col"><input type="checkbox" class="report-check" checked></td>
+                <td><strong>DAJE 5 — Recurso Inominado</strong></td>
+                <td>Item VI “c” — taxa fixa</td>
+                <td>{{ resultado.codigo_recurso|default:"—" }}</td>
+                <td style="text-align:right;">{{ resultado.recurso_fmt }}</td>
+            </tr>
+            <tr class="report-item" data-valor="{{ resultado.custas_processo_num }}">
+                <td class="report-check-col"><input type="checkbox" class="report-check" checked></td>
+                <td><strong>DAJE 1.2 — Custas do processo</strong></td>
+                <td>Item I — {{ resultado.faixa }}</td>
+                <td>{{ resultado.codigo_custas|default:"—" }}</td>
+                <td style="text-align:right;">{{ resultado.custas_processo_fmt }}</td>
+            </tr>
+        </tbody>
+    </table>
+    {% else %}
+    <h2 style="font-size:14px; color:#111827; margin:0 0 8px;">Itens da cobrança</h2>
+    <table class="report-table">
+        <thead>
+            <tr>
+                <th class="report-check-col">Incluir</th>
+                <th>Item / ato</th>
+                <th>Base</th>
+                <th>Código</th>
+                <th style="text-align:right;">Valor</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in resultado.componentes %}
+            <tr class="report-item" data-valor="{{ c.valor_num }}">
+                <td class="report-check-col"><input type="checkbox" class="report-check" checked></td>
+                <td>
+                    <strong>{{ c.nome }}</strong>
+                    {% if c.observacao %}
+                    <div style="font-size:10px; color:#6b7280; margin-top:2px;">{{ c.observacao }}</div>
+                    {% endif %}
+                </td>
+                <td>{{ c.base }}</td>
+                <td>{{ c.codigo|default:"—" }}</td>
+                <td style="text-align:right;">{{ c.valor_fmt }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" style="color:#6b7280;">Nenhuma fase ou ato gerou cobrança.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <div class="report-total" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+        <div>
+            <div style="font-size:13px; font-weight:700; color:#166534;">Total a recolher</div>
+            <div style="font-size:10px; color:#6b7280; margin-top:2px;">Valores calculados conforme a Tabela TJBA {{ ano_tabela }}.</div>
+        </div>
+        <div id="report-total" style="font-size:22px; font-weight:700; color:#166534;">{{ resultado.total_fmt }}</div>
+    </div>
+
+    <div id="report-sem-itens" style="display:none; margin-top:12px; background:#fef2f2; border-left:4px solid #ef4444; border-radius:5px; padding:9px 11px; font-size:11px; color:#991b1b;">
+        Nenhum item está marcado. Marque ao menos um item para gerar uma cobrança.
+    </div>
+
+    <div style="margin-top:14px; background:#eff6ff; border-left:4px solid #2563eb; border-radius:5px; padding:10px 12px; font-size:11px; color:#1e3a8a; line-height:1.6;">
+        {{ resultado.observacao }}
+    </div>
+
+    <div class="report-note" style="margin-top:16px; border-top:1px solid #e5e7eb; padding-top:10px;">
+        <strong>Base:</strong> Tabela de Custas TJBA {{ ano_tabela }} (Decreto Judiciário
+        nº 1075/2025), itens I, V e VI “c”, e demais itens de atos praticados;
+        Lei Estadual nº 12.373/2011, alterada pela Lei Estadual nº 14.806/2024;
+        orientações COFIS/TJBA.
+        <br>
+        Intimação eletrônica/DJEN é considerada publicação e não tem cobrança
+        adicional. Publicação de edital no Diário da Justiça é cobrada separadamente.
+        <br>
+        <strong>Conferência obrigatória:</strong> confirme o valor da causa, a
+        gratuidade, as fases processuais e os atos efetivamente praticados antes
+        de emitir qualquer guia.
+    </div>
+
+    <div style="margin-top:28px; display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; font-size:11px; color:#6b7280;">
+        <div>
+            <div style="border-top:1px solid #9ca3af; width:260px; padding-top:4px; text-align:center;">
+                Responsável pela conferência
+            </div>
+        </div>
+        <div style="text-align:right;">
+            <div>Local/data: ______________________________</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function formatarBRL(valor) {
+        return 'R$ ' + valor.toFixed(2)
+            .replace('.', ',')
+            .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function atualizarTotalRelatorio() {
+        var total = 0;
+        var marcados = 0;
+        var itens = 0;
+
+        document.querySelectorAll('.report-check').forEach(function (checkbox) {
+            var linha = checkbox.closest('.report-item');
+            if (!linha) {
+                return;
+            }
+            itens += 1;
+            if (checkbox.checked) {
+                marcados += 1;
+                total += parseFloat(linha.dataset.valor || '0');
+                linha.classList.remove('item-excluded');
+            } else {
+                linha.classList.add('item-excluded');
+            }
+        });
+
+        var totalEl = document.getElementById('report-total');
+        if (totalEl) {
+            totalEl.textContent = formatarBRL(total);
+        }
+
+        var parcial = document.getElementById('report-parcial');
+        if (parcial) {
+            parcial.style.display = (
+                marcados > 0 && marcados < itens
+            ) ? 'block' : 'none';
+        }
+
+        var semItens = document.getElementById('report-sem-itens');
+        if (semItens) {
+            semItens.style.display = (
+                itens > 0 && marcados === 0
+            ) ? 'block' : 'none';
+        }
+    }
+
+    function selecionarTodos(marcar) {
+        document.querySelectorAll('.report-check').forEach(function (checkbox) {
+            checkbox.checked = marcar;
+        });
+        atualizarTotalRelatorio();
+    }
+
+    document.addEventListener('DOMContentLoaded', atualizarTotalRelatorio);
+</script>
+{% endblock %}

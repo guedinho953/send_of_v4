@@ -8,7 +8,8 @@ from django.urls import reverse
 
 from accounts.models import Tenant
 from projudi.custas_service import (
-    calcular_preparo_recurso_inominado, faixa_por_valor_causa,
+    calcular_preparo_recurso_inominado, detectar_fases_processo,
+    faixa_por_valor_causa,
 )
 
 
@@ -49,6 +50,46 @@ class CustasRecursoInominadoServiceTest(TestCase):
         self.assertEqual(faixa_por_valor_causa(Decimal('1500.00')).codigo, '32069')
         self.assertEqual(faixa_por_valor_causa(Decimal('1500.01')).codigo, '32077')
 
+    def test_deteccao_identifica_atos_cobraveis(self):
+        from types import SimpleNamespace
+
+        textos = [
+            ('AVISO DE RECEBIMENTO', 'ar'),
+            ('MANDADO DE CITAÇÃO', ''),
+            ('AUTO DE PENHORA', ''),
+            ('AVALIAÇÃO JUDICIAL', ''),
+            ('CÁLCULO JUDICIAL', ''),
+            ('PESQUISA SISBAJUD', ''),
+            ('DESARQUIVAMENTO DOS AUTOS', ''),
+            ('CARTA PRECATÓRIA EXPEDIDA', ''),
+            ('ALVARÁ EXPEDIDO', ''),
+            ('PUBLICAÇÃO DE EDITAL', ''),
+            ('RESTAURAÇÃO DE AUTOS', ''),
+        ]
+        movimentos = [
+            SimpleNamespace(
+                act_description=texto,
+                act_normalized='',
+                observation='',
+                communication_means=meio,
+            )
+            for texto, meio in textos
+        ]
+        processo = SimpleNamespace(
+            number='0000000-00.0000.8.05.0191',
+            value=Decimal('10000'),
+            movements=SimpleNamespace(all=lambda: movimentos),
+        )
+
+        detectado = detectar_fases_processo(processo)
+        atos = detectado['atos']
+        for chave in (
+            'ar', 'mandado', 'penhora', 'avaliacao', 'calculo', 'pesquisa',
+            'desarquivamento', 'carta_precatoria', 'alvara', 'edital',
+            'restauracao',
+        ):
+            self.assertEqual(atos[chave], 1, chave)
+
 
 class CustasRecursoInominadoViewTest(TestCase):
     def setUp(self):
@@ -82,6 +123,26 @@ class CustasRecursoInominadoViewTest(TestCase):
         self.assertEqual(
             resposta.context['resultado']['total'], Decimal('0.00'))
         self.assertContains(resposta, 'R$ 0,00')
+
+    def test_post_gera_relatorio_recurso(self):
+        resposta = self.client.post(
+            reverse('projudi:custas_recurso_inominado'),
+            {'valor_causa': '10.000,00', 'acao': 'relatorio'},
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertTemplateUsed(resposta, 'projudi/custas_relatorio.html')
+        self.assertContains(resposta, 'Relatório de custas')
+        self.assertContains(resposta, 'R$ 1.926,62')
+        self.assertContains(resposta, 'DAJE 5')
+
+    def test_relatorio_tem_checkboxes_pre_marcados(self):
+        resposta = self.client.post(
+            reverse('projudi:custas_recurso_inominado'),
+            {'valor_causa': '10.000,00', 'acao': 'relatorio'},
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, 'class="report-check" checked', count=2)
+        self.assertContains(resposta, 'desmarque o que não deve entrar')
 
 
 class CustasFasesTest(TestCase):
@@ -163,3 +224,55 @@ class CustasFasesTest(TestCase):
             resposta.context['resultado']['total'],
             Decimal('2323.86'),
         )
+
+    def test_view_fases_gera_relatorio(self):
+        resposta = self.client.post(
+            reverse('projudi:custas_fases'),
+            {
+                'acao': 'relatorio',
+                'processo': '0000000-00.0000.8.05.0191',
+                'valor_causa': '10.000,00',
+                'recurso': '1',
+                'ato_ar': '2',
+                'ato_penhora': '1',
+            },
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertTemplateUsed(resposta, 'projudi/custas_relatorio.html')
+        self.assertContains(resposta, 'Relatório de custas')
+        self.assertContains(resposta, '0000000-00.0000.8.05.0191')
+        self.assertContains(resposta, 'R$ 2.323,86')
+
+    def test_view_fases_quantidade_zero_nao_cobra(self):
+        resposta = self.client.post(
+            reverse('projudi:custas_fases'),
+            {
+                'acao': 'calcular',
+                'valor_causa': '10.000,00',
+                'recurso': '1',
+                'ato_ar': '0',
+            },
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(
+            resposta.context['resultado']['total'], Decimal('1926.62'))
+
+    def test_view_fases_nao_exige_marcacao_de_atos(self):
+        resposta = self.client.get(reverse('projudi:custas_fases'))
+        self.assertEqual(resposta.status_code, 200)
+        self.assertNotContains(resposta, 'incluir_ato_')
+        self.assertContains(resposta, 'O sistema sugere os atos')
+
+    def test_view_fases_relatorio_tem_checkboxes_pre_marcados(self):
+        resposta = self.client.post(
+            reverse('projudi:custas_fases'),
+            {
+                'acao': 'relatorio',
+                'valor_causa': '10.000,00',
+                'recurso': '1',
+                'ato_ar': '2',
+            },
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, 'class="report-check" checked', count=2)
+        self.assertContains(resposta, 'desmarque o que não deve entrar')

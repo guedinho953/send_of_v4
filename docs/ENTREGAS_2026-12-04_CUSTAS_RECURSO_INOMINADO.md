@@ -120,10 +120,53 @@ Na prévia por fases é possível informar o número do processo. O sistema
 tenta sugerir as fases pelas movimentações locais já sincronizadas, mas
 os campos podem ser ajustados manualmente.
 
+## Relatório de cobrança
+
+As duas telas têm o botão **📄 Gerar relatório**:
+
+- na **calculadora simples**, gera o relatório do preparo do Recurso
+  Inominado com os dois DAJEs;
+- na **prévia por fases**, gera o relatório com processo, fases, atos,
+  despesas e total.
+
+O relatório abre em uma página própria e tem o botão **🖨 Imprimir /
+Salvar PDF**. O navegador pode salvar como PDF, sem depender de serviço
+externo. O documento contém:
+
+- identificação do processo e do valor da causa;
+- fases consideradas;
+- itens, bases legais, códigos e valores;
+- total a recolher;
+- observações e base legal;
+- aviso de que é uma prévia interna, que não substitui a guia oficial.
+
+### Identificação automática e conferência
+
+No formulário, o sistema identifica o que é cobrável pelas movimentações
+locais e já preenche as fases e as quantidades dos atos. Não é necessário
+marcar cada ato:
+
+- a fase detectada entra automaticamente;
+- a quantidade do ato define a cobrança;
+- quantidade vazia ou zero não cobra o ato;
+- o usuário só ajusta a quantidade se necessário.
+
+Na tela do relatório, todos os itens calculados aparecem **pré-marcados**.
+Aí sim é possível:
+
+- desmarcar o que já foi recolhido ou não deve entrar;
+- marcar novamente o que precisa voltar;
+- ver o total recalculado na hora;
+- imprimir somente os itens marcados.
+
+Esse uso é indicado para **cobrança complementar por preparo
+insuficiente**: desmarque o que já foi pago e deixe marcado apenas o que
+está faltando.
+
 ## Testes
 
 ```text
-84 testes OK
+91 testes OK
 ```
 
 ## Migrações

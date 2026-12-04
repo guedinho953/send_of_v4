@@ -422,7 +422,23 @@ def detectar_fases_processo(process):
     execucao = any(
         'EXECUCAO' in t or 'CUMPRIMENTO DE SENTENCA' in t for t in textos
     )
-    atos = {'mandado': 0, 'ar': 0, 'penhora': 0, 'avaliacao': 0, 'calculo': 0}
+    atos = {
+        'mandado': 0,
+        'ar': 0,
+        'penhora': 0,
+        'avaliacao': 0,
+        'calculo': 0,
+        'pesquisa': 0,
+        'desarquivamento': 0,
+        'carta_precatoria': 0,
+        'alvara': 0,
+        'edital': 0,
+        'restauracao': 0,
+        'arresto': 0,
+        'cejusc': 0,
+        'registro_cessao': 0,
+        'cvld': 0,
+    }
     for mov in movimentos:
         t = ' '.join(filter(None, [
             mov.act_description or '', mov.act_normalized or '',
@@ -438,6 +454,32 @@ def detectar_fases_processo(process):
             atos['avaliacao'] += 1
         if 'CALCULO' in t or 'CÁLCULO' in t:
             atos['calculo'] += 1
+        if (
+            'SISBAJUD' in t or 'RENAJUD' in t or 'INFOJUD' in t
+            or 'PESQUISA' in t or 'RESTRICAO' in t or 'RESTRIÇÃO' in t
+        ):
+            atos['pesquisa'] += 1
+        if 'DESARQUIV' in t:
+            atos['desarquivamento'] += 1
+        if 'PRECATORIA' in t or 'PRECATÓRIA' in t:
+            atos['carta_precatoria'] += 1
+        if 'ALVARA' in t or 'ALVARÁ' in t:
+            atos['alvara'] += 1
+        if 'EDITAL' in t:
+            atos['edital'] += 1
+        if 'RESTAURA' in t:
+            atos['restauracao'] += 1
+        if (
+            'ARRESTO' in t or 'SEQUESTRO' in t
+            or 'BUSCA E APREENSAO' in t or 'BUSCA E APREENSÃO' in t
+        ):
+            atos['arresto'] += 1
+        if 'CEJUSC' in t:
+            atos['cejusc'] += 1
+        if 'CESSAO DE CREDITO' in t or 'CESSÃO DE CRÉDITO' in t:
+            atos['registro_cessao'] += 1
+        if 'CVLD' in t:
+            atos['cvld'] += 1
     resultado = ''
     for t in textos:
         if 'EMBARGOS' not in t or 'DECLARA' in t:

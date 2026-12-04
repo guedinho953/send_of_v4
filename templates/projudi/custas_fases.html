@@ -24,7 +24,7 @@
             da Tabela I/2026.
         </div>
 
-        <form method="post" style="margin-top:18px;">
+        <form id="form-custas-fases" method="post" style="margin-top:18px;">
             {% csrf_token %}
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px;">
                 <div>
@@ -40,10 +40,12 @@
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
                 <button type="submit" name="acao" value="analisar" class="btn btn-outline">🔎 Analisar processo</button>
                 <button type="submit" name="acao" value="calcular" class="btn" style="background:#0f766e; border-color:#0f766e;">Calcular prévia</button>
+                <button type="submit" name="acao" value="relatorio" class="btn" style="background:#7c3aed; border-color:#7c3aed;">📄 Gerar relatório</button>
             </div>
 
             <div style="margin-top:18px; padding-top:14px; border-top:1px solid #e5e7eb;">
-                <h3 style="font-size:15px; margin:0 0 10px; color:#111827;">Fases a considerar</h3>
+                <h3 style="font-size:15px; margin:0 0 4px; color:#111827;">Fases a cobrar</h3>
+                <p style="font-size:11px; color:#6b7280; margin:0 0 10px;">Marque somente as fases que serão cobradas ou que estão faltando.</p>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:9px 16px; font-size:13px; color:#374151;">
                     <label style="display:flex; gap:8px; align-items:center;">
                         <input type="checkbox" name="recurso" value="1" {% if recurso %}checked{% endif %}>
@@ -88,7 +90,7 @@
             </div>
             <div style="margin-top:18px; padding-top:14px; border-top:1px solid #e5e7eb;">
                 <h3 style="font-size:15px; margin:0 0 5px; color:#111827;">Despesas por ato</h3>
-                <p style="font-size:11px; color:#6b7280; margin:0 0 10px;">Informe as quantidades dos atos efetivamente praticados. Cada unidade é cobrada separadamente.</p>
+                <p style="font-size:11px; color:#6b7280; margin:0 0 10px;">O sistema sugere os atos pelas movimentações. Ajuste apenas a quantidade; zero ou vazio não cobra o ato.</p>
                 <div style="background:#f0fdf4; border-left:3px solid #22c55e; padding:9px 11px; border-radius:5px; font-size:11px; color:#166534; margin-bottom:10px; line-height:1.5;">
                     <strong>Intimação eletrônica / DJEN:</strong> é considerada publicação e não tem cobrança adicional. A taxa de publicação de edital abaixo é somente para edital no Diário da Justiça.
                 </div>
@@ -110,7 +112,7 @@
                     </label>
                     {% endfor %}
                 </div>
-                <div style="margin-top:12px; padding-top:10px; border-top:1px dashed #e5e7eb; max-width:380px;">
+                <div style="margin-top:12px; padding-top:10px; border-top:1px dashed #e5e7eb; max-width:420px;">
                     <label for="outras_despesas" style="display:block; font-size:12px; font-weight:600; color:#374151; margin-bottom:5px;">Porte de remessa e retorno / outras despesas do recurso</label>
                     <input id="outras_despesas" name="outras_despesas" value="{{ outras_despesas|default:'' }}" placeholder="R$ 0,00" inputmode="decimal" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px;">
                     <small style="display:block; color:#6b7280; font-size:11px; margin-top:4px;">Típico de recurso em processo físico; confira as tarifas dos Correios.</small>
@@ -158,6 +160,12 @@
                 </tr>
             </tbody>
         </table>
+        <div style="display:flex; justify-content:flex-end; margin-top:12px;">
+            <button type="button" class="btn btn-outline"
+                    onclick="document.getElementById('form-custas-fases').querySelector('button[name=&quot;acao&quot;][value=&quot;relatorio&quot;]').click();">
+                📄 Gerar relatório de cobrança
+            </button>
+        </div>
         <div class="alert alert-info" style="margin-top:14px; margin-bottom:0;">{{ resultado.observacao }}</div>
     </div>
     {% endif %}

@@ -31,6 +31,43 @@ def _lista_atos(quantidades=None, grupo=None):
     ]
 
 
+def _fases_selecionadas(contexto):
+    fases = []
+    if contexto.get('recurso'):
+        fases.append('Recurso Inominado')
+    if contexto.get('embargos'):
+        tipo = 'título extrajudicial' if (
+            contexto.get('tipo_embargos') == 'extrajudicial'
+        ) else 'título judicial'
+        resultado = contexto.get('resultado_embargos') or 'não julgados'
+        fases.append(f'Embargos à execução ({tipo}; {resultado})')
+    if contexto.get('recurso_embargos'):
+        fases.append('Recurso contra a decisão dos embargos')
+    if contexto.get('execucao'):
+        fases.append('Execução/cumprimento após o recurso')
+    return fases
+
+
+def _atos_do_post(request):
+    """A quantidade informada é o que define a cobrança do ato."""
+    return {
+        chave: (request.POST.get(f'ato_{chave}') or '').strip()
+        for chave in ATOS_DESPESAS
+    }
+
+
+def _atos_para_calculo(atos):
+    selecionados = {}
+    for chave, quantidade in atos.items():
+        try:
+            quantidade = int(quantidade or 0)
+        except (TypeError, ValueError):
+            quantidade = 0
+        if quantidade > 0:
+            selecionados[chave] = quantidade
+    return selecionados
+
+
 def _parse_valor(texto):
     bruto = re.sub(r'[^\d,.]', '', (texto or ''))
     if not bruto:
@@ -53,6 +90,7 @@ class CustasRecursoInominadoView(LoginRequiredMixin, View):
         })
 
     def post(self, request):
+        action = (request.POST.get('acao') or 'calcular').strip()
         contexto = {
             'ano_tabela': ANO_TABELA,
             'vigencia': VIGENCIA_TABELA,
@@ -72,8 +110,16 @@ class CustasRecursoInominadoView(LoginRequiredMixin, View):
             'valor_causa_fmt': formatar_brl(resultado['valor_causa']),
             'custas_processo_fmt': formatar_brl(resultado['custas_processo']),
             'recurso_fmt': formatar_brl(resultado['recurso']),
+            'custas_processo_num': f'{resultado["custas_processo"]:.2f}',
+            'recurso_num': f'{resultado["recurso"]:.2f}',
             'total_fmt': formatar_brl(resultado['total']),
         }
+        if action == 'relatorio':
+            contexto.update({
+                'modo': 'recurso',
+                'modo_titulo': 'Recurso Inominado — Juizados Especiais',
+            })
+            return render(request, 'projudi/custas_relatorio.html', contexto)
         return render(request, self.template_name, contexto)
 
 
@@ -95,10 +141,7 @@ class CustasFasesView(LoginRequiredMixin, View):
         from base.utils import normalize_process_number
         from processes.models import Process
 
-        atos = {
-            chave: (request.POST.get(f'ato_{chave}') or '').strip()
-            for chave in ATOS_DESPESAS
-        }
+        atos = _atos_do_post(request)
         contexto = {
             'ano_tabela': ANO_TABELA,
             'vigencia': VIGENCIA_TABELA,
@@ -134,6 +177,7 @@ class CustasFasesView(LoginRequiredMixin, View):
                 )
             else:
                 detectado = detectar_fases_processo(processo)
+                atos_detectados = detectado.get('atos') or {}
                 contexto.update({
                     'valor_causa': (
                         str(detectado['valor_causa'])
@@ -147,16 +191,10 @@ class CustasFasesView(LoginRequiredMixin, View):
                     'gratuidade': detectado['gratuidade'],
                     'atos': {
                         chave: (valor or '')
-                        for chave, valor in (
-                            detectado.get('atos') or {}
-                        ).items()
+                        for chave, valor in atos_detectados.items()
                     },
-                    'atos_juizado': _lista_atos(
-                        detectado.get('atos') or {}, 'juizado'
-                    ),
-                    'atos_outros': _lista_atos(
-                        detectado.get('atos') or {}, 'outros'
-                    ),
+                    'atos_juizado': _lista_atos(atos_detectados, 'juizado'),
+                    'atos_outros': _lista_atos(atos_detectados, 'outros'),
                     'detectado': detectado,
                 })
                 messages.info(request, 'Dados sugeridos pelas movimentações locais.')
@@ -177,7 +215,7 @@ class CustasFasesView(LoginRequiredMixin, View):
                 recurso_embargos=contexto['recurso_embargos'],
                 execucao=contexto['execucao'],
                 gratuidade=contexto['gratuidade'],
-                atos=contexto['atos'],
+                atos=_atos_para_calculo(contexto['atos']),
                 outras_despesas=outras,
             )
         except ValueError as exc:
@@ -189,8 +227,19 @@ class CustasFasesView(LoginRequiredMixin, View):
             'valor_causa_fmt': formatar_brl(resultado['valor_causa']),
             'total_fmt': formatar_brl(resultado['total']),
             'componentes': [
-                {**c, 'valor_fmt': formatar_brl(c['valor'])}
+                {
+                    **c,
+                    'valor_fmt': formatar_brl(c['valor']),
+                    'valor_num': f'{c["valor"]:.2f}',
+                }
                 for c in resultado['componentes']
             ],
         }
+        contexto['fases_selecionadas'] = _fases_selecionadas(contexto)
+        if acao == 'relatorio':
+            contexto.update({
+                'modo': 'fases',
+                'modo_titulo': 'Custas por fases — Juizados Especiais',
+            })
+            return render(request, 'projudi/custas_relatorio.html', contexto)
         return render(request, self.template_name, contexto)
