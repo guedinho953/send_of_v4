@@ -147,8 +147,11 @@ def _eh_ciap(texto):
 
 
 def _eh_ciap_cumprimento(tipo):
-    """Modalidade CIAP de acompanhamento do cumprimento da transação."""
-    return _eh_ciap(tipo) and 'CUMPRIMENTO' in _normalizar(tipo)
+    """Modalidade CIAP de acompanhamento/solicitação de informações."""
+    alvo = _normalizar(tipo)
+    return _eh_ciap(tipo) and any(
+        termo in alvo for termo in ('CUMPRIMENTO', 'INFORMA')
+    )
 
 
 def _eh_rpv(texto):

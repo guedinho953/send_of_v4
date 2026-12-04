@@ -118,3 +118,22 @@ python manage.py migrate
 python manage.py check
 python manage.py test projudi.tests
 ```
+
+
+## Tipos exibidos no dashboard
+
+Para evitar duplicidade, o campo de marcação dos ofícios exibe apenas:
+
+```text
+CIAP - Transação Penal
+CIAP - Solicitação de Informações
+Carta Precatória - Devolução
+Carta Precatória - Consulta/informações
+RPV
+DEPOL
+Ofício comum
+20º BPM
+```
+
+Os modelos internos (`Ofício CIAP`, `Ofício — Carta Precatória` etc.)
+não aparecem duplicados na lista de seleção.

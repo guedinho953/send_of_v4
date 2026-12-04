@@ -243,17 +243,17 @@
           onsubmit="return confirm('Expedir os ofícios pendentes dos tipos selecionados?');">
         {% csrf_token %}
         <div class="tipos-grid">
-            <label><input type="checkbox" name="tipos" value="CIAP"> CIAP</label>
+            <label><input type="checkbox" name="tipos" value="CIAP - TRANSAÇÃO PENAL"> CIAP - Transação Penal</label>
             <label title="Modalidade CIAP para pedir informações sobre o efetivo cumprimento da transação penal">
-                <input type="checkbox" name="tipos" value="CIAP - SOLICITAÇÃO DE INFORMAÇÕES SOBRE CUMPRIMENTO">
-                CIAP — Solicitação de informações sobre cumprimento
+                <input type="checkbox" name="tipos" value="CIAP - SOLICITAÇÃO DE INFORMAÇÕES">
+                CIAP - Solicitação de Informações
             </label>
             <label><input type="checkbox" name="tipos" value="RPV"> RPV</label>
             <label title="Devolução de carta precatória cumprida">
-                <input type="checkbox" name="tipos" value="CARTA PRECATÓRIA"> Carta Precatória — devolução
+                <input type="checkbox" name="tipos" value="CARTA PRECATÓRIA - DEVOLUÇÃO"> Carta Precatória - Devolução
             </label>
-            <label title="Solicitação de informações sobre a movimentação/cumprimento da carta precatória">
-                <input type="checkbox" name="tipos" value="CARTA PRECATÓRIA - INFORMAÇÕES"> Carta Precatória — informações
+            <label title="Consulta/informações sobre a movimentação/cumprimento da carta precatória">
+                <input type="checkbox" name="tipos" value="CARTA PRECATÓRIA - CONSULTA/INFORMAÇÕES"> Carta Precatória - Consulta/informações
             </label>
             <label><input type="checkbox" name="tipos" value="DEPOL"> DEPOL</label>
             <label><input type="checkbox" name="tipos" value="OFICIO COMUM"> Ofício comum</label>
@@ -261,7 +261,7 @@
                 <input type="checkbox" name="tipos" value="20BPM"> 20º BPM
             </label>
             {% for nome in tipos_oficio %}
-                {% if nome != 'Ofício CIAP' and nome != 'Ofício RPV' and 'DEPOL' not in nome and '20º BPM' not in nome and 'numeração' not in nome %}
+                {% if 'CIAP' not in nome and 'RPV' not in nome and 'DEPOL' not in nome and '20º BPM' not in nome and 'numeração' not in nome and 'Carta Precatória' not in nome %}
                 <label><input type="checkbox" name="tipos" value="{{ nome }}"> {{ nome }}</label>
                 {% endif %}
             {% endfor %}
