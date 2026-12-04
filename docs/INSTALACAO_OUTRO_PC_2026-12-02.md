@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-d370e2a feat: inclui item I, ausencia do autor e restringe AR ao correio
+01b6eb9 feat: alerta expedicoes sem AR sem cobrar automaticamente
 ```
 
 Base usada para gerar o pacote:
