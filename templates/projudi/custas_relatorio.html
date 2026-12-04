@@ -110,6 +110,19 @@
         não substitui a guia oficial do TJBA nem dispensa a conferência dos autos.
     </div>
 
+    {% if ar_sem_retorno %}
+    <div style="background:#fffbeb; border-left:4px solid #f59e0b; padding:9px 11px; border-radius:5px; font-size:11px; color:#92400e; line-height:1.5; margin-bottom:14px;">
+        <strong>Conferência manual de AR:</strong>
+        {{ ar_sem_retorno }} citação(ões)/intimação(ões) expedida(s) sem
+        juntada de AR
+        {% if eventos_sem_ar %}
+        (evento(s) {{ eventos_sem_ar|join:", " }})
+        {% endif %}.
+        Não foram incluídas automaticamente. Se foram enviadas pelos
+        Correios, ajuste a quantidade de AR na prévia.
+    </div>
+    {% endif %}
+
     <div class="no-print" style="background:#eff6ff; border-left:4px solid #2563eb; padding:9px 11px; border-radius:5px; font-size:11px; color:#1e3a8a; line-height:1.5; margin-bottom:14px;">
         O sistema já incluiu os itens que identificou como cobráveis. Agora
         desmarque o que não deve entrar no relatório ou marque novamente o que

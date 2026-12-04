@@ -11,6 +11,7 @@ Fonte:
 Regra da nota I-12: as taxas devidas por cada recorrente são as do item
 VI "c" e as do item I, ressalvada a gratuidade da Justiça.
 """
+import re
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -452,6 +453,32 @@ def simular_custas_fases(
     }
 
 
+def _eventos_sem_ar(expedidos, ars):
+    """Relaciona cada AR à expedição anterior mais próxima.
+
+    Sobram como pendentes as citações/intimações expedidas sem AR
+    correspondente. Elas não são cobradas automaticamente; servem apenas
+    de alerta para conferência manual.
+    """
+    def _numero(valor):
+        try:
+            return int(str(valor))
+        except (TypeError, ValueError):
+            return None
+
+    pendentes = sorted(
+        n for n in (_numero(e) for e in expedidos) if n is not None
+    )
+    ars_ordenados = sorted(
+        n for n in (_numero(a) for a in ars) if n is not None
+    )
+    for ar in ars_ordenados:
+        anteriores = [e for e in pendentes if e < ar]
+        if anteriores:
+            pendentes.remove(max(anteriores))
+    return [str(n) for n in pendentes]
+
+
 def detectar_fases_processo(process):
     """Sugere fases de custas a partir das movimentações locais do processo."""
     movimentos = list(process.movements.all())
@@ -500,6 +527,8 @@ def detectar_fases_processo(process):
     }
     ar_juntado = 0
     ar_expedido = 0
+    eventos_ar = []
+    eventos_expedidos = []
     for mov in movimentos:
         t = ' '.join(filter(None, [
             mov.act_description or '', mov.act_normalized or '',
@@ -514,8 +543,23 @@ def detectar_fases_processo(process):
                 and 'REMETIDOS OS AUTOS' not in t
             ):
                 ar_juntado += 1
+                eventos_ar.append(mov.event_number)
         elif 'AR EXPEDIDO' in t or 'AVISO DE RECEBIMENTO EXPEDIDO' in t:
             ar_expedido += 1
+            eventos_ar.append(mov.event_number)
+
+        # Expedições de citação/intimação. As que não tiverem AR
+        # correspondente viram apenas alerta de conferência manual.
+        if (
+            (
+                'CITAÇÃO' in t or 'CITACAO' in t
+                or 'INTIMAÇÃO' in t or 'INTIMACAO' in t
+            )
+            and ('EXPEDIDO' in t or 'EXPEDIDA' in t)
+            and not re.match(r'^\s*\d*\s*JUNTADA', t)
+        ):
+            eventos_expedidos.append(mov.event_number)
+
         # Mandado: conta somente o mandado assinado. Solicitação,
         # expedição pendente, entrega à central e devolução são etapas
         # do mesmo mandado e não geram cobrança separada.
@@ -554,6 +598,7 @@ def detectar_fases_processo(process):
         if 'CVLD' in t:
             atos['cvld'] += 1
     atos['ar'] = ar_juntado or ar_expedido
+    eventos_sem_ar = _eventos_sem_ar(eventos_expedidos, eventos_ar)
     resultado = ''
     for t in textos:
         if 'EMBARGOS' not in t or 'DECLARA' in t:
@@ -571,6 +616,8 @@ def detectar_fases_processo(process):
         'embargos': embargos,
         'execucao': execucao,
         'ausencia_autor': ausencia_autor,
+        'eventos_sem_ar': eventos_sem_ar,
+        'ar_sem_retorno': len(eventos_sem_ar),
         'resultado_embargos': resultado,
         'recurso_embargos': bool(recurso and embargos),
         'gratuidade': 'GRATUIDADE' in texto or 'JUSTICA GRATUITA' in texto,

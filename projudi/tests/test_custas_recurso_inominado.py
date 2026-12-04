@@ -74,12 +74,13 @@ class CustasRecursoInominadoServiceTest(TestCase):
         ]
         movimentos = [
             SimpleNamespace(
+                event_number=str(indice),
                 act_description=texto,
                 act_normalized='',
                 observation='',
                 communication_means=meio,
             )
-            for texto, meio in textos
+            for indice, (texto, meio) in enumerate(textos, start=1)
         ]
         processo = SimpleNamespace(
             number='0000000-00.0000.8.05.0191',
@@ -96,6 +97,36 @@ class CustasRecursoInominadoServiceTest(TestCase):
         ):
             self.assertEqual(atos[chave], 1, chave)
         self.assertTrue(detectado['ausencia_autor'])
+
+    def test_deteccao_aponta_expedicoes_sem_ar_sem_cobrar(self):
+        from types import SimpleNamespace
+
+        dados = [
+            ('6', 'CITAÇÃO EXPEDIDO(A) PARA A PARTE'),
+            ('9', 'JUNTADA DE AR - AVISO DE RECEBIMENTO'),
+            ('35', 'INTIMAÇÃO EXPEDIDO(A) PARA JOSEFA'),
+            ('36', 'INTIMAÇÃO EXPEDIDO(A) PARA RAVENA'),
+        ]
+        movimentos = [
+            SimpleNamespace(
+                event_number=evento,
+                act_description=texto,
+                act_normalized='',
+                observation='',
+                communication_means='',
+            )
+            for evento, texto in dados
+        ]
+        processo = SimpleNamespace(
+            number='0000000-00.0000.8.05.0191',
+            value=Decimal('1699.48'),
+            movements=SimpleNamespace(all=lambda: movimentos),
+        )
+
+        detectado = detectar_fases_processo(processo)
+        self.assertEqual(detectado['atos']['ar'], 1)
+        self.assertEqual(detectado['eventos_sem_ar'], ['35', '36'])
+        self.assertEqual(detectado['ar_sem_retorno'], 2)
 
 
 class CustasRecursoInominadoViewTest(TestCase):
@@ -344,6 +375,22 @@ class CustasFasesTest(TestCase):
         self.assertEqual(resposta.status_code, 200)
         self.assertTrue(resposta.context['detectado']['recurso'])
         self.assertEqual(resposta.context['valor_causa'], '10000.00')
+
+    def test_view_fases_relatorio_aponta_ar_sem_retorno(self):
+        resposta = self.client.post(
+            reverse('projudi:custas_fases'),
+            {
+                'acao': 'relatorio',
+                'valor_causa': '1.699,48',
+                'recurso': '1',
+                'eventos_sem_ar': '35,36',
+                'ar_sem_retorno': '2',
+            },
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, 'Conferência manual de AR')
+        self.assertContains(resposta, '35, 36')
+        self.assertContains(resposta, 'Não foram incluídas automaticamente')
 
     def test_view_fases_relatorio_tem_checkboxes_pre_marcados(self):
         resposta = self.client.post(

@@ -144,6 +144,21 @@ o usuário deve conferir antes de calcular.
   central de mandados e devolução são etapas do mesmo mandado e não
   geram nova cobrança.
 
+### Expedições sem AR juntado
+
+Se houver citação/intimação **expedida** sem juntada de AR
+correspondente, o sistema **não cobra automaticamente**. Ele apenas
+mostra um alerta de conferência manual, com os números dos eventos:
+
+```text
+Conferência manual: 2 citação(ões)/intimação(ões) expedida(s) sem AR
+(eventos 35, 36). Não foram incluídas automaticamente. Se foram
+enviadas pelos Correios, ajuste a quantidade de AR na prévia.
+```
+
+Assim, uma intimação eletrônica ou sem comprovante não gera cobrança
+indevida, mas o operador é avisado para conferir os autos.
+
 ## Onde usar
 
 No menu:
@@ -215,7 +230,7 @@ está faltando.
 ## Testes
 
 ```text
-96 testes OK
+98 testes OK
 ```
 
 ## Migrações

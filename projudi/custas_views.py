@@ -266,6 +266,8 @@ class CustasFasesView(LoginRequiredMixin, View):
             'atos': {},
             'custas_processo': True,
             'ausencia_autor': False,
+            'eventos_sem_ar': [],
+            'ar_sem_retorno': 0,
         })
 
     def post(self, request):
@@ -273,6 +275,15 @@ class CustasFasesView(LoginRequiredMixin, View):
         from processes.models import Process
 
         atos = _atos_do_post(request)
+        eventos_sem_ar = [
+            item.strip()
+            for item in (request.POST.get('eventos_sem_ar') or '').split(',')
+            if item.strip()
+        ]
+        try:
+            ar_sem_retorno = int(request.POST.get('ar_sem_retorno') or 0)
+        except (TypeError, ValueError):
+            ar_sem_retorno = len(eventos_sem_ar)
         contexto = {
             'ano_tabela': ANO_TABELA,
             'vigencia': VIGENCIA_TABELA,
@@ -290,6 +301,8 @@ class CustasFasesView(LoginRequiredMixin, View):
                 if 'custas_processo' in request.POST else True
             ),
             'ausencia_autor': request.POST.get('ausencia_autor') == '1',
+            'eventos_sem_ar': eventos_sem_ar,
+            'ar_sem_retorno': ar_sem_retorno,
             'recurso': request.POST.get('recurso') == '1',
             'embargos': request.POST.get('embargos') == '1',
             'execucao': request.POST.get('execucao') == '1',
@@ -353,6 +366,8 @@ class CustasFasesView(LoginRequiredMixin, View):
                     'embargos': detectado['embargos'],
                     'execucao': detectado['execucao'],
                     'ausencia_autor': detectado.get('ausencia_autor', False),
+                    'eventos_sem_ar': detectado.get('eventos_sem_ar') or [],
+                    'ar_sem_retorno': detectado.get('ar_sem_retorno', 0),
                     'resultado_embargos': detectado['resultado_embargos'],
                     'recurso_embargos': detectado['recurso_embargos'],
                     'gratuidade': detectado['gratuidade'],

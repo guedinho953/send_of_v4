@@ -26,6 +26,10 @@
 
         <form id="form-custas-fases" method="post" style="margin-top:18px;">
             {% csrf_token %}
+            {% if eventos_sem_ar or ar_sem_retorno %}
+            <input type="hidden" name="eventos_sem_ar" value="{{ eventos_sem_ar|join:',' }}">
+            <input type="hidden" name="ar_sem_retorno" value="{{ ar_sem_retorno }}">
+            {% endif %}
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px;">
                 <div>
                     <label for="processo" style="display:block; font-size:13px; font-weight:600; color:#374151; margin-bottom:5px;">Processo (CNJ)</label>
@@ -143,6 +147,18 @@
         execução: {{ detectado.execucao|yesno:"sim,não" }}.
         Confira e ajuste antes de calcular.
     </div>
+    {% if detectado.ar_sem_retorno %}
+    <div class="alert alert-warning">
+        <strong>Conferência manual:</strong>
+        {{ detectado.ar_sem_retorno }} citação(ões)/intimação(ões)
+        expedida(s) sem juntada de AR
+        {% if detectado.eventos_sem_ar %}
+        (evento(s) {{ detectado.eventos_sem_ar|join:", " }})
+        {% endif %}.
+        Não foram cobradas automaticamente. Se foram postais, ajuste a
+        quantidade de AR.
+    </div>
+    {% endif %}
     {% endif %}
 
     {% if resultado %}
