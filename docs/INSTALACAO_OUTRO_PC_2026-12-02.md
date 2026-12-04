@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-3b4cee6 feat: inclui todos os atos e publicacao no calculo
+60572ed fix: esclarece certidao de objeto e pe e porte de remessa
 ```
 
 Base usada para gerar o pacote:
