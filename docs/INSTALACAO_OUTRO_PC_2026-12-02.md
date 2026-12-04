@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-250c4da fix: conta AR e mandado uma vez por expedicao
+b69343e fix: detalha contagem de AR e mandado
 ```
 
 Base usada para gerar o pacote:
