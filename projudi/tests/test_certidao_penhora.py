@@ -104,6 +104,23 @@ class CertidaoDecursoPenhoraTest(TestCase):
         self.assertNotIn('RECORRENTE', html)
         self.assertNotIn('PROMOVIDO(A)(S)', html)
 
+    def test_modelo_recurso_inominado_tem_layout_limpo(self):
+        template = DocumentTemplate.objects.get(
+            name='Certidão de Recurso Inominado')
+        html = Template(template.html_template).render(Context({
+            'processo': '0002286-37.2026.8.05.0191',
+            'recorrente': 'BANCO PAN S A',
+            'texto_certidao': 'Certifico que o recurso é tempestivo.',
+            'data': '04/12/2026',
+            'servidor': 'Ivan Guedes da Silva',
+            'servidor_cargo': 'Secretário em Substituição',
+        }))
+        self.assertIn('PROCESSO N.º', html)
+        self.assertIn('BANCO PAN S A', html)
+        self.assertIn('border-left:4px solid', html)
+        self.assertNotIn('<td>-</td>', html)
+        self.assertNotIn('font-size:15pt', html)
+
     def test_modelo_transito_nao_usa_adjudicacao(self):
         template = DocumentTemplate.objects.get(
             name='Certidão de Trânsito em Julgado')

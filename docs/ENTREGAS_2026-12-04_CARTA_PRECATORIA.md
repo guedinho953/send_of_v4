@@ -7,11 +7,17 @@ Data: 04/12/2026
 Criar um novo tipo de ofício para devolução de Carta Precatória cumprida,
 seguindo o fluxo de expedição por tipo já existente.
 
-## Modelo
+## Modelos
+
+O tipo Carta Precatória possui duas modalidades:
 
 ```text
 Ofício — Carta Precatória
+Ofício — Carta Precatória — Solicitação de Informações
 ```
+
+A primeira devolve a precatória cumprida. A segunda pede ao Juízo
+deprecado informações sobre a movimentação/cumprimento da precatória.
 
 O modelo contém:
 
@@ -58,6 +64,13 @@ O campo Nome/Órgão também aceita o nome de uma parte (autora, réu,
 vítima, exequente, executado, autor do fato etc.), quando o ofício for
 dirigido a ela.
 
+Na modalidade **Solicitação de Informações**, também é possível informar:
+
+- parte (nome);
+- qualificação da parte (autor do fato, réu, vítima etc.);
+- prazo para resposta (padrão 5 dias);
+- evento da devolução negativa/certidão.
+
 ## Tipo de ofício
 
 O dashboard agora tem a opção:
@@ -87,13 +100,15 @@ Se o número/tombo não for informado, usa o número do processo atual.
 
 ```text
 processes/0055_oficio_carta_precatoria.py
+processes/0056_oficio_carta_precatoria_modalidades.py
+processes/0057_oficio_carta_precatoria_informacoes.py
 projudi/0031_oficio_destinatario.py
 ```
 
 ## Testes
 
 ```text
-64 testes OK
+68 testes OK
 ```
 
 ## Instalação

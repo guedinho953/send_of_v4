@@ -161,6 +161,13 @@ def _eh_precatoria(texto):
     return any(_normalizar(alias) in alvo for alias in PRECATORIA_ALIASES)
 
 
+def _eh_precatoria_info(tipo):
+    alvo = _normalizar(tipo)
+    return _eh_precatoria(tipo) and any(
+        termo in alvo for termo in ('INFORMA', 'INFORMACAO')
+    )
+
+
 def _eh_20bpm(texto):
     alvo = _normalizar(texto)
     return any(x in alvo for x in (
@@ -438,6 +445,8 @@ def _tipo_efetivo(item, tipo):
     if _eh_rpv(texto):
         return 'RPV'
     if _eh_precatoria(texto):
+        if 'INFORMA' in _normalizar(texto):
+            return 'CARTA PRECATÓRIA - INFORMAÇÕES'
         return 'CARTA PRECATÓRIA'
     alvo = _normalizar(texto)
     if 'RPA' in alvo or 'COMUM' in alvo:
@@ -538,8 +547,14 @@ def _resolver_template(tipo):
         template = qs.filter(pk=5).first() or qs.filter(name__icontains='ciap').first()
     elif _eh_rpv(alvo):
         template = qs.filter(pk=7).first() or qs.filter(name__icontains='rpv').first()
+    elif _eh_precatoria_info(alvo):
+        template = qs.filter(
+            name__icontains='Solicitação de Informações'
+        ).first()
     elif _eh_precatoria(alvo):
-        template = qs.filter(name__icontains='Carta Precatória').first()
+        template = qs.filter(
+            name__icontains='Carta Precatória'
+        ).exclude(name__icontains='Informações').first()
     elif 'COMUM' in alvo or 'OFICIO' in alvo or alvo == 'RPA':
         template = (
             qs.filter(pk=3).first()
@@ -1568,6 +1583,22 @@ def _gerar_conteudo_precatoria(
             (PRECATORIA_OVERRIDE or {}).get('evento_cumprimento')
             or ''
         ),
+        'modalidade_precatoria': (
+            (PRECATORIA_OVERRIDE or {}).get('modalidade')
+            or 'informacoes'
+        ),
+        'parte_nome': (
+            (PRECATORIA_OVERRIDE or {}).get('parte_nome')
+            or ''
+        ),
+        'parte_papel': (
+            (PRECATORIA_OVERRIDE or {}).get('parte_papel')
+            or 'autor(a) do fato'
+        ),
+        'prazo_precatoria': (
+            (PRECATORIA_OVERRIDE or {}).get('prazo')
+            or '5'
+        ),
     }
     try:
         html = _gerar_html(
@@ -1989,6 +2020,13 @@ def main():
     parser.add_argument('--numero-precatoria', default='')
     parser.add_argument('--processo-vosso', default='')
     parser.add_argument('--evento-cumprimento', default='')
+    parser.add_argument(
+        '--modalidade-precatoria', default='informacoes',
+        choices=['informacoes', 'devolucao'],
+    )
+    parser.add_argument('--parte-nome', default='')
+    parser.add_argument('--parte-papel', default='')
+    parser.add_argument('--prazo-precatoria', default='')
     args = parser.parse_args()
 
     global DESTINATARIO_OVERRIDE, PRECATORIA_OVERRIDE
@@ -2002,6 +2040,10 @@ def main():
         'numero': (args.numero_precatoria or '').strip(),
         'processo_vosso': (args.processo_vosso or '').strip(),
         'evento_cumprimento': (args.evento_cumprimento or '').strip(),
+        'modalidade': args.modalidade_precatoria or 'informacoes',
+        'parte_nome': (args.parte_nome or '').strip(),
+        'parte_papel': (args.parte_papel or '').strip(),
+        'prazo': (args.prazo_precatoria or '').strip(),
     }
 
     tipo = (args.tipo or '').strip()

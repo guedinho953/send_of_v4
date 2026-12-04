@@ -913,6 +913,14 @@ class OficioExpedirPorTipoView(LoginRequiredMixin, View):
         prec_numero = (request.POST.get('numero_precatoria') or '').strip()
         prec_processo = (request.POST.get('processo_vosso') or '').strip()
         prec_evento = (request.POST.get('evento_cumprimento') or '').strip()
+        prec_modalidade = (
+            request.POST.get('modalidade_precatoria') or 'informacoes'
+        ).strip().lower()
+        if prec_modalidade not in ('informacoes', 'devolucao'):
+            prec_modalidade = 'informacoes'
+        parte_nome = (request.POST.get('parte_nome') or '').strip()
+        parte_papel = (request.POST.get('parte_papel') or '').strip()
+        prazo_prec = (request.POST.get('prazo_precatoria') or '').strip()
 
         script_path = os.path.join(
             settings.BASE_DIR, 'expedir_oficios_por_tipo.py')
@@ -940,6 +948,13 @@ class OficioExpedirPorTipoView(LoginRequiredMixin, View):
             cmd_base += ['--processo-vosso', prec_processo]
         if prec_evento:
             cmd_base += ['--evento-cumprimento', prec_evento]
+        cmd_base += ['--modalidade-precatoria', prec_modalidade]
+        if parte_nome:
+            cmd_base += ['--parte-nome', parte_nome]
+        if parte_papel:
+            cmd_base += ['--parte-papel', parte_papel]
+        if prazo_prec:
+            cmd_base += ['--prazo-precatoria', prazo_prec]
 
         for tipo in tipos:
             rotulo = tipo or 'Todos os modelos'

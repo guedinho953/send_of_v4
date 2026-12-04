@@ -122,6 +122,26 @@ class OficioCartaPrecatoriaTest(TestCase):
 
 
 class FiltroDestinatarioPrecatoriaTest(TestCase):
+    def setUp(self):
+        self.tenant = Tenant.objects.create(
+            name='Tenant Filtro Precatória',
+            cnpj='33.333.333/0001-33',
+        )
+        self.user = get_user_model().objects.create_user(
+            email='filtro-precatoria@local',
+            password='x',
+            first_name='Servidor',
+            tenant=self.tenant,
+        )
+        self.processo = Process.objects.create(
+            number='0000969-04.2026.8.05.0191',
+            number_normalized=normalize_process_number(
+                '0000969-04.2026.8.05.0191'
+            ),
+            tenant=self.tenant,
+            status='analyzing',
+        )
+
     def test_filtra_somente_o_forum_informado(self):
         from expedir_oficios_por_tipo import (
             DESTINATARIO_OVERRIDE,
@@ -156,3 +176,82 @@ class FiltroDestinatarioPrecatoriaTest(TestCase):
             )
         finally:
             DESTINATARIO_OVERRIDE.clear()
+
+
+    def test_template_de_solicitacao_de_informacoes(self):
+        template = DocumentTemplate.objects.get(
+            name='Ofício — Carta Precatória — Solicitação de Informações')
+        html = template.render({
+            'processo': self.processo.number,
+            'numero_documento': '002/2026',
+            'despacho_autor': 'MARTINHO FERRAZ DA NOBREGA JUNIOR',
+            'destinatario_nome': 'Vara Criminal da Comarca de Serra Talhada',
+            'destinatario_cargo': 'Juiz de Direito',
+            'destinatario_email': 'vara.serra@tjba.jus.br',
+            'destinatario_endereco': 'Rua Teste, 28',
+            'carta_precatoria_numero': '0000428-68.2026.8.05.0191',
+            'processo_vosso': '0000000-00.0000.8.05.0191',
+            'evento_cumprimento': '63',
+            'parte_nome': 'ROGERIO EMANUEL SOUZA SILVA',
+            'parte_papel': 'autor(a) do fato',
+            'prazo_precatoria': '5',
+            'assinante_nome': 'MARIA DO SOCORRO FIRMINO DINIZ',
+            'assinante_cargo': 'SECRETÁRIA',
+        })
+        self.assertIn('solicitar a Vossa Excelência', html)
+        self.assertIn('ROGERIO EMANUEL SOUZA SILVA', html)
+        self.assertIn('evento n. <strong>63</strong>', html)
+        self.assertIn('vara.serra@tjba.jus.br', html)
+
+    def test_geracao_da_modalidade_informacoes(self):
+        from expedir_oficios_por_tipo import (
+            DESTINATARIO_OVERRIDE,
+            PRECATORIA_OVERRIDE,
+            _gerar_conteudo,
+        )
+
+        DESTINATARIO_OVERRIDE.update({
+            'nome': 'Vara Criminal da Comarca de Serra Talhada',
+            'cargo': 'Juiz de Direito',
+            'email': 'vara.serra@tjba.jus.br',
+            'endereco': 'Rua Teste, 28',
+        })
+        PRECATORIA_OVERRIDE.update({
+            'numero': '0000428-68.2026.8.05.0191',
+            'processo_vosso': '0000000-00.0000.8.05.0191',
+            'evento_cumprimento': '63',
+            'parte_nome': 'ROGERIO EMANUEL SOUZA SILVA',
+            'parte_papel': 'autor(a) do fato',
+            'prazo': '5',
+        })
+        try:
+            with patch(
+                'expedir_oficios_por_tipo._obter_processo',
+                return_value=self.processo,
+            ):
+                html, template, proc, dados, nome = _gerar_conteudo(
+                    {
+                        'rowText': (
+                            '0000969-04.2026.8.05.0191 '
+                            'VARA CRIMINAL DA COMARCA DE SERRA TALHADA PE '
+                            'Juntada de Ofício'
+                        ),
+                        'procHref': '',
+                    },
+                    'CARTA PRECATÓRIA - INFORMAÇÕES',
+                    self.user,
+                    None,
+                    assinante_nome='MARIA DO SOCORRO FIRMINO DINIZ',
+                    assinante_cargo='SECRETÁRIA',
+                    numero_documento='002/2026',
+                )
+        finally:
+            DESTINATARIO_OVERRIDE.clear()
+            PRECATORIA_OVERRIDE.clear()
+
+        self.assertEqual(
+            template.name,
+            'Ofício — Carta Precatória — Solicitação de Informações',
+        )
+        self.assertIn('solicitar a Vossa Excelência', html)
+        self.assertIn('ROGERIO EMANUEL SOUZA SILVA', html)
