@@ -158,8 +158,8 @@ ATOS_DESPESAS = {
         'nome': 'Citação/intimação por via postal (AR)',
         'valor': Decimal('19.84'), 'codigo': '91135', 'grupo': 'juizado',
         'observacao': (
-            'Conta uma vez por AR expedido. A expedição e o recebimento '
-            'não são dois atos.'
+            'Conta uma vez por AR expedido, somente para citação/intimação '
+            'por via postal. Eletrônica/DJEN ou entrega interna não conta.'
         ),
     },
     'penhora': {
@@ -324,11 +324,13 @@ def simular_custas_fases(
         recurso_embargos: bool = False,
         execucao: bool = False,
         gratuidade: bool = False,
+        custas_processo: bool = False,
+        ausencia_autor: bool = False,
         atos=None,
         outras_despesas=Decimal('0.00')) -> dict:
     """Simula custas por fases processuais dos Juizados.
 
-    A base legal é a Tabela I/2026 e as notas I-12, I-13 e I-14.
+    A base legal é a Tabela I/2026 e as notas I-12 a I-15.
     """
     valor_causa = _moeda(Decimal(valor_causa))
     if valor_causa <= 0:
@@ -345,9 +347,16 @@ def simular_custas_fases(
         }
 
     faixa = faixa_por_valor_causa(valor_causa)
+    item_i_adicionado = False
+    nota_ausencia = (
+        'Nota I-15: extinção pela ausência injustificada do autor a '
+        'audiência — devidas todas as taxas do processo, ressalvada a '
+        'gratuidade da Justiça ou dispensa das custas.'
+    )
 
     if recurso:
         componentes.extend(_componentes_recurso_inominado(faixa))
+        item_i_adicionado = True
 
 
     if embargos:
@@ -361,6 +370,7 @@ def simular_custas_fases(
                     'Embargos à execução de título extrajudicial: '
                     'custas calculadas pelo item I.',
                 ))
+                item_i_adicionado = True
             else:
                 componentes.append(_componente(
                     'Embargos à execução — improcedentes',
@@ -396,6 +406,25 @@ def simular_custas_fases(
         componentes[-1]['observacao'] = (
             'Nota I-14: além das taxas dos embargos, cabem as do recurso.'
         )
+        item_i_adicionado = True
+
+    if (custas_processo or ausencia_autor) and not item_i_adicionado:
+        componentes.append(_componente(
+            'Custas do processo (item I)',
+            f'Item I ({_descricao_faixa(faixa)})',
+            faixa.valor,
+            faixa.codigo,
+            'Custas iniciais calculadas sobre o valor da causa.',
+        ))
+
+    if ausencia_autor:
+        for componente in componentes:
+            if componente['codigo'] == faixa.codigo:
+                observacao = componente.get('observacao') or ''
+                if nota_ausencia not in observacao:
+                    componente['observacao'] = (
+                        f'{observacao} {nota_ausencia}'.strip()
+                    )
 
     if execucao:
         componentes.append(_componente(
@@ -445,6 +474,12 @@ def detectar_fases_processo(process):
     )
     execucao = any(
         'EXECUCAO' in t or 'CUMPRIMENTO DE SENTENCA' in t for t in textos
+    )
+    ausencia_autor = any(
+        ('AUSENCIA' in t or 'AUSÊNCIA' in t)
+        and ('AUDIENCIA' in t or 'AUDIÊNCIA' in t)
+        and ('AUTOR' in t or 'PROMOVENTE' in t)
+        for t in textos
     )
     atos = {
         'mandado': 0,
@@ -535,6 +570,7 @@ def detectar_fases_processo(process):
         'recurso': recurso,
         'embargos': embargos,
         'execucao': execucao,
+        'ausencia_autor': ausencia_autor,
         'resultado_embargos': resultado,
         'recurso_embargos': bool(recurso and embargos),
         'gratuidade': 'GRATUIDADE' in texto or 'JUSTICA GRATUITA' in texto,

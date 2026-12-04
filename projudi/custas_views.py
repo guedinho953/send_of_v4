@@ -33,6 +33,8 @@ def _lista_atos(quantidades=None, grupo=None):
 
 def _fases_selecionadas(contexto):
     fases = []
+    if contexto.get('custas_processo'):
+        fases.append('Custas do processo (item I)')
     if contexto.get('recurso'):
         fases.append('Recurso Inominado')
     if contexto.get('embargos'):
@@ -45,6 +47,10 @@ def _fases_selecionadas(contexto):
         fases.append('Recurso contra a decisão dos embargos')
     if contexto.get('execucao'):
         fases.append('Execução/cumprimento após o recurso')
+    if contexto.get('ausencia_autor'):
+        fases.append(
+            'Extinção por ausência injustificada do autor à audiência'
+        )
     return fases
 
 
@@ -258,6 +264,8 @@ class CustasFasesView(LoginRequiredMixin, View):
             'atos_juizado': _lista_atos({}, 'juizado'),
             'atos_outros': _lista_atos({}, 'outros'),
             'atos': {},
+            'custas_processo': True,
+            'ausencia_autor': False,
         })
 
     def post(self, request):
@@ -277,6 +285,11 @@ class CustasFasesView(LoginRequiredMixin, View):
             'processo': (request.POST.get('processo') or '').strip(),
             'valor_causa': (request.POST.get('valor_causa') or '').strip(),
             'gratuidade': request.POST.get('gratuidade') == '1',
+            'custas_processo': (
+                request.POST.get('custas_processo') == '1'
+                if 'custas_processo' in request.POST else True
+            ),
+            'ausencia_autor': request.POST.get('ausencia_autor') == '1',
             'recurso': request.POST.get('recurso') == '1',
             'embargos': request.POST.get('embargos') == '1',
             'execucao': request.POST.get('execucao') == '1',
@@ -339,6 +352,7 @@ class CustasFasesView(LoginRequiredMixin, View):
                     'recurso': detectado['recurso'],
                     'embargos': detectado['embargos'],
                     'execucao': detectado['execucao'],
+                    'ausencia_autor': detectado.get('ausencia_autor', False),
                     'resultado_embargos': detectado['resultado_embargos'],
                     'recurso_embargos': detectado['recurso_embargos'],
                     'gratuidade': detectado['gratuidade'],
@@ -372,6 +386,8 @@ class CustasFasesView(LoginRequiredMixin, View):
                 recurso_embargos=contexto['recurso_embargos'],
                 execucao=contexto['execucao'],
                 gratuidade=contexto['gratuidade'],
+                custas_processo=contexto['custas_processo'],
+                ausencia_autor=contexto['ausencia_autor'],
                 atos=_atos_para_calculo(contexto['atos']),
                 outras_despesas=outras,
             )

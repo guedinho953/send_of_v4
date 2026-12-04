@@ -67,6 +67,20 @@
                         <input type="checkbox" name="gratuidade" value="1" {% if gratuidade %}checked{% endif %}>
                         Justiça Gratuita
                     </label>
+                    <label style="display:flex; gap:8px; align-items:center;">
+                        <input type="hidden" name="custas_processo" value="0">
+                        <input type="checkbox" name="custas_processo" value="1" {% if custas_processo %}checked{% endif %}>
+                        Custas do processo (item I)
+                    </label>
+                    <label style="display:flex; gap:8px; align-items:center;">
+                        <input type="hidden" name="ausencia_autor" value="0">
+                        <input type="checkbox" name="ausencia_autor" value="1" {% if ausencia_autor %}checked{% endif %}>
+                        Ausência injustificada do autor à audiência
+                    </label>
+                </div>
+                <div style="font-size:11px; color:#92400e; margin-top:6px;">
+                    Na ausência injustificada do autor à audiência, incidem todas
+                    as taxas do processo, salvo gratuidade ou dispensa (nota I-15).
                 </div>
 
                 <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-top:14px;">

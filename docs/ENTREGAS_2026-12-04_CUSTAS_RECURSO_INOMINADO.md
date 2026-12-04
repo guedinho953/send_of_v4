@@ -73,6 +73,24 @@ A calculadora não cria automaticamente uma nova taxa inicial de execução.
 Ela mostra que atos específicos de execução — penhora, avaliação, etc. —
 são cobrados conforme a Tabela I, se praticados.
 
+## Custas do processo (item I)
+
+A prévia por fases marca **Custas do processo (item I)** por padrão. É
+essa linha que cobra o valor da causa, na faixa correspondente da Tabela
+I. No Recurso Inominado ela continua aparecendo junto com a taxa do item
+VI “c”, sem duplicidade.
+
+## Ausência injustificada do autor à audiência
+
+Conforme a nota I-15, na extinção do processo sem julgamento do mérito
+pela ausência injustificada do autor a qualquer audiência, são devidas
+todas as taxas do processo, salvo gratuidade da Justiça ou dispensa das
+custas.
+
+A tela tem o checkbox **Ausência injustificada do autor à audiência**.
+Quando marcado, o sistema cobra o item I sobre o valor da causa e inclui
+a observação da nota I-15 no relatório.
+
 ## Despesas por ato
 
 Além das custas de fase, a prévia permite informar a quantidade de atos
@@ -114,16 +132,17 @@ o usuário deve conferir antes de calcular.
 
 ### Como o sistema conta AR e mandado
 
-- **AR:** conta uma vez por AR expedido. A juntada do aviso de
+- **AR:** conta uma vez por AR expedido, somente quando a
+  citação/intimação foi enviada pelo correio. A juntada do aviso de
   recebimento é apenas a comprovação da mesma expedição; expedição e
   recebimento não são dois atos. Movimentações internas como “remetidos
   os autos para verificar retorno de AR” não contam.
+- **Citação/intimação por cartório ou eletrônica/DJEN:** não gera custa
+  de AR.
 - **Mandado:** conta a partir da assinatura, uma vez por **mandado
   assinado**. Solicitação, expedição pendente de assinatura, entrega à
   central de mandados e devolução são etapas do mesmo mandado e não
   geram nova cobrança.
-- **Citação/intimação eletrônica ou DJEN:** não conta como AR e não tem
-  cobrança adicional.
 
 ## Onde usar
 
@@ -138,8 +157,8 @@ Ou dentro de **Certidões → Custas do Recurso Inominado**.
 A página tem duas modalidades:
 
 - **Calculadora simples** — apenas valor da causa e gratuidade;
-- **Prévia por fases** — recurso, embargos, recurso dos embargos e
-  execução.
+- **Prévia por fases** — custas do processo, recurso, embargos, recurso
+  dos embargos, execução e ausência injustificada do autor.
 
 Na prévia por fases é possível informar o número do processo. O sistema
 tenta sugerir as fases pelas movimentações locais já sincronizadas, mas
@@ -196,7 +215,7 @@ está faltando.
 ## Testes
 
 ```text
-93 testes OK
+96 testes OK
 ```
 
 ## Migrações

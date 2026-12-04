@@ -70,6 +70,7 @@ class CustasRecursoInominadoServiceTest(TestCase):
             ('ALVARÁ EXPEDIDO', ''),
             ('PUBLICAÇÃO DE EDITAL', ''),
             ('RESTAURAÇÃO DE AUTOS', ''),
+            ('AUSÊNCIA DO AUTOR À AUDIÊNCIA', ''),
         ]
         movimentos = [
             SimpleNamespace(
@@ -94,6 +95,7 @@ class CustasRecursoInominadoServiceTest(TestCase):
             'restauracao',
         ):
             self.assertEqual(atos[chave], 1, chave)
+        self.assertTrue(detectado['ausencia_autor'])
 
 
 class CustasRecursoInominadoViewTest(TestCase):
@@ -184,6 +186,30 @@ class CustasFasesTest(TestCase):
         self.assertEqual(r['componentes'][0]['codigo'], '32077')
         self.assertEqual(r['componentes'][1]['valor'], Decimal('616.30'))
         self.assertEqual(r['componentes'][1]['codigo'], '40013')
+
+    def test_custas_do_processo_cobram_o_valor_da_causa(self):
+        from projudi.custas_service import simular_custas_fases
+
+        r = simular_custas_fases(
+            Decimal('1699.48'), custas_processo=True)
+        self.assertEqual(r['total'], Decimal('363.98'))
+        self.assertEqual(r['componentes'][0]['codigo'], '32077')
+
+    def test_ausencia_do_autor_cobra_item_i(self):
+        from projudi.custas_service import simular_custas_fases
+
+        r = simular_custas_fases(
+            Decimal('1699.48'), ausencia_autor=True)
+        self.assertEqual(r['total'], Decimal('363.98'))
+        self.assertIn('I-15', r['componentes'][0]['observacao'])
+
+    def test_recurso_nao_duplica_custas_do_processo(self):
+        from projudi.custas_service import simular_custas_fases
+
+        r = simular_custas_fases(
+            Decimal('1699.48'), recurso=True, custas_processo=True)
+        self.assertEqual(r['total'], Decimal('980.28'))
+        self.assertEqual(len(r['componentes']), 2)
 
     def test_embargos_extrajudiciais_improcedentes_usam_item_i(self):
         from projudi.custas_service import simular_custas_fases
