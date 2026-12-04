@@ -14,7 +14,7 @@ from .custas_service import (
 )
 
 
-def _lista_atos(quantidades=None):
+def _lista_atos(quantidades=None, grupo=None):
     quantidades = quantidades or {}
     return [
         {
@@ -22,9 +22,11 @@ def _lista_atos(quantidades=None):
             'nome': ato['nome'],
             'valor_fmt': formatar_brl(ato['valor']),
             'codigo': ato['codigo'],
+            'grupo': ato.get('grupo', 'outros'),
             'quantidade': quantidades.get(chave, ''),
         }
         for chave, ato in ATOS_DESPESAS.items()
+        if grupo is None or ato.get('grupo', 'outros') == grupo
     ]
 
 
@@ -83,7 +85,8 @@ class CustasFasesView(LoginRequiredMixin, View):
         return render(request, self.template_name, {
             'ano_tabela': ANO_TABELA,
             'vigencia': VIGENCIA_TABELA,
-            'atos_disponiveis': _lista_atos({}),
+            'atos_juizado': _lista_atos({}, 'juizado'),
+            'atos_outros': _lista_atos({}, 'outros'),
             'atos': {},
         })
 
@@ -98,7 +101,8 @@ class CustasFasesView(LoginRequiredMixin, View):
         contexto = {
             'ano_tabela': ANO_TABELA,
             'vigencia': VIGENCIA_TABELA,
-            'atos_disponiveis': _lista_atos(atos),
+            'atos_juizado': _lista_atos(atos, 'juizado'),
+            'atos_outros': _lista_atos(atos, 'outros'),
             'atos': atos,
             'outras_despesas': (
                 request.POST.get('outras_despesas') or ''
@@ -146,8 +150,11 @@ class CustasFasesView(LoginRequiredMixin, View):
                             detectado.get('atos') or {}
                         ).items()
                     },
-                    'atos_disponiveis': _lista_atos(
-                        detectado.get('atos') or {}
+                    'atos_juizado': _lista_atos(
+                        detectado.get('atos') or {}, 'juizado'
+                    ),
+                    'atos_outros': _lista_atos(
+                        detectado.get('atos') or {}, 'outros'
                     ),
                     'detectado': detectado,
                 })

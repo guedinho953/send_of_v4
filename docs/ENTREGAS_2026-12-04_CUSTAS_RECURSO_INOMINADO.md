@@ -86,6 +86,10 @@ Carta precatória ....................................... R$ 233,98
 Também há campo para outras despesas, como porte de remessa e retorno
 conforme tarifas dos Correios.
 
+**Intimação eletrônica / DJEN:** é considerada publicação e não tem
+cobrança adicional. A taxa de “publicação de edital” é somente para
+edital no Diário da Justiça, não para DJEN.
+
 Ao analisar o processo, o sistema tenta sugerir quantidades de AR,
 mandado, penhora, avaliação e cálculo a partir das movimentações locais;
 o usuário deve conferir antes de calcular.

@@ -145,77 +145,104 @@ CODIGO_ITEM_V = '49050'
 
 
 ATOS_DESPESAS = {
+    # Mais comuns nos Juizados Especiais.
     'mandado': {
-        'nome': 'Mandado/citação/intimação/notificação/entrega de ofício',
-        'valor': Decimal('158.06'),
-        'codigo': '41018',
+        'nome': 'Mandado/citação/intimação/notificação/entrega de ofício — por oficial de justiça',
+        'valor': Decimal('158.06'), 'codigo': '41018', 'grupo': 'juizado',
     },
     'ar': {
         'nome': 'Citação/intimação por via postal (AR)',
-        'valor': Decimal('19.84'),
-        'codigo': '91135',
+        'valor': Decimal('19.84'), 'codigo': '91135', 'grupo': 'juizado',
     },
     'penhora': {
         'nome': 'Auto de penhora (incluída a avaliação)',
-        'valor': Decimal('357.56'),
-        'codigo': '43015',
+        'valor': Decimal('357.56'), 'codigo': '43015', 'grupo': 'juizado',
     },
     'avaliacao': {
         'nome': 'Avaliação judicial por mandado',
-        'valor': Decimal('238.38'),
-        'codigo': '39060',
+        'valor': Decimal('238.38'), 'codigo': '39060', 'grupo': 'juizado',
     },
     'calculo': {
         'nome': 'Cálculo judicial',
-        'valor': Decimal('468.06'),
-        'codigo': '91145',
+        'valor': Decimal('468.06'), 'codigo': '91145', 'grupo': 'juizado',
     },
     'pesquisa': {
         'nome': 'Pesquisa/restrição (SISBAJUD, RENAJUD, INFOJUD etc.)',
-        'valor': Decimal('32.86'),
-        'codigo': '91100',
-    },
-    'edital': {
-        'nome': 'Publicação de edital',
-        'valor': Decimal('48.12'),
-        'codigo': '91140',
-    },
-    'alvara': {
-        'nome': 'Alvará/carta de sentença/arrematação/adjudicação',
-        'valor': Decimal('47.72'),
-        'codigo': '91130',
+        'valor': Decimal('32.86'), 'codigo': '91100', 'grupo': 'juizado',
     },
     'desarquivamento': {
         'nome': 'Desarquivamento de processo',
-        'valor': Decimal('66.12'),
-        'codigo': '40050',
-    },
-    'restauracao': {
-        'nome': 'Restauração de autos',
-        'valor': Decimal('273.04'),
-        'codigo': '39049',
-    },
-    'copia_audiencia': {
-        'nome': 'Cópia digital de audiência/sessão',
-        'valor': Decimal('46.72'),
-        'codigo': '91110',
-    },
-    'transcricao': {
-        'nome': 'Transcrição de declaração de audiência',
-        'valor': Decimal('46.72'),
-        'codigo': '91115',
-    },
-    'copia_digital': {
-        'nome': 'Cópia digital de processo eletrônico',
-        'valor': Decimal('15.56'),
-        'codigo': '91120',
+        'valor': Decimal('66.12'), 'codigo': '40050', 'grupo': 'juizado',
     },
     'carta_precatoria': {
         'nome': 'Carta precatória/de ordem/rogatória',
-        'valor': Decimal('233.98'),
-        'codigo': '37015',
+        'valor': Decimal('233.98'), 'codigo': '37015', 'grupo': 'juizado',
+    },
+    'alvara': {
+        'nome': 'Alvará/carta de sentença/arrematação/adjudicação',
+        'valor': Decimal('47.72'), 'codigo': '91130', 'grupo': 'juizado',
+    },
+    'edital': {
+        'nome': 'Publicação de edital no Diário da Justiça',
+        'valor': Decimal('48.12'), 'codigo': '91140', 'grupo': 'juizado',
+    },
+    'restauracao': {
+        'nome': 'Restauração de autos',
+        'valor': Decimal('273.04'), 'codigo': '39049', 'grupo': 'juizado',
+    },
+    # Demais hipóteses da Tabela I.
+    'arresto': {
+        'nome': 'Arresto/sequestro/despejo/busca e apreensão etc. por mandado',
+        'valor': Decimal('238.38'), 'codigo': '42015', 'grupo': 'outros',
+    },
+    'copia_audiencia': {
+        'nome': 'Cópia digital de audiência/sessão',
+        'valor': Decimal('46.72'), 'codigo': '91110', 'grupo': 'outros',
+    },
+    'transcricao': {
+        'nome': 'Transcrição de declaração de audiência',
+        'valor': Decimal('46.72'), 'codigo': '91115', 'grupo': 'outros',
+    },
+    'copia_digital': {
+        'nome': 'Cópia digital de processo eletrônico',
+        'valor': Decimal('15.56'), 'codigo': '91120', 'grupo': 'outros',
+    },
+    'copia_reprografica': {
+        'nome': 'Cópia reprográfica/digital de processo físico (por página)',
+        'valor': Decimal('6.18'), 'codigo': '91125', 'grupo': 'outros',
+    },
+    'cejusc': {
+        'nome': 'Audiência de conciliação/mediação no CEJUSC',
+        'valor': Decimal('156.68'), 'codigo': '91150', 'grupo': 'outros',
+    },
+    'registro_cessao': {
+        'nome': 'Registro de cessão de crédito em precatório',
+        'valor': Decimal('421.22'), 'codigo': '91155', 'grupo': 'outros',
+    },
+    'cvld': {
+        'nome': 'Certidão de valor líquido disponível em precatório (CVLD)',
+        'valor': Decimal('118.78'), 'codigo': '47030', 'grupo': 'outros',
+    },
+    'certidao_objeto_pe': {
+        'nome': 'Certidão de objeto e pé / teor de decisão',
+        'valor': Decimal('23.82'), 'codigo': '47040', 'grupo': 'outros',
+    },
+    'acao_penal': {
+        'nome': 'Ação penal',
+        'valor': Decimal('421.22'), 'codigo': '39012', 'grupo': 'outros',
+    },
+    'litisconsorcio': {
+        'nome': 'Litisconsórcio ativo voluntário (parte excedente)',
+        'valor': Decimal('36.68'), 'codigo': '49033', 'grupo': 'outros',
+    },
+    'incidentes': {
+        'nome': 'Incidente processual/impugnação em geral',
+        'valor': Decimal('421.22'), 'codigo': '49050', 'grupo': 'outros',
     },
 }
+
+
+
 
 
 def calcular_despesas_atos(quantidades=None, outras=Decimal('0.00')):
@@ -243,7 +270,6 @@ def calcular_despesas_atos(quantidades=None, outras=Decimal('0.00')):
             '',
         ))
     return componentes
-
 
 
 def _componente(nome, base, valor, codigo, observacao=''):
