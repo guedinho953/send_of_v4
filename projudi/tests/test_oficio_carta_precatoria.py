@@ -134,10 +134,12 @@ class FiltroDestinatarioPrecatoriaTest(TestCase):
         try:
             linha_certa = {
                 'rowText': (
-                    'Ofício de Carta Precatória — '
-                    'Vara Criminal de Serra Talhada'
+                    '0000969-04.2026.8.05.0191 '
+                    'MARTINHO FERRAZ DA NOBREGA JUNIOR '
+                    'VARA CRIMINAL DA COMARCA DE SERRA TALHADA PE '
+                    'Juntada de Ofício'
                 ),
-                'selected': 'Ofício — Carta Precatória',
+                'selected': '',
             }
             linha_errada = {
                 'rowText': (

@@ -266,29 +266,48 @@ def _chave_item(item):
     ])
 
 
+def _tokens_destinatario(texto):
+    """Tokens relevantes do nome do Fórum/Vara/Comarca.
+
+    Ignora conectivos e palavras que variam entre o cadastro e a linha do
+    Projudi: "Vara Criminal de Serra Talhada" combina com
+    "VARA CRIMINAL DA COMARCA DE SERRA TALHADA PE".
+    """
+    ignorar = {
+        'A', 'AS', 'O', 'OS', 'DE', 'DA', 'DAS', 'DO', 'DOS',
+        'E', 'EM', 'NA', 'NAS', 'NO', 'NOS', 'PARA', 'POR',
+        'COMARCA', 'FORUM', 'FÓRUM', 'FORO', 'FÓRO',
+    }
+    tokens = re.findall(r'[A-Z0-9]+', _normalizar(texto))
+    return [t for t in tokens if t not in ignorar and len(t) > 1]
+
+
 def _corresponde_destinatario(item):
     """Confere se a linha do ofício é do destinatário informado.
 
-    Quando o usuário informa/Seleciona, por exemplo, "Vara Criminal de
-    Serra Talhada", a expedição não pode pegar outro fórum/varas.
+    Compara os tokens do nome, para aceitar variações como
+    "Vara Criminal de Serra Talhada" x
+    "VARA CRIMINAL DA COMARCA DE SERRA TALHADA PE".
     """
     nome = (DESTINATARIO_OVERRIDE or {}).get('nome', '').strip()
     if not nome:
         return True
-    alvo = _normalizar(nome)
+    alvo = _tokens_destinatario(nome)
     if not alvo:
         return True
-    texto = _normalizar(' '.join([
-        item.get('rowText') or '',
-        item.get('procText') or '',
-        item.get('selected') or '',
-    ]))
-    if alvo in texto:
-        return True
-    destino = _normalizar(
-        _destinatario_item(item, 'CARTA PRECATÓRIA') or ''
-    )
-    return bool(destino and (alvo in destino or destino in alvo))
+    textos = [
+        ' '.join([
+            item.get('rowText') or '',
+            item.get('procText') or '',
+            item.get('selected') or '',
+        ]),
+        _destinatario_item(item, 'CARTA PRECATÓRIA') or '',
+    ]
+    for texto in textos:
+        tokens = set(_tokens_destinatario(texto))
+        if tokens and all(token in tokens for token in alvo):
+            return True
+    return False
 
 
 def _item_corresponde(item, tipo):
@@ -303,10 +322,12 @@ def _item_corresponde(item, tipo):
     if not termos:
         return True
 
-    # Carta Precatória: se o destinatário foi informado, filtra pelo nome
-    # dele na linha do ofício (Fórum/Vara/Comarca), evitando outro juízo.
-    if _eh_precatoria(tipo) and not _corresponde_destinatario(item):
-        return False
+    # Carta Precatória: quando o destinatário é informado, a própria
+    # linha do Projudi pode aparecer apenas como "Juntada de Ofício", sem
+    # o texto "Carta Precatória". Nesse caso, o nome do Fórum/Vara é o
+    # critério que confirma a linha correta.
+    if _eh_precatoria(tipo) and (DESTINATARIO_OVERRIDE or {}).get('nome'):
+        return _corresponde_destinatario(item)
 
     # "Ofício comum" não pode casar com "Ofício CIAP"/"Ofício RPV" apenas
     # porque os três começam com "Ofício".
