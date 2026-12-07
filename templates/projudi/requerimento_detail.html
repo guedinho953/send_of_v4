@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{{ requerimento.titulo }} — Requerimento{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:flex-start;">
+  <div>
+    <h1 class="section-title" style="margin:0;">{{ requerimento.titulo }}</h1>
+    <p style="font-size:12px; color:#6b7280; margin:4px 0 0;">
+      Processo {{ requerimento.numero_processo }}
+      · {{ requerimento.get_status_display }}
+      · {{ modo_label }}
+    </p>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    {% if documento_url %}
+    <a class="btn" href="{{ documento_url }}" target="_blank"
+       style="background:#0f766e; color:#fff;">📄 Abrir documento</a>
+    <a class="btn btn-outline" href="{{ documento_url }}?download=1">⬇ Baixar HTML</a>
+    {% endif %}
+    <a class="btn btn-outline" href="{% url 'projudi:requerimentos' %}">← Requerimentos</a>
+  </div>
+</div>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<div style="display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; margin-top:16px;">
+  <div style="border:1px solid #e5e7eb; border-radius:8px; overflow:hidden; background:#fff;">
+    <iframe srcdoc="{{ html_preview|force_escape }}" title="Prévia do requerimento"
+            style="width:100%; height:720px; border:0;"></iframe>
+  </div>
+
+  <aside>
+    <div class="card" style="padding:14px; border:1px solid #e5e7eb; border-radius:8px; background:#f9fafb;">
+      <h3 style="margin:0 0 8px; font-size:14px;">Assinaturas</h3>
+      {% if requerimento.modo_assinatura == 'servidor' %}
+      <div style="padding:8px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:6px; font-size:11px; color:#065f46;">
+        Documento dispensado de assinatura da parte. O nome e o cargo do
+        servidor vão no documento, com autenticação por fé pública.
+      </div>
+      {% else %}
+        {% for signer in signatarios %}
+        <div style="border-top:1px solid #e5e7eb; padding:8px 0; font-size:11px;">
+          <strong>{{ signer.nome }}</strong>
+          {% if signer.cpf %}<br>CPF {{ signer.cpf }}{% endif %}
+          <div style="margin-top:3px; color:#6b7280;">
+            {% if signer.assinatura %}
+              ✅ Assinado em {{ signer.assinatura.assinado_em|date:"d/m/Y H:i" }}
+            {% elif signer.salva %}
+              💾 Assinatura salva disponível
+            {% else %}
+              ⏳ Pendente
+            {% endif %}
+          </div>
+          {% if not signer.assinatura %}
+          <a class="btn btn-sm" style="margin-top:5px;"
+             href="{% url 'projudi:requerimento_assinar' requerimento.pk %}?nome={{ signer.nome|urlencode }}">
+            {% if signer.salva %}Usar assinatura salva{% else %}Assinar{% endif %}
+          </a>
+          {% endif %}
+        </div>
+        {% empty %}
+        <div style="font-size:11px; color:#6b7280;">Nenhum signatário definido.</div>
+        {% endfor %}
+      {% endif %}
+
+      {% if not documento_url and pode_gerar %}
+      <form method="post" action="{% url 'projudi:requerimento_gerar' requerimento.pk %}" style="margin-top:12px;">
+        {% csrf_token %}
+        <button class="btn" type="submit" style="width:100%; background:#0f766e; color:#fff;">
+          ✅ Gerar documento final
+        </button>
+      </form>
+      {% elif not documento_url %}
+      <div style="margin-top:12px; font-size:10px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:7px;">
+        Ainda faltam assinaturas para gerar o documento final.
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card" style="padding:14px; border:1px solid #e5e7eb; border-radius:8px; background:#fff; margin-top:12px;">
+      <h3 style="margin:0 0 8px; font-size:14px;">Conferência</h3>
+      <ul style="margin:0; padding-left:18px; font-size:11px; color:#4b5563; line-height:1.6;">
+        <li>Confira partes, texto e modo de assinatura.</li>
+        <li>Assinatura da parte é vinculada ao documento e ao CPF.</li>
+        <li>No modo “só servidor”, a parte não assina.</li>
+        <li>Assine/junte no Projudi conforme o fluxo da vara.</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+{% endblock %}

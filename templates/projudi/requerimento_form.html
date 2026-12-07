@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Novo requerimento — Send of v4{% endblock %}
+{% block content %}
+<div style="max-width:900px; margin:0 auto;">
+  <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center;">
+    <div>
+      <h1 class="section-title" style="margin:0;">📝 Novo requerimento</h1>
+      <p style="font-size:12px; color:#6b7280; margin:4px 0 0;">
+        O documento pode exigir assinatura da parte ou ser emitido apenas
+        com o nome do servidor, quando a natureza do ato permitir.
+      </p>
+    </div>
+    <a class="btn btn-outline" href="{% url 'projudi:requerimentos' %}">← Requerimentos</a>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <form method="post" style="margin-top:16px; background:#fff; border:1px solid #e5e7eb; border-radius:9px; padding:16px;">
+    {% csrf_token %}
+    <input type="hidden" name="modelo_id" value="{{ modelo_id }}">
+
+    <div style="margin-bottom:12px; padding:10px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:7px;">
+      <label style="display:block; font-size:11px; font-weight:600; margin-bottom:4px;">Usar modelo salvo</label>
+      <select onchange="if(this.value){window.location='{% url 'projudi:requerimento_novo' %}?modelo='+this.value;}"
+              style="width:100%; padding:7px 8px; border:1px solid #d1d5db; border-radius:6px;">
+        <option value="">— criar do zero —</option>
+        {% for item in modelos %}
+        <option value="{{ item.pk }}"{% if modelo_id == item.pk|stringformat:"s" %} selected{% endif %}>{{ item.nome }}</option>
+        {% endfor %}
+      </select>
+      <div style="font-size:10px; color:#6b7280; margin-top:4px;">
+        O modelo preenche título, tipo, corpo e modo de assinatura; você pode ajustar.
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div>
+        <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px;">Processo</label>
+        <input name="numero_processo" value="{{ processo }}" placeholder="0000000-00.0000.8.05.0191"
+               style="width:100%; padding:7px 8px; border:1px solid #d1d5db; border-radius:6px; box-sizing:border-box;">
+      </div>
+      <div>
+        <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px;">Tipo</label>
+        <input name="tipo" value="{{ modelo.tipo|default:'' }}" placeholder="Ex.: juntada de documento, desarquivamento"
+               style="width:100%; padding:7px 8px; border:1px solid #d1d5db; border-radius:6px; box-sizing:border-box;">
+      </div>
+    </div>
+
+    <label style="display:block; font-size:11px; font-weight:600; margin:10px 0 3px;">Título</label>
+    <input name="titulo" value="{{ modelo.nome|default:'' }}" placeholder="Ex.: Requerimento de juntada de procuração"
+           style="width:100%; padding:7px 8px; border:1px solid #d1d5db; border-radius:6px; box-sizing:border-box;">
+
+    <label style="display:block; font-size:11px; font-weight:600; margin:10px 0 3px;">Corpo do requerimento</label>
+    <textarea name="corpo" rows="10" placeholder="Digite o texto do requerimento..."
+              style="width:100%; padding:7px 8px; border:1px solid #d1d5db; border-radius:6px; box-sizing:border-box;">{{ modelo.corpo|default:'' }}</textarea>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+      <div>
+        <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px;">Assinatura</label>
+        <select name="modo_assinatura" style="width:100%; padding:7px 8px; border:1px solid #d1d5db; border-radius:6px;">
+          {% for chave, rotulo in modos %}
+          <option value="{{ chave }}"{% if modelo.modo_assinatura == chave or not modelo and chave == 'parte' %} selected{% endif %}>{{ rotulo }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px;">Servidor responsável</label>
+        <input name="servidor_nome" value="{{ servidor_padrao }}"
+               style="width:100%; padding:7px 8px; border:1px solid #d1d5db; border-radius:6px; box-sizing:border-box;">
+      </div>
+    </div>
+
+    <label style="display:block; font-size:11px; font-weight:600; margin:10px 0 3px;">Cargo do servidor</label>
+    <input name="servidor_cargo" placeholder="Ex.: Secretário em Substituição"
+           style="width:100%; padding:7px 8px; border:1px solid #d1d5db; border-radius:6px; box-sizing:border-box;">
+
+    <div style="margin-top:14px; padding:10px; border:1px solid #e5e7eb; border-radius:7px; background:#f9fafb;">
+      <strong style="font-size:12px;">Partes que devem assinar</strong>
+      <p style="font-size:10px; color:#6b7280; margin:4px 0 8px;">
+        Só se aplica quando o modo de assinatura envolver a parte.
+      </p>
+      {% for parte in partes %}
+      <label style="display:flex; gap:6px; align-items:flex-start; font-size:11px; margin-bottom:5px;">
+        <input type="checkbox" name="partes" value="{{ parte.nome }}" checked>
+        <span><strong>{{ parte.papel|default:"Parte" }}</strong> — {{ parte.nome }}{% if parte.cpf %} · CPF {{ parte.cpf }}{% endif %}</span>
+      </label>
+      {% empty %}
+      <span style="font-size:11px; color:#6b7280;">
+        Nenhuma parte localizada no banco para esse processo. Use o modo
+        “Só servidor — fé pública” ou cadastre as partes antes.
+      </span>
+      {% endfor %}
+    </div>
+
+    <div style="margin-top:14px; padding:10px; background:#f0fdfa; border:1px solid #99f6e4; border-radius:7px;">
+      <label style="display:flex; gap:6px; align-items:center; font-size:11px; font-weight:600;">
+        <input type="checkbox" name="salvar_modelo" value="1">
+        Salvar este texto como modelo reutilizável
+      </label>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:7px;">
+        <input name="modelo_nome" placeholder="Nome do modelo"
+               style="padding:6px 8px; border:1px solid #99f6e4; border-radius:6px;">
+        <input name="modelo_descricao" placeholder="Descrição curta"
+               style="padding:6px 8px; border:1px solid #99f6e4; border-radius:6px;">
+      </div>
+    </div>
+
+    <button class="btn" type="submit" style="margin-top:14px;">Criar requerimento</button>
+  </form>
+</div>
+{% endblock %}

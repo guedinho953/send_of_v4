@@ -1,4 +1,4 @@
-from django.urls import path
+﻿from django.urls import path
 from . import views
 from . import oficio_views
 from . import mandado_views
@@ -14,6 +14,7 @@ from . import certidao_credito_views
 from . import transito_julgado_views
 from . import calendario_views
 from . import processo_snapshot_views
+from . import requerimento_views
 
 app_name = 'projudi'
 
@@ -237,4 +238,42 @@ urlpatterns = [
     path('movimentacoes/<int:pk>/dispensar/', movimentacao_views.MovimentacaoDispensarView.as_view(), name='movimentacao_dispensar'),
     path('movimentacoes/executar-todos/', movimentacao_views.MovimentacaoBatchView.as_view(), name='movimentacao_batch'),
     path('movimentacoes/<int:pk>/logs/json/', movimentacao_views.MovimentacaoLogsJsonView.as_view(), name='movimentacao_logs_json'),
+
+    # Requerimentos e assinaturas de partes
+    path(
+        'requerimentos/',
+        requerimento_views.RequerimentoListView.as_view(),
+        name='requerimentos',
+    ),
+    path(
+        'requerimentos/modelos/',
+        requerimento_views.ModeloRequerimentoListView.as_view(),
+        name='modelos_requerimento',
+    ),
+    path(
+        'requerimentos/novo/',
+        requerimento_views.RequerimentoCreateView.as_view(),
+        name='requerimento_novo',
+    ),
+    path(
+        'requerimentos/<int:pk>/',
+        requerimento_views.RequerimentoDetailView.as_view(),
+        name='requerimento_detail',
+    ),
+    path(
+        'requerimentos/<int:pk>/assinar/',
+        requerimento_views.RequerimentoAssinarView.as_view(),
+        name='requerimento_assinar',
+    ),
+    path(
+        'requerimentos/<int:pk>/gerar/',
+        requerimento_views.RequerimentoGerarView.as_view(),
+        name='requerimento_gerar',
+    ),
+    path(
+        'requerimentos/<int:pk>/documento/',
+        requerimento_views.RequerimentoDocumentoView.as_view(),
+        name='requerimento_documento',
+    ),
 ]
+

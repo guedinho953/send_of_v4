@@ -983,3 +983,155 @@ class TransitoIntimacaoManual(models.Model):
         return (
             f'{self.parte_nome} — {self.data:%d/%m/%Y} '
             f'({self.get_meio_display()})')
+
+
+class AssinaturaParte(TimeStampedModel):
+    """Assinatura visual reutilizável de uma parte.
+
+    Guarda o traço capturado na mesa digitalizadora. A assinatura é vinculada
+    por CPF quando disponível; sem CPF, exige o processo para evitar
+    reaproveitamento indevido entre homônimos.
+    """
+
+    ORIGEM_CHOICES = [
+        ('tablet', 'Mesa digitalizadora'),
+        ('importada', 'Importada'),
+    ]
+
+    tenant = models.ForeignKey(
+        'accounts.Tenant', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='assinaturas_partes')
+    nome = models.CharField('Nome', max_length=200)
+    cpf = models.CharField('CPF', max_length=20, blank=True, db_index=True)
+    processo = models.CharField(
+        'Processo', max_length=30, blank=True, db_index=True)
+    imagem = models.TextField('Imagem (data URI)')
+    hash = models.CharField('Hash', max_length=64, blank=True)
+    consentimento = models.BooleanField('Consentimento', default=True)
+    ativo = models.BooleanField('Ativa', default=True)
+    origem = models.CharField(
+        'Origem', max_length=20, choices=ORIGEM_CHOICES, default='tablet')
+
+    class Meta:
+        verbose_name = 'Assinatura de Parte'
+        verbose_name_plural = 'Assinaturas de Partes'
+        ordering = ['nome']
+
+    def __str__(self):
+        return f'{self.nome} ({self.cpf or "sem CPF"})'
+
+
+class ModeloRequerimento(TimeStampedModel):
+    """Modelo reutilizável de requerimento."""
+
+    MODO_ASSINATURA_CHOICES = [
+        ('parte', 'Assinatura da parte'),
+        ('servidor', 'Só servidor — fé pública'),
+        ('ambos', 'Parte + servidor'),
+    ]
+
+    tenant = models.ForeignKey(
+        'accounts.Tenant', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='modelos_requerimento')
+    nome = models.CharField('Nome do modelo', max_length=200)
+    descricao = models.CharField('Descrição', max_length=300, blank=True)
+    tipo = models.CharField('Tipo', max_length=100, blank=True)
+    corpo = models.TextField('Corpo')
+    modo_assinatura = models.CharField(
+        'Modo de assinatura', max_length=20,
+        choices=MODO_ASSINATURA_CHOICES, default='parte')
+    ativo = models.BooleanField('Ativo', default=True)
+    criado_por = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='modelos_requerimento_criados')
+
+    class Meta:
+        verbose_name = 'Modelo de Requerimento'
+        verbose_name_plural = 'Modelos de Requerimento'
+        ordering = ['nome']
+
+    def __str__(self):
+        return self.nome
+
+
+class Requerimento(TimeStampedModel):
+    STATUS_CHOICES = [
+        ('rascunho', 'Rascunho'),
+        ('assinado', 'Assinado'),
+        ('gerado', 'Documento gerado'),
+        ('juntado', 'Juntado manualmente'),
+        ('descartado', 'Descartado'),
+    ]
+    MODO_ASSINATURA_CHOICES = [
+        ('parte', 'Assinatura da parte'),
+        ('servidor', 'Só servidor — fé pública'),
+        ('ambos', 'Parte + servidor'),
+    ]
+
+    tenant = models.ForeignKey(
+        'accounts.Tenant', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='requerimentos')
+    process = models.ForeignKey(
+        'processes.Process', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='requerimentos')
+    numero_processo = models.CharField(
+        'Processo', max_length=30, db_index=True)
+    titulo = models.CharField('Título', max_length=200)
+    tipo = models.CharField('Tipo', max_length=100, blank=True)
+    corpo = models.TextField('Corpo')
+    signatarios = models.JSONField('Signatários', default=list, blank=True)
+    modo_assinatura = models.CharField(
+        'Modo de assinatura', max_length=20,
+        choices=MODO_ASSINATURA_CHOICES, default='parte')
+    servidor_nome = models.CharField(
+        'Servidor responsável', max_length=200, blank=True)
+    servidor_cargo = models.CharField(
+        'Cargo do servidor', max_length=200, blank=True)
+    html_final = models.TextField('HTML final assinado', blank=True)
+    status = models.CharField(
+        'Situação', max_length=20, choices=STATUS_CHOICES,
+        default='rascunho')
+    hash = models.CharField('Hash', max_length=64, blank=True)
+    criado_por = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='requerimentos_criados')
+
+    class Meta:
+        verbose_name = 'Requerimento'
+        verbose_name_plural = 'Requerimentos'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.titulo} — {self.numero_processo}'
+
+
+class RequerimentoAssinatura(TimeStampedModel):
+    """Cópia da assinatura no momento da assinatura do requerimento.
+
+    A cópia é intencional: se a assinatura salva for atualizada depois, o
+    documento antigo não muda.
+    """
+
+    requerimento = models.ForeignKey(
+        Requerimento, on_delete=models.CASCADE,
+        related_name='assinaturas')
+    assinatura = models.ForeignKey(
+        AssinaturaParte, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='usos')
+    nome = models.CharField('Nome', max_length=200)
+    cpf = models.CharField('CPF', max_length=20, blank=True)
+    imagem = models.TextField('Imagem (data URI)')
+    hash = models.CharField('Hash', max_length=64, blank=True)
+    assinado_em = models.DateTimeField('Assinado em')
+    ip = models.CharField('IP', max_length=64, blank=True)
+    user_agent = models.CharField('Dispositivo', max_length=300, blank=True)
+    termo = models.TextField('Termo de assinatura', blank=True)
+
+    class Meta:
+        verbose_name = 'Assinatura de Requerimento'
+        verbose_name_plural = 'Assinaturas de Requerimentos'
+        unique_together = [('requerimento', 'nome')]
+        ordering = ['nome']
+
+    def __str__(self):
+        return f'{self.nome} — {self.requerimento_id}'

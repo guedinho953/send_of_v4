@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Assinatura — {{ signer.nome }}{% endblock %}
+{% block content %}
+<div style="max-width:760px; margin:0 auto;">
+  <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center;">
+    <div>
+      <h1 class="section-title" style="margin:0;">✍️ Assinatura da parte</h1>
+      <p style="font-size:12px; color:#6b7280; margin:4px 0 0;">
+        {{ signer.nome }}{% if signer.cpf %} · CPF {{ signer.cpf }}{% endif %}
+        · {{ requerimento.titulo }}
+      </p>
+    </div>
+    <a class="btn btn-outline" href="{% url 'projudi:requerimento_detail' requerimento.pk %}">← Voltar</a>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  {% if salva %}
+  <div style="margin-top:16px; padding:14px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px;">
+    <h2 style="margin:0 0 6px; font-size:15px;">Assinatura salva</h2>
+    <p style="font-size:11px; color:#065f46; margin:0 0 8px;">
+      Já existe uma assinatura desta parte no sistema. Você pode reutilizá-la
+      sem desenhar novamente.
+    </p>
+    <img src="{{ salva.imagem }}" alt="Assinatura salva de {{ signer.nome }}"
+         style="max-height:90px; max-width:320px; background:#fff; border:1px solid #d1d5db; padding:6px;">
+    <form method="post" style="margin-top:10px;">
+      {% csrf_token %}
+      <input type="hidden" name="nome" value="{{ signer.nome }}">
+      <input type="hidden" name="acao" value="usar_salva">
+      <button class="btn" type="submit" style="background:#0f766e; color:#fff;">
+        ✅ Usar esta assinatura
+      </button>
+    </form>
+  </div>
+  {% endif %}
+
+  <div style="margin-top:16px; padding:14px; background:#fff; border:1px solid #e5e7eb; border-radius:8px;">
+    <h2 style="margin:0 0 6px; font-size:15px;">
+      {% if salva %}Ou desenhe uma nova assinatura{% else %}Desenhe a assinatura{% endif %}
+    </h2>
+    <p style="font-size:11px; color:#6b7280; margin:0 0 8px;">
+      Use a caneta da mesa digitalizadora. A assinatura será vinculada a este
+      requerimento, à parte e à data/hora.
+    </p>
+    <form method="post" id="form-assinatura">
+      {% csrf_token %}
+      <input type="hidden" name="nome" value="{{ signer.nome }}">
+      <input type="hidden" name="acao" value="capturar">
+      <input type="hidden" name="imagem" id="assinatura-imagem">
+      <div style="border:1px dashed #9ca3af; border-radius:8px; background:#f9fafb; overflow:hidden;">
+        <canvas id="assinatura-canvas" width="900" height="260"
+                style="width:100%; height:260px; touch-action:none; cursor:crosshair; background:#fff;"></canvas>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+        <button class="btn btn-outline" type="button" id="limpar-assinatura">🧹 Limpar</button>
+        <button class="btn" type="submit" style="background:#0f766e; color:#fff;">✅ Confirmar assinatura</button>
+      </div>
+    </form>
+  </div>
+
+  <div style="margin-top:12px; font-size:10px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:8px;">
+    Confira a identidade da pessoa antes de permitir a assinatura. A assinatura
+    capturada é eletrônica simples e fica registrada com data, hora e hash.
+    Não use assinatura de terceiro sem autorização.
+  </div>
+</div>
+
+<script>
+(function () {
+  const canvas = document.getElementById('assinatura-canvas');
+  const campo = document.getElementById('assinatura-imagem');
+  const form = document.getElementById('form-assinatura');
+  const limpar = document.getElementById('limpar-assinatura');
+  if (!canvas || !campo || !form) return;
+  const ctx = canvas.getContext('2d');
+  let desenhando = false;
+  let temTraco = false;
+
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#111827';
+
+  function ponto(evento) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (evento.clientX - rect.left) * canvas.width / rect.width,
+      y: (evento.clientY - rect.top) * canvas.height / rect.height,
+    };
+  }
+
+  canvas.addEventListener('pointerdown', function (evento) {
+    evento.preventDefault();
+    canvas.setPointerCapture(evento.pointerId);
+    const p = ponto(evento);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    desenhando = true;
+    temTraco = true;
+  });
+
+  canvas.addEventListener('pointermove', function (evento) {
+    if (!desenhando) return;
+    evento.preventDefault();
+    const p = ponto(evento);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  });
+
+  function finalizar(evento) {
+    if (!desenhando) return;
+    desenhando = false;
+    if (evento) evento.preventDefault();
+  }
+  canvas.addEventListener('pointerup', finalizar);
+  canvas.addEventListener('pointercancel', finalizar);
+  canvas.addEventListener('pointerleave', finalizar);
+
+  limpar.addEventListener('click', function () {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    temTraco = false;
+    campo.value = '';
+  });
+
+  form.addEventListener('submit', function (evento) {
+    if (!temTraco) {
+      evento.preventDefault();
+      alert('Desenhe a assinatura antes de confirmar.');
+      return;
+    }
+    campo.value = canvas.toDataURL('image/png');
+  });
+})();
+</script>
+{% endblock %}

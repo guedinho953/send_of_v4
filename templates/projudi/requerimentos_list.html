@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Requerimentos — Send of v4{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center;">
+  <div>
+    <h1 class="section-title" style="margin:0;">📝 Requerimentos</h1>
+    <p style="font-size:12px; color:#6b7280; margin:4px 0 0;">
+      Gere requerimentos, colha assinaturas das partes e use a fé pública
+      do servidor quando o ato não exigir assinatura da parte.
+    </p>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a class="btn btn-outline" href="{% url 'projudi:modelos_requerimento' %}">
+      📚 Modelos
+    </a>
+    <a class="btn" href="{% url 'projudi:requerimento_novo' %}"
+       style="background:#0f766e; color:#fff;">➕ Novo requerimento</a>
+  </div>
+</div>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<form method="get" style="display:flex; gap:8px; align-items:end; margin:16px 0;">
+  <div>
+    <label style="display:block; font-size:11px; color:#6b7280;">Situação</label>
+    <select name="status" style="padding:6px 8px; border:1px solid #d1d5db; border-radius:6px;">
+      <option value="">Todas</option>
+      {% for chave, rotulo in status_choices %}
+      <option value="{{ chave }}"{% if status_atual == chave %} selected{% endif %}>{{ rotulo }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button class="btn" type="submit">Filtrar</button>
+  <a class="btn btn-outline" href="{% url 'projudi:requerimentos' %}">Limpar</a>
+</form>
+
+<div style="overflow:auto; border:1px solid #e5e7eb; border-radius:8px;">
+  <table style="width:100%; border-collapse:collapse; font-size:12px;">
+    <thead style="background:#f3f4f6;">
+      <tr><th>Processo</th><th>Requerimento</th><th>Tipo</th><th>Modo</th><th>Situação</th><th>Ações</th></tr>
+    </thead>
+    <tbody>
+      {% for req in requerimentos %}
+      <tr>
+        <td style="white-space:nowrap;">{{ req.numero_processo }}</td>
+        <td>
+          <strong>{{ req.titulo }}</strong>
+          {% if req.created_at %}<div style="color:#6b7280; font-size:11px;">{{ req.created_at|date:"d/m/Y H:i" }}</div>{% endif %}
+        </td>
+        <td>{{ req.tipo|default:"—" }}</td>
+        <td>{{ req.get_modo_assinatura_display }}</td>
+        <td>{{ req.get_status_display }}</td>
+        <td><a class="btn btn-sm" href="{% url 'projudi:requerimento_detail' req.pk %}">Abrir</a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" style="padding:18px; text-align:center; color:#6b7280;">Nenhum requerimento criado.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
