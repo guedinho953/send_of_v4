@@ -327,8 +327,15 @@ class RequerimentoCreateView(LoginRequiredMixin, View):
             messages.success(
                 request, f'Modelo “{modelo_nome}” salvo para reutilização.')
 
+        ano_txt = (request.POST.get('ano_serie') or '').strip()
+        try:
+            ano_solicitado = int(ano_txt) if ano_txt else date.today().year
+            if ano_solicitado < 100:
+                ano_solicitado += 2000
+        except ValueError:
+            ano_solicitado = date.today().year
         numero_seq, ano_seq = _proximo_numero_serie(
-            request, serie, date.today().year)
+            request, serie, ano_solicitado)
         proc = _processo_local(request, numero)
         req = Requerimento.objects.create(
             tenant=getattr(request.user, 'tenant', None),
@@ -394,7 +401,7 @@ class RequerimentoDuplicarView(LoginRequiredMixin, View):
     def post(self, request, pk):
         req = get_object_or_404(_queryset(request), pk=pk)
         numero_seq, ano_seq = _proximo_numero_serie(
-            request, req.serie, date.today().year)
+            request, req.serie, req.ano_sequencial or date.today().year)
         novo = Requerimento.objects.create(
             tenant=getattr(request.user, 'tenant', None),
             process=req.process,

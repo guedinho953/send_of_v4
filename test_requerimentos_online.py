@@ -43,13 +43,15 @@ class RequerimentoOnlineTest(TestCase):
         )
         self.client.force_login(self.user)
 
-    def _criar(self, modo='parte', salvar_modelo=False, serie=''):
+    def _criar(self, modo='parte', salvar_modelo=False, serie='',
+               ano_serie=''):
         dados = {
             'numero_processo': self.processo.number,
             'titulo': 'Requerimento de juntada',
             'tipo': 'juntada',
             'corpo': 'Requeiro a juntada do documento.',
             'serie': serie,
+            'ano_serie': ano_serie,
             'modo_assinatura': modo,
             'servidor_nome': 'Ivan Guedes da Silva',
             'servidor_cargo': 'Secretário em Substituição',
@@ -149,16 +151,15 @@ class RequerimentoOnlineTest(TestCase):
             requerimento=req2, nome='FULANO DE TAL').exists())
 
     def test_serie_periodica_e_duplicacao(self):
-        req = self._criar(serie='TET')
-        ano = date.today().year % 100
+        req = self._criar(serie='TET', ano_serie='2020')
         self.assertEqual(req.serie, 'TET')
-        self.assertEqual(req.numero_formatado, f'01/{ano:02d}')
+        self.assertEqual(req.numero_formatado, '01/20')
         resposta = self.client.post(
             reverse('projudi:requerimento_duplicar', args=[req.pk]))
         self.assertEqual(resposta.status_code, 302)
         novo = Requerimento.objects.latest('id')
         self.assertEqual(novo.serie, 'TET')
-        self.assertEqual(novo.numero_formatado, f'02/{ano:02d}')
+        self.assertEqual(novo.numero_formatado, '02/20')
         self.assertNotEqual(novo.pk, req.pk)
         self.assertEqual(novo.status, 'rascunho')
 
