@@ -1,5 +1,7 @@
 """Testes do módulo online de requerimentos e assinaturas."""
 
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -41,12 +43,13 @@ class RequerimentoOnlineTest(TestCase):
         )
         self.client.force_login(self.user)
 
-    def _criar(self, modo='parte', salvar_modelo=False):
+    def _criar(self, modo='parte', salvar_modelo=False, serie=''):
         dados = {
             'numero_processo': self.processo.number,
             'titulo': 'Requerimento de juntada',
             'tipo': 'juntada',
             'corpo': 'Requeiro a juntada do documento.',
+            'serie': serie,
             'modo_assinatura': modo,
             'servidor_nome': 'Ivan Guedes da Silva',
             'servidor_cargo': 'Secretário em Substituição',
@@ -144,6 +147,20 @@ class RequerimentoOnlineTest(TestCase):
         self.assertEqual(resposta.status_code, 302)
         self.assertTrue(RequerimentoAssinatura.objects.filter(
             requerimento=req2, nome='FULANO DE TAL').exists())
+
+    def test_serie_periodica_e_duplicacao(self):
+        req = self._criar(serie='TET')
+        ano = date.today().year % 100
+        self.assertEqual(req.serie, 'TET')
+        self.assertEqual(req.numero_formatado, f'01/{ano:02d}')
+        resposta = self.client.post(
+            reverse('projudi:requerimento_duplicar', args=[req.pk]))
+        self.assertEqual(resposta.status_code, 302)
+        novo = Requerimento.objects.latest('id')
+        self.assertEqual(novo.serie, 'TET')
+        self.assertEqual(novo.numero_formatado, f'02/{ano:02d}')
+        self.assertNotEqual(novo.pk, req.pk)
+        self.assertEqual(novo.status, 'rascunho')
 
     def test_modo_servidor_gera_sem_assinatura_da_parte(self):
         req = self._criar(modo='servidor')

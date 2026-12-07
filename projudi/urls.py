@@ -261,6 +261,11 @@ urlpatterns = [
         name='requerimento_detail',
     ),
     path(
+        'requerimentos/<int:pk>/duplicar/',
+        requerimento_views.RequerimentoDuplicarView.as_view(),
+        name='requerimento_duplicar',
+    ),
+    path(
         'requerimentos/<int:pk>/assinar/',
         requerimento_views.RequerimentoAssinarView.as_view(),
         name='requerimento_assinar',

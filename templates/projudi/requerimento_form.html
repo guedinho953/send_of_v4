@@ -48,6 +48,12 @@
         <input name="tipo" value="{{ modelo.tipo|default:'' }}" placeholder="Ex.: juntada de documento, desarquivamento"
                style="width:100%; padding:7px 8px; border:1px solid #d1d5db; border-radius:6px; box-sizing:border-box;">
       </div>
+      <div>
+        <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px;">Série periódica (opcional)</label>
+        <input name="serie" value="{{ modelo.serie|default:serie_padrao }}" placeholder="Ex.: TET"
+               style="width:100%; padding:7px 8px; border:1px solid #d1d5db; border-radius:6px; box-sizing:border-box;">
+        <div style="font-size:10px; color:#6b7280;">Se preencher, o sistema numera 01/26, 02/26...</div>
+      </div>
     </div>
 
     <label style="display:block; font-size:11px; font-weight:600; margin:10px 0 3px;">Título</label>

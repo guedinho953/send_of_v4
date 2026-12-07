@@ -48,6 +48,11 @@
       <tr>
         <td style="white-space:nowrap;">{{ req.numero_processo }}</td>
         <td>
+          {% if req.numero_formatado %}
+          <span style="display:inline-block; padding:1px 6px; border-radius:8px; background:#ecfdf5; color:#0f766e; font-size:10px; font-weight:700;">
+            {{ req.serie }} {{ req.numero_formatado }}
+          </span>
+          {% endif %}
           <strong>{{ req.titulo }}</strong>
           {% if req.created_at %}<div style="color:#6b7280; font-size:11px;">{{ req.created_at|date:"d/m/Y H:i" }}</div>{% endif %}
         </td>

@@ -14,19 +14,20 @@
 <div style="overflow:auto; border:1px solid #e5e7eb; border-radius:8px; margin-top:16px;">
   <table style="width:100%; border-collapse:collapse; font-size:12px;">
     <thead style="background:#f3f4f6;">
-      <tr><th>Modelo</th><th>Tipo</th><th>Assinatura</th><th>Prévia do corpo</th><th>Ações</th></tr>
+      <tr><th>Modelo</th><th>Tipo</th><th>Série</th><th>Assinatura</th><th>Prévia do corpo</th><th>Ações</th></tr>
     </thead>
     <tbody>
       {% for modelo in modelos %}
       <tr>
         <td><strong>{{ modelo.nome }}</strong>{% if modelo.descricao %}<div style="font-size:10px; color:#6b7280;">{{ modelo.descricao }}</div>{% endif %}</td>
         <td>{{ modelo.tipo|default:"—" }}</td>
+        <td>{{ modelo.serie|default:"—" }}</td>
         <td>{{ modelo.get_modo_assinatura_display }}</td>
         <td style="max-width:420px; white-space:pre-wrap; color:#4b5563;">{{ modelo.corpo|truncatechars:220 }}</td>
         <td><a class="btn btn-sm" href="{% url 'projudi:requerimento_novo' %}?modelo={{ modelo.pk }}">Usar modelo</a></td>
       </tr>
       {% empty %}
-      <tr><td colspan="5" style="padding:18px; text-align:center; color:#6b7280;">
+      <tr><td colspan="6" style="padding:18px; text-align:center; color:#6b7280;">
         Nenhum modelo salvo. Ao criar um requerimento, marque “Salvar este texto como modelo”.
       </td></tr>
       {% endfor %}

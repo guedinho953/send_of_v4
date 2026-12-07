@@ -1037,6 +1037,10 @@ class ModeloRequerimento(TimeStampedModel):
     descricao = models.CharField('Descrição', max_length=300, blank=True)
     tipo = models.CharField('Tipo', max_length=100, blank=True)
     corpo = models.TextField('Corpo')
+    serie = models.CharField(
+        'Série periódica', max_length=30, blank=True,
+        help_text='Ex.: TET. Se preenchida, cada requerimento recebe número '
+                  'sequencial por ano (01/26, 02/26...).')
     modo_assinatura = models.CharField(
         'Modo de assinatura', max_length=20,
         choices=MODO_ASSINATURA_CHOICES, default='parte')
@@ -1079,6 +1083,12 @@ class Requerimento(TimeStampedModel):
     titulo = models.CharField('Título', max_length=200)
     tipo = models.CharField('Tipo', max_length=100, blank=True)
     corpo = models.TextField('Corpo')
+    serie = models.CharField(
+        'Série periódica', max_length=30, blank=True, db_index=True)
+    numero_sequencial = models.PositiveIntegerField(
+        'Número na série', null=True, blank=True)
+    ano_sequencial = models.PositiveSmallIntegerField(
+        'Ano da série', null=True, blank=True)
     signatarios = models.JSONField('Signatários', default=list, blank=True)
     modo_assinatura = models.CharField(
         'Modo de assinatura', max_length=20,
@@ -1103,6 +1113,15 @@ class Requerimento(TimeStampedModel):
 
     def __str__(self):
         return f'{self.titulo} — {self.numero_processo}'
+
+    @property
+    def numero_formatado(self):
+        if not self.numero_sequencial or not self.ano_sequencial:
+            return ''
+        return (
+            f'{self.numero_sequencial:02d}/'
+            f'{self.ano_sequencial % 100:02d}'
+        )
 
 
 class RequerimentoAssinatura(TimeStampedModel):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import re
 from datetime import date
@@ -61,6 +62,17 @@ def _processo_local(request, numero):
             status='analyzing',
         )
     return proc
+
+
+def _proximo_numero_serie(request, serie, ano):
+    if not serie:
+        return None, None
+    qs = Requerimento.objects.filter(
+        serie=serie,
+        ano_sequencial=ano,
+    ).filter(_tenant_filtro(request))
+    ultimo = qs.order_by('-numero_sequencial').first()
+    return ((ultimo.numero_sequencial or 0) + 1 if ultimo else 1), ano
 
 
 def _assinatura_salva(request, requerimento, signer):
@@ -167,6 +179,11 @@ def _html_requerimento(requerimento, assinaturas=None, preview=False):
         f' — {escape(requerimento.servidor_cargo)}'
         if requerimento.servidor_cargo else ''
     )
+    numero_meta = (
+        f'<strong>NÚMERO:</strong> '
+        f'{escape(requerimento.numero_formatado)}<br>'
+        if requerimento.numero_formatado else ''
+    )
     corpo = (requerimento.corpo or '').replace('\r\n', '\n')
     corpo_html = '<br>'.join(
         escape(re.sub(r'[ \t]+', ' ', linha).strip())
@@ -195,6 +212,7 @@ body {{ font-family: 'Times New Roman', serif; font-size: 12pt; color:#111; }}
 <div class="titulo">{escape(requerimento.titulo)}</div>
 <div class="meta">
 <strong>PROCESSO:</strong> {escape(requerimento.numero_processo)}<br>
+{numero_meta}
 <strong>DATA:</strong> {date.today():%d/%m/%Y}<br>
 <strong>SERVIDOR RESPONSÁVEL:</strong> {servidor_meta}{cargo_meta}<br>
 <strong>HASH:</strong> {requerimento.hash[:32]}...
@@ -259,6 +277,7 @@ class RequerimentoCreateView(LoginRequiredMixin, View):
             'modelos': modelos,
             'modelo': modelo,
             'modelo_id': modelo_id,
+            'serie_padrao': (modelo.serie if modelo else ''),
             'modos': Requerimento.MODO_ASSINATURA_CHOICES,
             'servidor_padrao': getattr(request.user, 'full_name', '') or '',
         }
@@ -272,6 +291,7 @@ class RequerimentoCreateView(LoginRequiredMixin, View):
         numero = (request.POST.get('numero_processo') or '').strip()
         titulo = (request.POST.get('titulo') or '').strip()
         corpo = (request.POST.get('corpo') or '').strip()
+        serie = (request.POST.get('serie') or '').strip().upper()
         modo = (request.POST.get('modo_assinatura') or 'parte').strip()
         if modo not in dict(Requerimento.MODO_ASSINATURA_CHOICES):
             modo = 'parte'
@@ -300,12 +320,15 @@ class RequerimentoCreateView(LoginRequiredMixin, View):
                 descricao=(request.POST.get('modelo_descricao') or '').strip(),
                 tipo=(request.POST.get('tipo') or '').strip(),
                 corpo=corpo,
+                serie=serie,
                 modo_assinatura=modo,
                 criado_por=request.user,
             )
             messages.success(
                 request, f'Modelo “{modelo_nome}” salvo para reutilização.')
 
+        numero_seq, ano_seq = _proximo_numero_serie(
+            request, serie, date.today().year)
         proc = _processo_local(request, numero)
         req = Requerimento.objects.create(
             tenant=getattr(request.user, 'tenant', None),
@@ -314,6 +337,9 @@ class RequerimentoCreateView(LoginRequiredMixin, View):
             titulo=titulo,
             tipo=(request.POST.get('tipo') or '').strip(),
             corpo=corpo,
+            serie=serie,
+            numero_sequencial=numero_seq,
+            ano_sequencial=ano_seq,
             signatarios=signatarios,
             modo_assinatura=modo,
             servidor_nome=(
@@ -362,6 +388,38 @@ class RequerimentoDetailView(LoginRequiredMixin, View):
                 if req.html_final else ''
             ),
         })
+
+
+class RequerimentoDuplicarView(LoginRequiredMixin, View):
+    def post(self, request, pk):
+        req = get_object_or_404(_queryset(request), pk=pk)
+        numero_seq, ano_seq = _proximo_numero_serie(
+            request, req.serie, date.today().year)
+        novo = Requerimento.objects.create(
+            tenant=getattr(request.user, 'tenant', None),
+            process=req.process,
+            numero_processo=req.numero_processo,
+            titulo=req.titulo,
+            tipo=req.tipo,
+            corpo=req.corpo,
+            serie=req.serie,
+            numero_sequencial=numero_seq,
+            ano_sequencial=ano_seq,
+            signatarios=copy.deepcopy(req.signatarios or []),
+            modo_assinatura=req.modo_assinatura,
+            servidor_nome=req.servidor_nome,
+            servidor_cargo=req.servidor_cargo,
+            hash=_sha256(
+                f'{req.numero_processo}|{req.titulo}|{req.corpo}|'
+                f'{numero_seq}/{ano_seq}'),
+            criado_por=request.user,
+        )
+        messages.success(
+            request,
+            f'Requerimento duplicado. '
+            f'{("Número " + novo.numero_formatado) if novo.numero_formatado else "Sem numeração periódica"}.'
+        )
+        return redirect('projudi:requerimento_detail', pk=novo.pk)
 
 
 class RequerimentoAssinarView(LoginRequiredMixin, View):
