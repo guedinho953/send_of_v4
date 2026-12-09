@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-4b8fb5f fix: sobe o container correto pg_send_of no script
+270da97 feat: ordena rags simples por compatibilidade com o despacho
 ```
 
 Base usada para gerar o pacote:
