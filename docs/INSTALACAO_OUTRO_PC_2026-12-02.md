@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-a3c9a3e fix: nao presume juntada de retorno quando sessao cai
+4b8fb5f fix: sobe o container correto pg_send_of no script
 ```
 
 Base usada para gerar o pacote:
