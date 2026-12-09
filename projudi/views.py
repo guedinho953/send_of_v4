@@ -95,6 +95,69 @@ class SessionStatusView(LoginRequiredMixin, View):
             return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
 
 
+def _preparar_rags_simples(rags):
+    """Pré-computa as palavras de cada RAG simples para ranquear por texto."""
+    from processes.movimentacoes_service import _palavras_para_match
+
+    preparadas = []
+    for rag in rags:
+        texto = ' '.join(filter(None, [
+            rag.despacho_ato or '',
+            rag.despacho_observacao or '',
+        ]))
+        for cumprimento in (rag.cumprimentos or []):
+            texto += ' ' + (cumprimento.get('ato') or '')
+            texto += ' ' + (cumprimento.get('observacao') or '')
+        criado = getattr(rag, 'created_at', None)
+        preparadas.append({
+            'rag': rag,
+            'palavras': _palavras_para_match(texto),
+            'criado': criado.timestamp() if criado else 0,
+        })
+    return preparadas
+
+
+def _ordenar_rags_por_compatibilidade(texto, rags_preparadas):
+    """Ordena RAGs simples pela aderência ao texto da movimentação/despacho."""
+    from processes.movimentacoes_service import _palavras_para_match
+
+    palavras_texto = _palavras_para_match(texto or '')
+    itens = []
+    for dados in rags_preparadas:
+        rag = dados['rag']
+        palavras_rag = dados['palavras']
+        intersecao = palavras_texto & palavras_rag
+        similaridade = len(intersecao)
+        compativel = similaridade >= 2
+        excesso = len(palavras_rag - palavras_texto)
+        jaccard = (
+            similaridade / max(min(len(palavras_texto), len(palavras_rag)), 1)
+            if compativel else 0
+        )
+        itens.append({
+            'id': rag.id,
+            'despacho_ato': rag.despacho_ato,
+            'similaridade': similaridade,
+            'similaridade_pct': round(jaccard * 100) if compativel else 0,
+            'compativel': compativel,
+            'excesso': excesso,
+            'jaccard': jaccard,
+            'criado': dados['criado'],
+        })
+    itens.sort(
+        key=lambda item: (
+            1 if item['compativel'] else 0,
+            item['jaccard'],
+            -item['excesso'],
+            item['similaridade'],
+            item['criado'],
+            item['id'],
+        ),
+        reverse=True,
+    )
+    return itens
+
+
 class MovimentacoesListView(LoginRequiredMixin, ListView):
     template_name = 'projudi/movimentacoes_list.html'
     context_object_name = 'movimentacoes'
@@ -219,6 +282,17 @@ class MovimentacoesListView(LoginRequiredMixin, ListView):
             movs.sort(key=lambda item: str(item.get('tipo') or '').lower())
         if movs:
             context['movimentacoes'] = movs
+
+        # Ordena as RAGs simples, em cada cartão, pela compatibilidade com
+        # o texto da movimentação/despacho. As mais aderentes ficam no topo
+        # do select "Executar RAG".
+        rags_preparadas = _preparar_rags_simples(
+            context.get('rags_movimentacao') or [])
+        for item in context.get('movimentacoes') or []:
+            item['rags_movimentacao'] = _ordenar_rags_por_compatibilidade(
+                item.get('tipo') or '',
+                rags_preparadas,
+            )
         context['ordem_atual'] = ordem
 
         pagina_info = getattr(self, '_pagina_info', {}) or {}

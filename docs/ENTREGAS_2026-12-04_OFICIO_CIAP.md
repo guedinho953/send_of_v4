@@ -145,7 +145,7 @@ processes/0054_rag_ciap_cumprimento.py
 ## Testes
 
 ```text
-114 testes OK
+116 testes OK
 ```
 
 Inclui testes de:

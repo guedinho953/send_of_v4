@@ -383,3 +383,17 @@ Hierarquia: `"prazo"` no JSON → extrai da movimentação ("prazo de N dias") �
 | `projudi/rag_router.py` | Cria records a partir da sequência (batch) |
 | `projudiProcessNavigator.py` | `ProcessoParser` — `extrair_movimentacoes()` (categoria/meio_comunicacao), `extrair_localizador()`, `extrair_classe()` |
 | `processes/movimentacoes_service.py` | `buscar_cumprimentos_similares()`, `meio_comunicacao()`, `extrair_prazo_dias()` |
+| `projudi/views.py` | Ordena as RAGs simples em cada cartão pela compatibilidade com o despacho (`_ordenar_rags_por_compatibilidade`) |
+
+## 14. Ordem das RAGs no select “Executar RAG”
+
+Na tela **Movimentações Projudi (RAG)**, o select de RAG simples é
+ordenado por compatibilidade com o texto da movimentação/despacho:
+
+- primeiro as RAGs com maior similaridade;
+- depois as demais, mantendo as mais recentes como fallback;
+- o percentual de compatibilidade aparece ao lado do número da RAG;
+- o campo “RAG simples base” usa a mesma ordem.
+
+A ordenação é apenas uma sugestão visual; a execução continua exigindo a
+confirmação e a escolha final do operador.
