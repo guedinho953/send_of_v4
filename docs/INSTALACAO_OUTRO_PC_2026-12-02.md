@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-270da97 feat: ordena rags simples por compatibilidade com o despacho
+a120287 feat: exporta calendario e contador de prazo offline
 ```
 
 Base usada para gerar o pacote:
