@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calendário Forense e Contador de Prazo</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: #f3f4f6; color: #1f2937; }
+  header { background: #1e3a5f; color: #fff; padding: 18px 22px; }
+  header h1 { margin: 0; font-size: 21px; }
+  header p { margin: 5px 0 0; font-size: 12px; color: #cbd5e1; }
+  main { max-width: 1080px; margin: 18px auto; padding: 0 14px; }
+  .card { background: #fff; border-radius: 9px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 18px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  h2 { font-size: 17px; margin: 0 0 12px; color: #1e3a5f; }
+  .nav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .nav button, .btn { border: 1px solid #cbd5e1; background: #fff; color: #374151; border-radius: 6px; padding: 7px 11px; cursor: pointer; font-size: 12px; }
+  .nav button:hover, .btn:hover { background: #f9fafb; }
+  .btn-primary { background: #0f766e; color: #fff; border-color: #0f766e; }
+  .btn-primary:hover { background: #115e59; }
+  table.cal { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 12px; }
+  table.cal th { background: #f8fafc; color: #475569; font-size: 11px; text-transform: uppercase; padding: 7px 4px; border-bottom: 1px solid #e5e7eb; text-align: center; }
+  table.cal td { height: 98px; vertical-align: top; padding: 5px; border: 1px solid #f1f5f9; }
+  table.cal td.fora { background: #fafafa; color: #cbd5e1; }
+  table.cal td.fim-semana { background: #f8fafc; }
+  table.cal td.feriado { background: #fef3c7; }
+  table.cal td.suspensao { background: #fce7f3; }
+  table.cal td.hoje { box-shadow: inset 0 0 0 2px #7c3aed; }
+  .dia-num { font-weight: 700; font-size: 13px; color: #1e3a5f; }
+  .evento { margin-top: 3px; padding: 2px 4px; border-radius: 4px; font-size: 9px; line-height: 1.2; background: #fef3c7; color: #92400e; overflow: hidden; }
+  .evento.suspensao { background: #fce7f3; color: #9d174d; }
+  .legenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: #6b7280; margin-top: 10px; }
+  .legenda span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+  .legenda .feriado::before { background: #fef3c7; border: 1px solid #f59e0b; }
+  .legenda .suspensao::before { background: #fce7f3; border: 1px solid #db2777; }
+  .lista { margin-top: 14px; padding: 12px 14px; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 12px; }
+  .lista li { margin: 4px 0; }
+  .lista .data { font-family: monospace; font-weight: 700; color: #1e3a5f; display: inline-block; min-width: 76px; }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; }
+  label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
+  input[type=date], input[type=number], select { width: 100%; padding: 8px 9px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 13px; }
+  .checks { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: #374151; }
+  .checks label { display: flex; gap: 6px; align-items: center; font-weight: 400; margin: 0; }
+  .resultado { margin-top: 14px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 14px; font-size: 13px; }
+  .resultado .grande { font-size: 20px; font-weight: 700; color: #166534; }
+  .resultado .erro { color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; padding: 10px; border-radius: 6px; }
+  .detalhes { margin-top: 10px; color: #374151; line-height: 1.7; }
+  .detalhes code { background: #dcfce7; padding: 1px 5px; border-radius: 4px; }
+  @media print {
+    body { background: #fff; }
+    header { background: #fff; color: #000; border-bottom: 2px solid #000; }
+    header p { color: #444; }
+    .card { box-shadow: none; border: 1px solid #ddd; page-break-inside: avoid; }
+    .nav button, .btn { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>📅 Calendário Forense e Contador de Prazo</h1>
+  <p id="subtitulo">{{ titulo }}</p>
+</header>
+
+<main>
+  <section class="card">
+    <div class="row">
+      <h2 style="margin:0;">Calendário forense</h2>
+      <div class="nav">
+        <button type="button" id="btn-anterior">← Anterior</button>
+        <strong id="mes-atual" style="font-size:13px; min-width:130px; text-align:center;"></strong>
+        <button type="button" id="btn-proximo">Próximo →</button>
+        <button type="button" id="btn-hoje">Hoje</button>
+      </div>
+    </div>
+    <div class="legenda">
+      <span class="feriado">Feriado / sem expediente</span>
+      <span class="suspensao">Suspensão de prazo / recesso</span>
+      <span id="dias-uteis"></span>
+    </div>
+    <table class="cal">
+      <thead><tr><th>Dom</th><th>Seg</th><th>Ter</th><th>Qua</th><th>Qui</th><th>Sex</th><th>Sáb</th></tr></thead>
+      <tbody id="corpo-calendario"></tbody>
+    </table>
+    <div class="lista" id="lista-eventos"></div>
+  </section>
+
+  <section class="card">
+    <h2>🧮 Contador de prazo</h2>
+    <form id="form-prazo">
+      <div class="form-grid">
+        <div>
+          <label for="data_inicio">Data da intimação/publicação</label>
+          <input type="date" id="data_inicio" required>
+        </div>
+        <div>
+          <label for="dias">Prazo (dias)</label>
+          <input type="number" id="dias" min="1" max="3650" value="15" required>
+        </div>
+        <div>
+          <label for="modo">Forma de contagem</label>
+          <select id="modo">
+            <option value="uteis">Dias úteis</option>
+            <option value="corridos">Dias corridos</option>
+            <option value="decadencial">Decadencial (todos os dias)</option>
+          </select>
+        </div>
+        <div>
+          <button type="submit" class="btn btn-primary" style="width:100%; padding:9px 12px; font-size:13px;">Calcular prazo</button>
+        </div>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="djen"> DJEN — intimação eletrônica (CPC art. 5º, §3º)</label>
+        <label><input type="checkbox" id="incluir_inicio"> Incluir o dia do início na contagem</label>
+      </div>
+    </form>
+    <div id="resultado" class="resultado" style="display:none;"></div>
+  </section>
+</main>
+
+<script>
+const DADOS = {{ dados_json|safe }};
+
+const MESES = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+];
+
+function iso(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+function parseISO(s) {
+  const [y, m, d] = String(s).split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+function addDays(d, n) {
+  const r = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  r.setDate(r.getDate() + n);
+  return r;
+}
+function br(d) {
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+function pascoa(ano) {
+  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100;
+  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31);
+  const dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(ano, mes - 1, dia);
+}
+const _moveisCache = {};
+function moveis(ano) {
+  if (_moveisCache[ano]) return _moveisCache[ano];
+  const p = pascoa(ano);
+  const mapa = {};
+  mapa[iso(addDays(p, -47))] = 'Carnaval';
+  mapa[iso(addDays(p, -2))] = 'Sexta-Feira Santa';
+  mapa[iso(addDays(p, 60))] = 'Corpus Christi';
+  _moveisCache[ano] = mapa;
+  return mapa;
+}
+const fixos = {};
+(DADOS.fixos || []).forEach(f => { fixos[`${f.mes}-${f.dia}`] = f.nome; });
+const datas = {};
+(DADOS.datas || []).forEach(d => { datas[d.data] = d.nome; });
+const suspensoes = (DADOS.suspensoes || []).map(s => ({
+  inicio: parseISO(s.inicio), fim: parseISO(s.fim), nome: s.nome, tipo: s.tipo || 'suspensao'
+}));
+const recesso = DADOS.recesso || null;
+
+function noRecesso(d) {
+  if (!recesso) return false;
+  const mi = recesso.inicio[0], di = recesso.inicio[1];
+  const mf = recesso.fim[0], df = recesso.fim[1];
+  const ponto = (d.getMonth() + 1) * 100 + d.getDate();
+  const ini = mi * 100 + di, fim = mf * 100 + df;
+  if (mi < mf) return ponto >= ini && ponto <= fim;
+  if (mi === mf) return ponto >= ini && ponto <= fim;
+  return ponto >= ini || ponto <= fim;
+}
+function feriadoDoDia(d) {
+  const nomes = [];
+  const fixo = fixos[`${d.getMonth() + 1}-${d.getDate()}`];
+  if (fixo) nomes.push(fixo);
+  const dataNome = datas[iso(d)];
+  if (dataNome) nomes.push(dataNome);
+  const movel = moveis(d.getFullYear())[iso(d)];
+  if (movel) nomes.push(movel);
+  return Array.from(new Set(nomes));
+}
+function suspensoesDoDia(d) {
+  const nomes = [];
+  for (const s of suspensoes) {
+    if (d >= s.inicio && d <= s.fim) nomes.push(s.nome);
+  }
+  if (noRecesso(d)) nomes.push('Recesso Forense');
+  return Array.from(new Set(nomes));
+}
+function ehFeriado(d) { return feriadoDoDia(d).length > 0; }
+function ehSuspensaoReal(d) {
+  return suspensoes.some(s => d >= s.inicio && d <= s.fim);
+}
+function ehSuspensao(d) {
+  return ehSuspensaoReal(d) || noRecesso(d);
+}
+function isDiaUtil(d) {
+  const wd = d.getDay();
+  if (wd === 0 || wd === 6) return false;
+  if (ehFeriado(d)) return false;
+  if (ehSuspensao(d)) return false;
+  return true;
+}
+function proximoDiaUtil(d, incluir) {
+  let x = incluir ? new Date(d) : addDays(d, 1);
+  while (!isDiaUtil(x)) x = addDays(x, 1);
+  return x;
+}
+
+function eventosDoDia(d) {
+  const lista = [];
+  feriadoDoDia(d).forEach(nome => lista.push({ texto: nome, tipo: 'feriado' }));
+  suspensoesDoDia(d).forEach(nome => lista.push({ texto: nome, tipo: 'suspensao' }));
+  return lista;
+}
+
+let mesAtual = new Date();
+let anoAtual = mesAtual.getFullYear();
+let mesNum = mesAtual.getMonth();
+
+function renderCalendario() {
+  const primeiro = new Date(anoAtual, mesNum, 1);
+  const ultimoDia = new Date(anoAtual, mesNum + 1, 0).getDate();
+  const inicioSemana = primeiro.getDay();
+  const hoje = iso(new Date());
+  const cells = [];
+  const eventosMes = [];
+  let diasUteis = 0;
+
+  for (let i = 0; i < inicioSemana; i++) {
+    const d = addDays(primeiro, i - inicioSemana);
+    cells.push({ d, noMes: false });
+  }
+  for (let dia = 1; dia <= ultimoDia; dia++) {
+    const d = new Date(anoAtual, mesNum, dia);
+    const eventos = eventosDoDia(d);
+    if (isDiaUtil(d)) diasUteis++;
+    if (eventos.length) {
+      eventos.forEach(e => eventosMes.push({ data: d, texto: e.texto, tipo: e.tipo }));
+    }
+    cells.push({
+      d, noMes: true,
+      feriado: ehFeriado(d),
+      suspensao: ehSuspensao(d),
+      eventos
+    });
+  }
+  while (cells.length % 7 !== 0) {
+    const d = addDays(new Date(anoAtual, mesNum + 1, 0), cells.length % 7);
+    cells.push({ d, noMes: false });
+  }
+
+  const tbody = document.getElementById('corpo-calendario');
+  tbody.innerHTML = '';
+  for (let i = 0; i < cells.length; i += 7) {
+    const tr = document.createElement('tr');
+    for (let j = i; j < i + 7; j++) {
+      const c = cells[j];
+      const td = document.createElement('td');
+      const d = c.d;
+      td.className = [
+        c.noMes ? '' : 'fora',
+        (d.getDay() === 0 || d.getDay() === 6) ? 'fim-semana' : '',
+        c.feriado ? 'feriado' : '',
+        c.suspensao ? 'suspensao' : '',
+        iso(d) === hoje ? 'hoje' : ''
+      ].filter(Boolean).join(' ');
+      const num = document.createElement('div');
+      num.className = 'dia-num';
+      num.textContent = d.getDate();
+      td.appendChild(num);
+      (c.eventos || []).forEach(ev => {
+        const div = document.createElement('div');
+        div.className = 'evento' + (ev.tipo === 'suspensao' ? ' suspensao' : '');
+        div.textContent = ev.texto;
+        div.title = ev.texto;
+        td.appendChild(div);
+      });
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+
+  document.getElementById('mes-atual').textContent = `${MESES[mesNum]} ${anoAtual}`;
+  document.getElementById('dias-uteis').textContent = `Dias úteis no mês: ${diasUteis}`;
+  const lista = document.getElementById('lista-eventos');
+  lista.innerHTML = '';
+  const h = document.createElement('strong');
+  h.textContent = `Eventos de ${MESES[mesNum]} de ${anoAtual}`;
+  lista.appendChild(h);
+  if (!eventosMes.length) {
+    const p = document.createElement('div');
+    p.style.marginTop = '6px';
+    p.textContent = 'Nenhum feriado ou suspensão neste mês.';
+    lista.appendChild(p);
+  } else {
+    const ul = document.createElement('ul');
+    ul.style.margin = '8px 0 0'; ul.style.paddingLeft = '18px';
+    eventosMes.forEach(ev => {
+      const li = document.createElement('li');
+      const span = document.createElement('span');
+      span.className = 'data';
+      span.textContent = br(ev.data);
+      li.appendChild(span);
+      li.appendChild(document.createTextNode(ev.texto + (ev.tipo === 'suspensao' ? ' (suspensão)' : '')));
+      ul.appendChild(li);
+    });
+    lista.appendChild(ul);
+  }
+}
+
+function calcularPrazo(event) {
+  if (event) event.preventDefault();
+  const resultado = document.getElementById('resultado');
+  resultado.style.display = 'block';
+  resultado.innerHTML = '';
+
+  const inicioTxt = document.getElementById('data_inicio').value;
+  const dias = parseInt(document.getElementById('dias').value, 10);
+  const modo = document.getElementById('modo').value;
+  const djen = document.getElementById('djen').checked;
+  const incluirInicio = document.getElementById('incluir_inicio').checked;
+
+  if (!inicioTxt || !dias || dias <= 0) {
+    resultado.innerHTML = '<div class="erro">Informe a data inicial e um prazo válido.</div>';
+    return;
+  }
+  if (dias > 3650) {
+    resultado.innerHTML = '<div class="erro">Informe um prazo entre 1 e 3650 dias.</div>';
+    return;
+  }
+
+  const inicio = parseISO(inicioTxt);
+  let dataPublicacao = null;
+  let dataInicioContagem = null;
+  if (djen) {
+    dataPublicacao = proximoDiaUtil(inicio, false);
+    dataInicioContagem = proximoDiaUtil(dataPublicacao, false);
+  }
+
+  let atual = incluirInicio ? new Date(inicio) : addDays(inicio, 1);
+  let pulouPrimeiroUtilDjen = !djen;
+  const contados = [];
+  const excluidos = [];
+  if (!incluirInicio) excluidos.push(new Date(inicio));
+
+  let seguranca = 0;
+  while (contados.length < dias && seguranca < 50000) {
+    seguranca++;
+    if (modo === 'decadencial') {
+      contados.push(new Date(atual));
+      atual = addDays(atual, 1);
+      continue;
+    }
+    if (ehSuspensaoReal(atual)) {
+      excluidos.push(new Date(atual));
+      atual = addDays(atual, 1);
+      continue;
+    }
+    const elegivel = (modo === 'corridos') || isDiaUtil(atual);
+    if (elegivel) {
+      if (djen && !pulouPrimeiroUtilDjen) {
+        pulouPrimeiroUtilDjen = true;
+        excluidos.push(new Date(atual));
+      } else {
+        contados.push(new Date(atual));
+      }
+    } else {
+      excluidos.push(new Date(atual));
+    }
+    atual = addDays(atual, 1);
+  }
+
+  if (!contados.length) {
+    resultado.innerHTML = '<div class="erro">Não foi possível calcular o prazo.</div>';
+    return;
+  }
+  const ultimo = contados[contados.length - 1];
+  const decurso = addDays(ultimo, 1);
+  let html = `<div>Último dia do prazo</div><div class="grande">${br(ultimo)}</div>`;
+  html += `<div class="detalhes">`;
+  html += `<div><strong>Início informado:</strong> ${br(inicio)}</div>`;
+  html += `<div><strong>Modo:</strong> ${modo === 'uteis' ? 'dias úteis' : modo === 'corridos' ? 'dias corridos' : 'decadencial'}</div>`;
+  if (djen) {
+    html += `<div><strong>Publicação (DJEN):</strong> ${br(dataPublicacao)}</div>`;
+    html += `<div><strong>Início da contagem:</strong> ${br(dataInicioContagem)}</div>`;
+  }
+  html += `<div><strong>Decurso do prazo:</strong> ${br(decurso)}</div>`;
+  html += `<div><strong>Dias contados:</strong> ${contados.length}</div>`;
+  html += `</div>`;
+  resultado.innerHTML = html;
+}
+
+document.getElementById('btn-anterior').addEventListener('click', () => {
+  mesNum--;
+  if (mesNum < 0) { mesNum = 11; anoAtual--; }
+  renderCalendario();
+});
+document.getElementById('btn-proximo').addEventListener('click', () => {
+  mesNum++;
+  if (mesNum > 11) { mesNum = 0; anoAtual++; }
+  renderCalendario();
+});
+document.getElementById('btn-hoje').addEventListener('click', () => {
+  const h = new Date();
+  anoAtual = h.getFullYear();
+  mesNum = h.getMonth();
+  renderCalendario();
+});
+document.getElementById('form-prazo').addEventListener('submit', calcularPrazo);
+
+document.getElementById('data_inicio').value = iso(new Date());
+renderCalendario();
+</script>
+</body>
+</html>
