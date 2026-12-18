@@ -47,6 +47,11 @@
   .resultado .erro { color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; padding: 10px; border-radius: 6px; }
   .detalhes { margin-top: 10px; color: #374151; line-height: 1.7; }
   .detalhes code { background: #dcfce7; padding: 1px 5px; border-radius: 4px; }
+  .config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
+  .config-list { margin-top: 12px; font-size: 12px; }
+  .config-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 9px; margin-bottom: 5px; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 6px; }
+  .config-item button { border: 1px solid #fecaca; background: #fef2f2; color: #991b1b; border-radius: 5px; padding: 3px 7px; cursor: pointer; font-size: 11px; }
+  .config-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   @media print {
     body { background: #fff; }
     header { background: #fff; color: #000; border-bottom: 2px solid #000; }
@@ -116,6 +121,52 @@
     </form>
     <div id="resultado" class="resultado" style="display:none;"></div>
   </section>
+
+  <section class="card">
+    <h2>⚙️ Configurar feriados e suspensões</h2>
+    <p style="font-size:12px; color:#6b7280; margin:0 0 12px; line-height:1.5;">
+      Adicione feriados estaduais, municipais, pontos facultativos ou
+      suspensões de 2027 (ou de qualquer ano). As configurações ficam salvas
+      neste navegador; use os botões abaixo para exportar/importar o arquivo
+      de configuração em outro PC.
+    </p>
+    <form id="form-config">
+      <div class="config-grid">
+        <div>
+          <label for="cfg-tipo">Tipo</label>
+          <select id="cfg-tipo">
+            <option value="unico">Feriado em data específica</option>
+            <option value="fixo">Feriado fixo (repete todo ano)</option>
+            <option value="suspensao">Suspensão de prazo</option>
+          </select>
+        </div>
+        <div>
+          <label for="cfg-nome">Nome / motivo</label>
+          <input id="cfg-nome" type="text" placeholder="Ex.: Aniversário da cidade" style="width:100%; padding:8px 9px; border:1px solid #cbd5e1; border-radius:7px; font-size:13px;">
+        </div>
+        <div>
+          <label for="cfg-data" id="cfg-data-label">Data</label>
+          <input type="date" id="cfg-data">
+        </div>
+        <div id="cfg-fim-box" style="display:none;">
+          <label for="cfg-fim">Fim da suspensão</label>
+          <input type="date" id="cfg-fim">
+        </div>
+        <div>
+          <button type="submit" class="btn btn-primary" style="width:100%; padding:9px 12px;">➕ Adicionar</button>
+        </div>
+      </div>
+    </form>
+    <div id="config-list" class="config-list"></div>
+    <div class="config-actions">
+      <button type="button" class="btn" id="btn-exportar-config">💾 Baixar configuração</button>
+      <label class="btn" style="margin:0; cursor:pointer;">
+        📂 Importar configuração
+        <input type="file" id="arquivo-config" accept=".json,application/json" style="display:none;">
+      </label>
+      <button type="button" class="btn" id="btn-limpar-config">🗑 Limpar configurações</button>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -167,14 +218,53 @@ function moveis(ano) {
   _moveisCache[ano] = mapa;
   return mapa;
 }
-const fixos = {};
-(DADOS.fixos || []).forEach(f => { fixos[`${f.mes}-${f.dia}`] = f.nome; });
-const datas = {};
-(DADOS.datas || []).forEach(d => { datas[d.data] = d.nome; });
-const suspensoes = (DADOS.suspensoes || []).map(s => ({
-  inicio: parseISO(s.inicio), fim: parseISO(s.fim), nome: s.nome, tipo: s.tipo || 'suspensao'
-}));
+const CUSTOM_KEY = 'calendarioPrazoCustom:v1';
+let custom = { fixos: [], datas: [], suspensoes: [] };
+try {
+  const salvo = localStorage.getItem(CUSTOM_KEY);
+  if (salvo) {
+    const obj = JSON.parse(salvo);
+    custom = {
+      fixos: Array.isArray(obj.fixos) ? obj.fixos : [],
+      datas: Array.isArray(obj.datas) ? obj.datas : [],
+      suspensoes: Array.isArray(obj.suspensoes) ? obj.suspensoes : []
+    };
+  }
+} catch (e) {
+  custom = { fixos: [], datas: [], suspensoes: [] };
+}
+
+let fixos = {};
+let datas = {};
+let suspensoes = [];
 const recesso = DADOS.recesso || null;
+
+function salvarCustom() {
+  try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom)); } catch (e) {}
+}
+function juntarData(mapa, data, nome) {
+  if (!data || !nome) return;
+  if (!mapa[data]) mapa[data] = nome;
+  else if (!mapa[data].split(' / ').includes(nome)) mapa[data] += ' / ' + nome;
+}
+function rebuildDados() {
+  fixos = {};
+  (DADOS.fixos || []).forEach(f => { fixos[`${f.mes}-${f.dia}`] = f.nome; });
+  (custom.fixos || []).forEach(f => { fixos[`${f.mes}-${f.dia}`] = f.nome; });
+  datas = {};
+  (DADOS.datas || []).forEach(d => juntarData(datas, d.data, d.nome));
+  (custom.datas || []).forEach(d => juntarData(datas, d.data, d.nome));
+  suspensoes = [
+    ...(DADOS.suspensoes || []),
+    ...(custom.suspensoes || [])
+  ].map(s => ({
+    inicio: parseISO(s.inicio),
+    fim: parseISO(s.fim),
+    nome: s.nome,
+    tipo: s.tipo || 'suspensao'
+  }));
+}
+rebuildDados();
 
 function noRecesso(d) {
   if (!recesso) return false;
@@ -408,6 +498,150 @@ function calcularPrazo(event) {
   resultado.innerHTML = html;
 }
 
+const cfgTipo = document.getElementById('cfg-tipo');
+const cfgNome = document.getElementById('cfg-nome');
+const cfgData = document.getElementById('cfg-data');
+const cfgFim = document.getElementById('cfg-fim');
+const cfgFimBox = document.getElementById('cfg-fim-box');
+const cfgDataLabel = document.getElementById('cfg-data-label');
+
+function atualizarCamposConfig() {
+  const tipo = cfgTipo.value;
+  cfgFimBox.style.display = tipo === 'suspensao' ? 'block' : 'none';
+  cfgDataLabel.textContent = tipo === 'fixo'
+    ? 'Data de referência (usa mês/dia)'
+    : tipo === 'suspensao' ? 'Início da suspensão' : 'Data do feriado';
+}
+function atualizarTudo() {
+  renderConfigList();
+  renderCalendario();
+  const res = document.getElementById('resultado');
+  if (res && res.style.display !== 'none') calcularPrazo();
+}
+function renderConfigList() {
+  const lista = document.getElementById('config-list');
+  lista.innerHTML = '';
+  const total = custom.fixos.length + custom.datas.length + custom.suspensoes.length;
+  if (!total) {
+    lista.innerHTML = '<div style="color:#6b7280;">Nenhum feriado ou suspensão personalizado cadastrado.</div>';
+    return;
+  }
+  function adicionarLinha(texto, remover) {
+    const div = document.createElement('div');
+    div.className = 'config-item';
+    const span = document.createElement('span');
+    span.textContent = texto;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Remover';
+    btn.addEventListener('click', () => {
+      remover();
+      salvarCustom();
+      rebuildDados();
+      atualizarTudo();
+    });
+    div.appendChild(span);
+    div.appendChild(btn);
+    lista.appendChild(div);
+  }
+  custom.fixos.forEach((f, i) => {
+    adicionarLinha(
+      `FIXO — ${String(f.dia).padStart(2, '0')}/${String(f.mes).padStart(2, '0')} — ${f.nome}`,
+      () => custom.fixos.splice(i, 1)
+    );
+  });
+  custom.datas.forEach((d, i) => {
+    adicionarLinha(
+      `FERIADO — ${br(parseISO(d.data))} — ${d.nome}`,
+      () => custom.datas.splice(i, 1)
+    );
+  });
+  custom.suspensoes.forEach((s, i) => {
+    adicionarLinha(
+      `SUSPENSÃO — ${br(parseISO(s.inicio))} a ${br(parseISO(s.fim))} — ${s.nome}`,
+      () => custom.suspensoes.splice(i, 1)
+    );
+  });
+}
+document.getElementById('form-config').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const tipo = cfgTipo.value;
+  const nome = cfgNome.value.trim();
+  const data = cfgData.value;
+  if (!nome || !data) {
+    alert('Informe o nome e a data.');
+    return;
+  }
+  if (tipo === 'fixo') {
+    const d = parseISO(data);
+    custom.fixos.push({
+      mes: d.getMonth() + 1,
+      dia: d.getDate(),
+      nome: nome
+    });
+  } else if (tipo === 'unico') {
+    custom.datas.push({ data: data, nome: nome });
+  } else {
+    const fim = cfgFim.value;
+    if (!fim || fim < data) {
+      alert('Informe o fim da suspensão (igual ou posterior ao início).');
+      return;
+    }
+    custom.suspensoes.push({
+      inicio: data,
+      fim: fim,
+      nome: nome,
+      tipo: 'ponto_facultativo'
+    });
+  }
+  salvarCustom();
+  rebuildDados();
+  cfgNome.value = '';
+  atualizarTudo();
+});
+document.getElementById('cfg-tipo').addEventListener('change', atualizarCamposConfig);
+document.getElementById('btn-exportar-config').addEventListener('click', () => {
+  const blob = new Blob(
+    [JSON.stringify({ versao: 1, ...custom }, null, 2)],
+    { type: 'application/json;charset=utf-8' }
+  );
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'configuracao_calendario_prazo.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+document.getElementById('arquivo-config').addEventListener('change', (event) => {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const obj = JSON.parse(reader.result);
+      custom = {
+        fixos: Array.isArray(obj.fixos) ? obj.fixos : [],
+        datas: Array.isArray(obj.datas) ? obj.datas : [],
+        suspensoes: Array.isArray(obj.suspensoes) ? obj.suspensoes : []
+      };
+      salvarCustom();
+      rebuildDados();
+      atualizarTudo();
+      alert('Configuração importada.');
+    } catch (e) {
+      alert('Arquivo de configuração inválido.');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+});
+document.getElementById('btn-limpar-config').addEventListener('click', () => {
+  if (!confirm('Remover todos os feriados/suspensões personalizados?')) return;
+  custom = { fixos: [], datas: [], suspensoes: [] };
+  salvarCustom();
+  rebuildDados();
+  atualizarTudo();
+});
+
 document.getElementById('btn-anterior').addEventListener('click', () => {
   mesNum--;
   if (mesNum < 0) { mesNum = 11; anoAtual--; }
@@ -427,6 +661,11 @@ document.getElementById('btn-hoje').addEventListener('click', () => {
 document.getElementById('form-prazo').addEventListener('submit', calcularPrazo);
 
 document.getElementById('data_inicio').value = iso(new Date());
+if (!cfgData.value) {
+  cfgData.value = `${new Date().getFullYear() + 1}-01-01`;
+}
+atualizarCamposConfig();
+renderConfigList();
 renderCalendario();
 </script>
 </body>

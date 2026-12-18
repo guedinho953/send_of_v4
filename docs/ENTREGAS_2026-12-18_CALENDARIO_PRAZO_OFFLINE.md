@@ -25,7 +25,24 @@ Inclui:
 - contador de prazo em dias úteis, corridos ou decadenciais;
 - regra DJEN (CPC art. 5º, §3º);
 - opção de incluir o dia do início;
-- exibição do último dia e do decurso.
+- exibição do último dia e do decurso;
+- configuração de feriados/suspensões direto no HTML, sem alterar o arquivo.
+
+## Configurar 2027 sem alterar o HTML
+
+Na seção **⚙️ Configurar feriados e suspensões** é possível adicionar:
+
+- feriado em data específica (ex.: feriado municipal de 2027);
+- feriado fixo (repete todo ano, usando mês/dia);
+- suspensão de prazo com data inicial e final.
+
+As configurações ficam salvas no `localStorage` do navegador. Também há
+botões para **Baixar configuração** e **Importar configuração** em JSON,
+permitindo levar os feriados de 2027 para outro PC sem regenerar o HTML.
+
+Os feriados nacionais fixos e móveis (Carnaval, Sexta-Feira Santa e
+Corpus Christi) já são calculados automaticamente para qualquer ano,
+inclusive 2027.
 
 ## Exportar/importar os dados
 

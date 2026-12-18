@@ -78,6 +78,8 @@ class CalendarioExportTest(TestCase):
             html = arquivo.read_text(encoding='utf-8')
             self.assertIn('Calendário Forense e Contador de Prazo', html)
             self.assertIn('Contador de prazo', html)
+            self.assertIn('Configurar feriados e suspensões', html)
             self.assertIn('Feriado Municipal Teste', html)
             self.assertIn('Suspensão Teste', html)
             self.assertIn('const DADOS =', html)
+            self.assertIn('configuracao_calendario_prazo.json', html)
