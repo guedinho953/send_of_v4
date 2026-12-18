@@ -16,7 +16,7 @@ feature/certidoes-win
 Último commit incluído:
 
 ```text
-a120287 feat: exporta calendario e contador de prazo offline
+a24b731 feat: permite configurar 2027 no calendario offline
 ```
 
 Base usada para gerar o pacote:
